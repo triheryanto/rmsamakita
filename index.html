@@ -28,9 +28,9 @@ body{font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
 .brand b{display:block;font-size:17px;color:#fff;line-height:1.2}
 .brand small,.userbox small{display:block;color:#8793a7;margin-top:3px}
 .sidebar nav{display:flex;flex-direction:column}
-.nav{width:100%;border:0;background:transparent;color:#aeb9c9;text-align:left;padding:12px 14px;border-radius:10px;margin:3px 0;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:0.15s}
+.nav{width:100%;border:0;background:transparent;color:#aeb9c9;text-align:left;padding:11px 14px;border-radius:10px;margin:2px 0;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:0.15s}
 .nav:hover,.nav.active{background:#243047;color:white;font-weight:600}
-.nav-icon{font-size:18px;line-height:1}
+.nav-icon{font-size:17px;line-height:1}
 .userbox{margin-top:auto;border-top:1px solid #293448;padding:14px 10px;display:flex;flex-direction:column;gap:10px;font-size:13px}
 .user-info{display:flex;align-items:center;justify-content:space-between;}
 .badge-role{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold;}
@@ -131,6 +131,28 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
 .fin-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:20px;width:100%}
 .badge-method{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600;background:#eff6ff;color:#1d4ed8}
 
+/* Grafik Analisa Penjualan Per Menu (Gaya Candle Saham Memanjang) */
+.candle-period-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.candle-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#475569;background:#f8fafc;padding:10px 14px;border-radius:9px;border:1px solid #e2e8f0;margin-bottom:14px}
+.candle-legend span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.dot-c{width:12px;height:12px;border-radius:3px;display:inline-block}
+.candle-chart-box{display:flex;flex-direction:column;gap:12px}
+.candle-row{display:grid;grid-template-columns:165px minmax(0,1fr) 125px;gap:12px;align-items:center;padding:8px 10px;border:1px solid #edf0f5;border-radius:10px;background:#ffffff}
+.candle-row:hover{border-color:#cbd5e1;background:#f8fafc}
+.candle-menu-info{min-width:0}
+.candle-menu-info b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0f172a}
+.candle-menu-info small{display:block;font-size:11px;color:#64748b;margin-top:2px}
+.candle-track{position:relative;height:26px;background:#f1f5f9;border-radius:6px;display:flex;align-items:center;padding:0 4px;overflow:hidden}
+.candle-wick{position:absolute;left:4px;right:4px;height:2px;background:#94a3b8;z-index:1}
+.candle-avg-marker{position:absolute;top:2px;bottom:2px;width:2px;background:#1e3a8a;z-index:3;opacity:0.65}
+.candle-body{position:relative;height:16px;border-radius:4px;z-index:2;min-width:6px;transition:width 0.35s ease;box-shadow:0 1px 3px rgba(0,0,0,0.12)}
+.candle-bull{background:linear-gradient(90deg,#16a34a,#22c55e);border:1px solid #15803d}
+.candle-mid{background:linear-gradient(90deg,#d97706,#f59e0b);border:1px solid #b45309}
+.candle-bear{background:linear-gradient(90deg,#dc2626,#ef4444);border:1px solid #b91c1c}
+.candle-val{text-align:right;font-size:12px;line-height:1.25}
+.candle-val b{display:block;font-size:13.5px;color:#0f172a}
+.candle-val small{color:#64748b;font-size:11px}
+
 /* Form Tambah User & Log Badges */
 .user-form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px;width:100%}
 .user-form-grid label{display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:4px}
@@ -217,7 +239,7 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
     max-width:100vw;
     height:64px;
     flex-direction:row;
-    padding:4px;
+    padding:4px 2px;
     border-top:1px solid #293448;
     box-shadow:0 -4px 16px rgba(0,0,0,0.18);
   }
@@ -227,23 +249,23 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
     width:100%;
     justify-content:space-around;
     align-items:center;
-    gap:2px;
+    gap:1px;
   }
   .nav{
     flex-direction:column;
     justify-content:center;
     align-items:center;
     text-align:center;
-    padding:5px 2px;
+    padding:4px 1px;
     margin:0;
     gap:2px;
-    font-size:10px;
+    font-size:9.5px;
     border-radius:8px;
     flex:1;
     min-width:0;
     height:54px;
   }
-  .nav-icon{font-size:18px}
+  .nav-icon{font-size:16px}
   .nav span.nav-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 
   .mobile-topbar{
@@ -297,6 +319,10 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
   .fin-filter-group input, .fin-filter-group select{width:100%}
   .user-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .user-form-grid button{grid-column:1 / -1}
+
+  .candle-row{grid-template-columns:115px minmax(0,1fr) 85px;gap:8px;padding:7px 8px}
+  .candle-menu-info b{font-size:12px}
+  .candle-val b{font-size:12px}
 
   #menuTable, #inventoryTable, #paymentBreakdownTable, #userTableWrap{
     width:100%;
@@ -402,6 +428,7 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
       <button class="nav" data-page="tables" data-title="Status Meja"><span class="nav-icon">🪑</span><span class="nav-label">Meja</span></button>
       <button class="nav" data-page="menu" data-title="Master Menu"><span class="nav-icon">🍜</span><span class="nav-label">Menu</span></button>
       <button class="nav" data-page="inventory" data-title="Inventori Stok"><span class="nav-icon">📦</span><span class="nav-label">Stok</span></button>
+      <button class="nav" data-page="analytics" data-title="Analisa Penjualan Menu"><span class="nav-icon">🕯️</span><span class="nav-label">Analisa</span></button>
       <button class="nav" data-page="reports" data-title="Laporan Keuangan"><span class="nav-icon">📊</span><span class="nav-label">Laporan</span></button>
       <button class="nav" data-page="users" data-title="Manajemen User & Log"><span class="nav-icon">👥</span><span class="nav-label">User/Log</span></button>
     </nav>
@@ -495,16 +522,52 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
       <div id="inventoryTable"></div>
     </section>
 
+    <!-- TAB ANALISA PENJUALAN PER MENU (GRAFIK CANDLE SAHAM MEMANJANG) -->
+    <section id="analytics" class="page hidden">
+      <div class="panel" style="background:#f8fafc;border-left:5px solid #16a34a;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">🕯️ Analisa Performa Penjualan Per Menu</h2>
+            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Perbandingan menu paling laku hingga kurang laku dalam grafik candle memanjang berdasarkan rentang waktu.</p>
+          </div>
+          <div class="candle-period-bar">
+            <button class="chip active" data-cperiod="week" onclick="setCandlePeriod('week', this)">Minggu Ini</button>
+            <button class="chip" data-cperiod="month" onclick="setCandlePeriod('month', this)">Bulan Ini</button>
+            <button class="chip" data-cperiod="year" onclick="setCandlePeriod('year', this)">Tahun Ini</button>
+            <button class="chip" data-cperiod="all" onclick="setCandlePeriod('all', this)">Semua Waktu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="candleSummaryCards" class="stats"></div>
+
+      <div class="panel">
+        <div class="section-head" style="margin-bottom:10px;">
+          <h3 style="margin:0;font-size:16px;" id="candleChartHeading">Grafik Candle Penjualan Menu (Minggu Ini)</h3>
+          <span id="candleRangeLabel" style="font-size:12px;color:#64748b;font-weight:600;"></span>
+        </div>
+
+        <div class="candle-legend">
+          <span><i class="dot-c" style="background:#16a34a;"></i> Laris Tinggi (Di atas rata-rata)</span>
+          <span><i class="dot-c" style="background:#f59e0b;"></i> Sedang (Di bawah rata-rata)</span>
+          <span><i class="dot-c" style="background:#dc2626;"></i> Kurang Laku / 0 Terjual</span>
+          <span><i style="display:inline-block;width:3px;height:14px;background:#1e3a8a;"></i> Garis Rata-Rata</span>
+        </div>
+
+        <div id="menuCandleChart" class="candle-chart-box"></div>
+      </div>
+    </section>
+
     <!-- TAB LAPORAN KEUANGAN ADMIN -->
     <section id="reports" class="page hidden">
       <div class="panel" style="background:#f8fafc;border-left:5px solid #2563eb;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
             <h2 style="margin:0;font-size:18px;">Laporan Keuangan & Riwayat Transaksi</h2>
-            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis omzet kotor, pajak PB1, filter per kasir/metode bayar, dan ekspor Excel berwarna (.xls).</p>
+            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis omzet kotor, pajak PB1, filter per kasir/metode bayar, dan ekspor Excel 3 Sheet (.xls).</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="success" onclick="adminGuard(exportFinancialReportExcel)">📥 Download Excel</button>
+            <button class="success" onclick="adminGuard(exportFinancialReportExcel)">📥 Download Excel (3 Sheet)</button>
             <button class="outline" onclick="adminGuard(editTaxSetting)">⚙️ Set Pajak</button>
             <button class="danger" onclick="adminGuard(resetDailyReports)">🗑️ Reset Laporan</button>
           </div>
@@ -872,6 +935,7 @@ if (db && Array.isArray(db.users)) {
 
 let currentUser = null;
 let cat = "Semua", method = "Tunai";
+let candlePeriod = "week";
 let pendingNewProductImage = null;
 let pendingReprintSaleId = null;
 
@@ -1019,6 +1083,7 @@ if (isFirebaseConnected && fbDb) {
     }
     save(true);
     renderReports();
+    renderMenuAnalytics();
   });
 
   fbDb.ref("pos_logs").limitToLast(250).on("value", (snap) => {
@@ -1397,6 +1462,7 @@ function resetDailyReports() {
     }
     recordActivityLog("HAPUS", "Reset Laporan Penjualan", `Menghapus seluruh ${count} data transaksi penjualan`);
     renderReports();
+    renderMenuAnalytics();
   }
 }
 
@@ -1410,6 +1476,7 @@ function deleteSingleTransaction(id) {
     }
     recordActivityLog("HAPUS", "Hapus Transaksi", `Menghapus struk ${id}${target ? ` senilai ${rp(target.total)} (Kasir: ${target.kasir})` : ""}`);
     renderReports();
+    renderMenuAnalytics();
   }
 }
 
@@ -1718,7 +1785,119 @@ function stockIn() {
 }
 
 // ==========================================
-// LAPORAN KEUANGAN ADMIN & EKSPOR EXCEL BERWARNA + FREEZE PANES
+// ANALISA PENJUALAN PER MENU (GRAFIK CANDLE MEMANJANG)
+// ==========================================
+function setCandlePeriod(period, btnEl) {
+  candlePeriod = period;
+  document.querySelectorAll(".candle-period-bar .chip").forEach(b => b.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  renderMenuAnalytics();
+}
+
+function getCandlePeriodBounds(period) {
+  const now = new Date();
+  if (period === "week") {
+    const day = now.getDay(); // 0 = Minggu
+    const diffToMonday = day === 0 ? 6 : day - 1;
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMonday, 0, 0, 0, 0);
+    return { startTs: start.getTime(), label: "Minggu Ini", rangeText: `${formatDateDDMMYY(start)} s/d ${formatDateDDMMYY(now)}` };
+  }
+  if (period === "month") {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    return { startTs: start.getTime(), label: "Bulan Ini", rangeText: `${formatDateDDMMYY(start)} s/d ${formatDateDDMMYY(now)}` };
+  }
+  if (period === "year") {
+    const start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+    return { startTs: start.getTime(), label: "Tahun Ini", rangeText: `${formatDateDDMMYY(start)} s/d ${formatDateDDMMYY(now)}` };
+  }
+  return { startTs: null, label: "Semua Waktu", rangeText: `Seluruh Data s/d ${formatDateDDMMYY(now)}` };
+}
+
+function renderMenuAnalytics() {
+  const box = document.getElementById("menuCandleChart");
+  const cardsBox = document.getElementById("candleSummaryCards");
+  if (!box || !cardsBox) return;
+
+  const bounds = getCandlePeriodBounds(candlePeriod);
+  const headingEl = document.getElementById("candleChartHeading");
+  const rangeEl = document.getElementById("candleRangeLabel");
+  if (headingEl) headingEl.textContent = `Grafik Candle Penjualan Menu (${bounds.label})`;
+  if (rangeEl) rangeEl.textContent = bounds.rangeText;
+
+  const periodSales = (db.sales || []).filter(s => {
+    if (!bounds.startTs) return true;
+    return new Date(s.time).getTime() >= bounds.startTs;
+  });
+
+  // Gabungkan semua master menu + item historis agar menu yang 0 terjual tetap terlihat
+  const statsMap = {};
+  (db.products || []).forEach(p => {
+    statsMap[p.name] = { name: p.name, cat: p.cat, qty: 0, revenue: 0 };
+  });
+
+  for (const s of periodSales) {
+    for (const it of (s.items || [])) {
+      const q = Number(it.qty || 0);
+      const rev = q * Number(it.price || 0);
+      if (!statsMap[it.name]) {
+        statsMap[it.name] = { name: it.name, cat: "Menu", qty: 0, revenue: 0 };
+      }
+      statsMap[it.name].qty += q;
+      statsMap[it.name].revenue += rev;
+    }
+  }
+
+  const rows = Object.values(statsMap).sort((a, b) => b.qty - a.qty || b.revenue - a.revenue);
+  const totalPortions = rows.reduce((s, r) => s + r.qty, 0);
+  const totalMenuRev = rows.reduce((s, r) => s + r.revenue, 0);
+  const maxQty = rows.length ? Math.max(...rows.map(r => r.qty), 1) : 1;
+  const avgQty = rows.length ? totalPortions / rows.length : 0;
+  const avgPct = Math.min(100, Math.round((avgQty / maxQty) * 100));
+
+  const topMenu = rows[0];
+  const lowMenu = rows[rows.length - 1];
+
+  cardsBox.innerHTML = `
+    <div class="stat"><small>Menu Paling Laris</small><b style="color:#16a34a;">${topMenu && topMenu.qty > 0 ? `${topMenu.name} (${topMenu.qty})` : "-"}</b></div>
+    <div class="stat"><small>Menu Paling Sepi</small><b style="color:#dc2626;">${lowMenu ? `${lowMenu.name} (${lowMenu.qty})` : "-"}</b></div>
+    <div class="stat"><small>Total Porsi Terjual</small><b style="color:#0f172a;">${totalPortions} Porsi</b></div>
+    <div class="stat"><small>Rata-rata per Menu</small><b style="color:#2563eb;">${avgQty.toFixed(1)} Porsi · ${rp(totalMenuRev)}</b></div>
+  `;
+
+  if (!rows.length) {
+    box.innerHTML = `<div class="empty">Belum ada daftar menu untuk dianalisa.</div>`;
+    return;
+  }
+
+  box.innerHTML = rows.map((r, idx) => {
+    const pctWidth = r.qty === 0 ? 2 : Math.max(4, Math.round((r.qty / maxQty) * 100));
+    const sharePct = totalPortions > 0 ? ((r.qty / totalPortions) * 100).toFixed(1) : "0.0";
+    let candleClass = "candle-bear";
+    if (r.qty > 0 && r.qty >= avgQty) candleClass = "candle-bull";
+    else if (r.qty > 0) candleClass = "candle-mid";
+
+    return `
+      <div class="candle-row">
+        <div class="candle-menu-info">
+          <b>#${idx + 1} ${r.name}</b>
+          <small>${r.cat} · ${sharePct}%</small>
+        </div>
+        <div class="candle-track" title="${r.name}: ${r.qty} porsi (${rp(r.revenue)})">
+          <div class="candle-wick"></div>
+          <div class="candle-avg-marker" style="left:${avgPct}%;" title="Rata-rata: ${avgQty.toFixed(1)} porsi"></div>
+          <div class="candle-body ${candleClass}" style="width:${pctWidth}%;"></div>
+        </div>
+        <div class="candle-val">
+          <b>${r.qty} porsi</b>
+          <small>${rp(r.revenue)}</small>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+// ==========================================
+// LAPORAN KEUANGAN ADMIN & EKSPOR EXCEL 3 SHEET BERWARNA
 // ==========================================
 function toLocalDateInputStr(dateObj) {
   const y = dateObj.getFullYear();
@@ -1936,7 +2115,7 @@ function renderReports() {
 }
 
 // Helper Auto-Fit Lebar Kolom Sesuai Isi (Proporsional & Tidak Terlalu Lebar)
-function computeAutoFitColWidths(headers, dataRows, minW = 8, maxW = 36) {
+function computeAutoFitColWidths(headers, dataRows, minW = 7, maxW = 34) {
   return headers.map((h, colIdx) => {
     let longest = String(h || "").length;
     for (const r of dataRows) {
@@ -1956,7 +2135,7 @@ function escapeHtmlExcel(str) {
     .replace(/"/g, "&quot;");
 }
 
-// Export Excel Berwarna Lembut, Auto-Fit Kolom, Format Tanggal ddmmyy, & Freeze Panes sampai Kolom Kasir
+// Export Excel 3 Sheet Berpisah (XML Spreadsheet Multipart) dengan Tema Warna Nyaman, Format ddmmyy, & Freeze Panes s/d Kasir
 function exportFinancialReportExcel() {
   const filteredSales = getFilteredFinancialSales();
   if (!filteredSales.length) {
@@ -1973,13 +2152,12 @@ function exportFinancialReportExcel() {
   const periodLabel = `${startLabel} s/d ${endLabel} | Kasir: ${cashierVal} | ${methodVal}`;
   const exportDateStr = formatDateDDMMYY(new Date());
 
-  // SHEET 1: JURNAL PENJUALAN (Freeze Pane di Baris 4 dan Kolom 5 = Kasir)
+  // SHEET 1: JURNAL PENJUALAN
   const jurnalHeaders = [
     "No", "No. Struk", "Tgl (ddmmyy)", "Meja", "Kasir",
     "Rincian Menu", "Metode", "Subtotal (Rp)", "Pajak (Rp)",
     "Total (Rp)", "Dibayar (Rp)", "Kembali (Rp)", "Catatan"
   ];
-
   const jurnalMatrix = filteredSales.map((s, idx) => {
     const sub = Number(s.subtotal !== undefined ? s.subtotal : s.total);
     const tax = Number(s.tax || 0);
@@ -2001,10 +2179,7 @@ function exportFinancialReportExcel() {
       s.note || "-"
     ];
   });
-
-  const jurnalColWidths = computeAutoFitColWidths(jurnalHeaders, jurnalMatrix, 7, 34);
-  const jurnalColsTag = jurnalColWidths.map(w => `<col width="${w}">`).join("");
-
+  const jurnalColsTag = computeAutoFitColWidths(jurnalHeaders, jurnalMatrix, 7, 34).map(w => `<col width="${w}">`).join("");
   const jurnalRowsHtml = jurnalMatrix.map((row, rIdx) => {
     const bg = rIdx % 2 === 0 ? "#ffffff" : "#f8fafc";
     return `<tr style="background:${bg};">
@@ -2024,7 +2199,25 @@ function exportFinancialReportExcel() {
     </tr>`;
   }).join("");
 
-  const jurnalTotalHtml = `
+  const sheet1Html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8">
+<style>
+  table { border-collapse: collapse; font-family: Calibri, Arial, sans-serif; font-size: 10.5pt; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: middle; }
+  .title-banner { background: #eff6ff; color: #1e3a8a; font-size: 12pt; font-weight: bold; text-align: left; border: 1px solid #93c5fd; }
+  .sub-banner { background: #f8fafc; color: #475569; font-size: 9.5pt; text-align: left; border: 1px solid #cbd5e1; }
+  .tbl-head th { background: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; border: 1px solid #1e3a8a; }
+</style>
+</head>
+<body>
+  <table>
+    ${jurnalColsTag}
+    <tr><td colspan="13" class="title-banner">JURNAL TRANSAKSI PENJUALAN - RUMAH MAKAN SAMAKITA</td></tr>
+    <tr><td colspan="13" class="sub-banner">Periode: ${escapeHtmlExcel(periodLabel)} | Diekspor: ${exportDateStr}</td></tr>
+    <tr><td colspan="13" style="border:none;height:6px;"></td></tr>
+    <tr class="tbl-head">${jurnalHeaders.map(h => `<th>${escapeHtmlExcel(h)}</th>`).join("")}</tr>
+    ${jurnalRowsHtml}
     <tr style="background:#dbeafe;font-weight:bold;color:#1e3a8a;border-top:2px solid #1e3a8a;border-bottom:3px double #1e3a8a;">
       <td colspan="5" style="text-align:center;">TOTAL (${stats.count} Transaksi)</td>
       <td>${stats.totalItems} item terjual</td>
@@ -2033,7 +2226,10 @@ function exportFinancialReportExcel() {
       <td style="text-align:right;mso-number-format:'#,##0';">${stats.totalTax}</td>
       <td style="text-align:right;mso-number-format:'#,##0';">${stats.grossTotal}</td>
       <td colspan="3"></td>
-    </tr>`;
+    </tr>
+  </table>
+</body>
+</html>`;
 
   // SHEET 2: RINGKASAN KEUANGAN
   const sumHeaders = ["Metode Pembayaran", "Jml Trx", "Subtotal (Rp)", "Pajak (Rp)", "Total Bruto (Rp)", "Porsi (%)"];
@@ -2045,9 +2241,7 @@ function exportFinancialReportExcel() {
     m.total,
     stats.grossTotal ? ((m.total / stats.grossTotal) * 100).toFixed(1) + "%" : "0.0%"
   ]);
-  const sumColWidths = computeAutoFitColWidths(sumHeaders, sumMatrix, 11, 24);
-  const sumColsTag = sumColWidths.map(w => `<col width="${w}">`).join("");
-
+  const sumColsTag = computeAutoFitColWidths(sumHeaders, sumMatrix, 11, 24).map(w => `<col width="${w}">`).join("");
   const sumRowsHtml = sumMatrix.map((row, rIdx) => {
     const bg = rIdx % 2 === 0 ? "#ffffff" : "#f8fafc";
     return `<tr style="background:${bg};">
@@ -2060,33 +2254,9 @@ function exportFinancialReportExcel() {
     </tr>`;
   }).join("");
 
-  // SHEET 3: PENJUALAN PER MENU
-  const itemHeaders = ["Rank", "Nama Menu", "Terjual", "Pendapatan (Rp)", "Kontribusi (%)"];
-  const itemMatrix = stats.itemRows.map((it, idx) => [
-    idx + 1,
-    it.name,
-    it.qty,
-    it.revenue,
-    stats.netSubtotal ? ((it.revenue / stats.netSubtotal) * 100).toFixed(1) + "%" : "0.0%"
-  ]);
-  const itemColWidths = computeAutoFitColWidths(itemHeaders, itemMatrix, 8, 28);
-  const itemColsTag = itemColWidths.map(w => `<col width="${w}">`).join("");
-
-  const itemRowsHtml = itemMatrix.map((row, rIdx) => {
-    const bg = rIdx % 2 === 0 ? "#ffffff" : "#f8fafc";
-    return `<tr style="background:${bg};">
-      <td style="text-align:center;">${row[0]}</td>
-      <td style="font-weight:bold;">${escapeHtmlExcel(row[1])}</td>
-      <td style="text-align:center;">${row[2]}</td>
-      <td style="text-align:right;mso-number-format:'#,##0';">${row[3]}</td>
-      <td style="text-align:center;">${row[4]}</td>
-    </tr>`;
-  }).join("");
-
-  const excelDoc = `
+  const sheet2Html = `<!DOCTYPE html>
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-<meta charset="utf-8">
+<head><meta charset="utf-8">
 <style>
   table { border-collapse: collapse; font-family: Calibri, Arial, sans-serif; font-size: 10.5pt; }
   th, td { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: middle; }
@@ -2094,61 +2264,8 @@ function exportFinancialReportExcel() {
   .sub-banner { background: #f8fafc; color: #475569; font-size: 9.5pt; text-align: left; border: 1px solid #cbd5e1; }
   .tbl-head th { background: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; border: 1px solid #1e3a8a; }
 </style>
-<!--[if gte mso 9]><xml>
-<x:ExcelWorkbook>
-  <x:ExcelWorksheets>
-    <x:ExcelWorksheet>
-      <x:Name>Jurnal Penjualan</x:Name>
-      <x:WorksheetOptions>
-        <x:Selected/>
-        <x:FreezePanes/>
-        <x:FrozenNoSplit/>
-        <x:SplitHorizontal>4</x:SplitHorizontal>
-        <x:TopRowBottomPane>4</x:TopRowBottomPane>
-        <x:SplitVertical>5</x:SplitVertical>
-        <x:LeftColumnRightPane>5</x:LeftColumnRightPane>
-        <x:ActivePane>0</x:ActivePane>
-      </x:WorksheetOptions>
-    </x:ExcelWorksheet>
-    <x:ExcelWorksheet>
-      <x:Name>Ringkasan Keuangan</x:Name>
-      <x:WorksheetOptions>
-        <x:FreezePanes/>
-        <x:FrozenNoSplit/>
-        <x:SplitHorizontal>4</x:SplitHorizontal>
-        <x:TopRowBottomPane>4</x:TopRowBottomPane>
-        <x:ActivePane>2</x:ActivePane>
-      </x:WorksheetOptions>
-    </x:ExcelWorksheet>
-    <x:ExcelWorksheet>
-      <x:Name>Penjualan Per Menu</x:Name>
-      <x:WorksheetOptions>
-        <x:FreezePanes/>
-        <x:FrozenNoSplit/>
-        <x:SplitHorizontal>4</x:SplitHorizontal>
-        <x:TopRowBottomPane>4</x:TopRowBottomPane>
-        <x:ActivePane>2</x:ActivePane>
-      </x:WorksheetOptions>
-    </x:ExcelWorksheet>
-  </x:ExcelWorksheets>
-</x:ExcelWorkbook>
-</xml><![endif]-->
 </head>
 <body>
-  <!-- SHEET 1 -->
-  <table>
-    ${jurnalColsTag}
-    <tr><td colspan="13" class="title-banner">LAPORAN KEUANGAN PENJUALAN - RUMAH MAKAN SAMAKITA</td></tr>
-    <tr><td colspan="13" class="sub-banner">Periode: ${escapeHtmlExcel(periodLabel)} | Diekspor: ${exportDateStr}</td></tr>
-    <tr><td colspan="13" style="border:none;height:6px;"></td></tr>
-    <tr class="tbl-head">${jurnalHeaders.map(h => `<th>${escapeHtmlExcel(h)}</th>`).join("")}</tr>
-    ${jurnalRowsHtml}
-    ${jurnalTotalHtml}
-  </table>
-
-  <br><br>
-
-  <!-- SHEET 2 -->
   <table>
     ${sumColsTag}
     <tr><td colspan="6" class="title-banner">RINGKASAN METODE PEMBAYARAN - RM SAMAKITA</td></tr>
@@ -2165,10 +2282,42 @@ function exportFinancialReportExcel() {
       <td style="text-align:center;">100.0%</td>
     </tr>
   </table>
+</body>
+</html>`;
 
-  <br><br>
+  // SHEET 3: PENJUALAN PER MENU
+  const itemHeaders = ["Rank", "Nama Menu", "Terjual", "Pendapatan (Rp)", "Kontribusi (%)"];
+  const itemMatrix = stats.itemRows.map((it, idx) => [
+    idx + 1,
+    it.name,
+    it.qty,
+    it.revenue,
+    stats.netSubtotal ? ((it.revenue / stats.netSubtotal) * 100).toFixed(1) + "%" : "0.0%"
+  ]);
+  const itemColsTag = computeAutoFitColWidths(itemHeaders, itemMatrix, 8, 28).map(w => `<col width="${w}">`).join("");
+  const itemRowsHtml = itemMatrix.map((row, rIdx) => {
+    const bg = rIdx % 2 === 0 ? "#ffffff" : "#f8fafc";
+    return `<tr style="background:${bg};">
+      <td style="text-align:center;">${row[0]}</td>
+      <td style="font-weight:bold;">${escapeHtmlExcel(row[1])}</td>
+      <td style="text-align:center;">${row[2]}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${row[3]}</td>
+      <td style="text-align:center;">${row[4]}</td>
+    </tr>`;
+  }).join("");
 
-  <!-- SHEET 3 -->
+  const sheet3Html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8">
+<style>
+  table { border-collapse: collapse; font-family: Calibri, Arial, sans-serif; font-size: 10.5pt; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: middle; }
+  .title-banner { background: #eff6ff; color: #1e3a8a; font-size: 12pt; font-weight: bold; text-align: left; border: 1px solid #93c5fd; }
+  .sub-banner { background: #f8fafc; color: #475569; font-size: 9.5pt; text-align: left; border: 1px solid #cbd5e1; }
+  .tbl-head th { background: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; border: 1px solid #1e3a8a; }
+</style>
+</head>
+<body>
   <table>
     ${itemColsTag}
     <tr><td colspan="5" class="title-banner">REKAPITULASI PENJUALAN PER MENU - RM SAMAKITA</td></tr>
@@ -2186,7 +2335,84 @@ function exportFinancialReportExcel() {
 </body>
 </html>`;
 
-  const blob = new Blob(["\ufeff" + excelDoc], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  // MHTML Multipart Workbook untuk memisahkan 3 Sheet ke Tab Worksheet Excel yang berbeda
+  const boundary = "----=_NextPart_SAMAKITA_XLS_3SHEETS";
+  const mhtmlWorkbook = [
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/related; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Location: file:///C:/samakita/workbook.htm",
+    "Content-Type: text/html; charset=\"utf-8\"",
+    "",
+    `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">`,
+    "<head><meta charset=\"utf-8\">",
+    "<!--[if gte mso 9]><xml>",
+    "<x:ExcelWorkbook>",
+    "  <x:ExcelWorksheets>",
+    "    <x:ExcelWorksheet>",
+    "      <x:Name>Jurnal Penjualan</x:Name>",
+    "      <x:WorksheetSource HRef=\"file:///C:/samakita/sheet001.htm\"/>",
+    "      <x:WorksheetOptions>",
+    "        <x:Selected/>",
+    "        <x:FreezePanes/>",
+    "        <x:FrozenNoSplit/>",
+    "        <x:SplitHorizontal>4</x:SplitHorizontal>",
+    "        <x:TopRowBottomPane>4</x:TopRowBottomPane>",
+    "        <x:SplitVertical>5</x:SplitVertical>",
+    "        <x:LeftColumnRightPane>5</x:LeftColumnRightPane>",
+    "        <x:ActivePane>0</x:ActivePane>",
+    "      </x:WorksheetOptions>",
+    "    </x:ExcelWorksheet>",
+    "    <x:ExcelWorksheet>",
+    "      <x:Name>Ringkasan Keuangan</x:Name>",
+    "      <x:WorksheetSource HRef=\"file:///C:/samakita/sheet002.htm\"/>",
+    "      <x:WorksheetOptions>",
+    "        <x:FreezePanes/>",
+    "        <x:FrozenNoSplit/>",
+    "        <x:SplitHorizontal>4</x:SplitHorizontal>",
+    "        <x:TopRowBottomPane>4</x:TopRowBottomPane>",
+    "        <x:ActivePane>2</x:ActivePane>",
+    "      </x:WorksheetOptions>",
+    "    </x:ExcelWorksheet>",
+    "    <x:ExcelWorksheet>",
+    "      <x:Name>Penjualan Per Menu</x:Name>",
+    "      <x:WorksheetSource HRef=\"file:///C:/samakita/sheet003.htm\"/>",
+    "      <x:WorksheetOptions>",
+    "        <x:FreezePanes/>",
+    "        <x:FrozenNoSplit/>",
+    "        <x:SplitHorizontal>4</x:SplitHorizontal>",
+    "        <x:TopRowBottomPane>4</x:TopRowBottomPane>",
+    "        <x:ActivePane>2</x:ActivePane>",
+    "      </x:WorksheetOptions>",
+    "    </x:ExcelWorksheet>",
+    "  </x:ExcelWorksheets>",
+    "</x:ExcelWorkbook>",
+    "</xml><![endif]-->",
+    "</head><body></body></html>",
+    "",
+    `--${boundary}`,
+    "Content-Location: file:///C:/samakita/sheet001.htm",
+    "Content-Type: text/html; charset=\"utf-8\"",
+    "",
+    sheet1Html,
+    "",
+    `--${boundary}`,
+    "Content-Location: file:///C:/samakita/sheet002.htm",
+    "Content-Type: text/html; charset=\"utf-8\"",
+    "",
+    sheet2Html,
+    "",
+    `--${boundary}`,
+    "Content-Location: file:///C:/samakita/sheet003.htm",
+    "Content-Type: text/html; charset=\"utf-8\"",
+    "",
+    sheet3Html,
+    "",
+    `--${boundary}--`
+  ].join("\r\n");
+
+  const blob = new Blob(["\ufeff" + mhtmlWorkbook], { type: "application/vnd.ms-excel;charset=utf-8;" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = `Laporan_Keuangan_Samakita_${exportDateStr}.xls`;
@@ -2609,7 +2835,7 @@ function executeHardResetWithPassword() {
 }
 
 function renderAll() { 
-  renderCats(); renderProducts(); renderCart(); renderTables(); renderMenu(); renderInventory(); renderReports(); renderUsers(); renderActivityLogs();
+  renderCats(); renderProducts(); renderCart(); renderTables(); renderMenu(); renderInventory(); renderMenuAnalytics(); renderReports(); renderUsers(); renderActivityLogs();
 }
 
 document.querySelectorAll(".nav").forEach(b => {
