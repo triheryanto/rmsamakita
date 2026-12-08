@@ -13,8 +13,8 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{scroll-behavior:smooth}
-body{margin:0;font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033;overflow-x:hidden}
+html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;scroll-behavior:smooth}
+body{font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
 
 /* Modal Login Fullscreen */
 #loginOverlay{position:fixed;inset:0;background:#111827;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;}
@@ -43,8 +43,8 @@ body{margin:0;font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#17203
 /* Mobile Top User Bar (Hidden on Desktop) */
 .mobile-topbar{display:none}
 
-.main{margin-left:245px;padding:25px 28px}
-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px}
+.main{margin-left:245px;padding:25px 28px;max-width:calc(100vw - 245px)}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;width:100%}
 h1{margin:0;font-size:24px}
 header p{margin:4px 0;color:#7b8799;font-size:13px}
 .header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -56,22 +56,22 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 .bt-badge{font-size:12px;padding:7px 11px;border-radius:8px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;display:inline-flex;align-items:center;gap:6px;font-weight:600}
 .bt-badge.connected{background:#dcfce7;color:#166534;border-color:#86efac}
 
-.pos-layout{display:grid;grid-template-columns:1fr 370px;gap:20px}
-.catalog,.cart,.panel{background:white;border:1px solid #e4e8ef;border-radius:13px}
+.pos-layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:20px;width:100%}
+.catalog,.cart,.panel{background:white;border:1px solid #e4e8ef;border-radius:13px;min-width:0;max-width:100%}
 .catalog{padding:18px}
-.toolbar{display:flex;gap:12px;margin-bottom:17px;flex-wrap:wrap}
-.toolbar input{flex:1;min-width:200px;border:1px solid #d9e0ea;border-radius:8px;padding:11px 12px;font-size:14px}
-.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.toolbar{display:flex;gap:12px;margin-bottom:17px;flex-wrap:wrap;width:100%}
+.toolbar input{flex:1;min-width:0;width:100%;border:1px solid #d9e0ea;border-radius:8px;padding:11px 12px;font-size:14px}
+.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;max-width:100%;-webkit-overflow-scrolling:touch}
 .chips::-webkit-scrollbar{display:none}
-.chip{border:1px solid #d9e0ea;background:white;padding:8px 14px;border-radius:20px;cursor:pointer;white-space:nowrap;font-size:13px;font-weight:500}
+.chip{border:1px solid #d9e0ea;background:white;padding:8px 14px;border-radius:20px;cursor:pointer;white-space:nowrap;font-size:13px;font-weight:500;flex-shrink:0}
 .chip.active{background:#2563eb;color:#fff;border-color:#2563eb}
-.product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
-.product{border:1px solid #e3e7ee;border-radius:11px;padding:14px;cursor:pointer;transition:transform 0.1s,border-color 0.15s;user-select:none}
+.product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;width:100%}
+.product{border:1px solid #e3e7ee;border-radius:11px;padding:14px;cursor:pointer;transition:transform 0.1s,border-color 0.15s;user-select:none;min-width:0;overflow:hidden}
 .product:hover{border-color:#2563eb;box-shadow:0 5px 16px #dce4f2}
 .product:active{transform:scale(0.97);background:#eff6ff;border-color:#2563eb}
 .emoji{font-size:32px}
-.product h3{margin:8px 0 4px;font-size:15px}
-.product small{color:#8994a5}
+.product h3{margin:8px 0 4px;font-size:15px;word-break:break-word}
+.product small{color:#8994a5;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .price{margin-top:8px;font-weight:700;color:#2563eb}
 
 .cart{padding:18px;min-height:620px;display:flex;flex-direction:column}
@@ -84,8 +84,8 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 .cart-items{flex:1;overflow:auto}
 .empty{text-align:center;color:#99a3b2;padding:40px 10px}
 .cart-row{padding:12px 0;border-bottom:1px solid #edf0f5}
-.cart-row .top{display:flex;justify-content:space-between;font-weight:600;font-size:14px}
-.qty{display:flex;align-items:center;gap:10px;margin-top:8px}
+.cart-row .top{display:flex;justify-content:space-between;font-weight:600;font-size:14px;gap:8px}
+.qty{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
 .qty button{width:32px;height:32px;border:1px solid #dbe1ea;background:#f8fafc;border-radius:8px;cursor:pointer;font-size:16px;font-weight:700}
 .qty span{min-width:22px;text-align:center;font-weight:600}
 .note{margin:10px 0}
@@ -99,8 +99,8 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 
 .section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
 .section-head h2{margin:0;font-size:20px}
-.table-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px}
-.table-card{background:white;border:1px solid #e3e7ee;border-radius:12px;padding:18px}
+.table-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;width:100%}
+.table-card{background:white;border:1px solid #e3e7ee;border-radius:12px;padding:18px;min-width:0}
 .table-card.free{border-left:5px solid #22c55e}
 .table-card.busy{border-left:5px solid #f59e0b}
 .status{font-size:12px;color:#687588}
@@ -112,24 +112,24 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 .data-table th{background:#f8fafc;color:#475569;font-weight:700;position:sticky;top:0;z-index:2}
 .data-table .btn-group{display:flex;gap:6px}
 .data-table .btn-group button{padding:7px 10px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;font-size:12px}
-.table-scroll{max-height:420px;overflow:auto;border:1px solid #e3e7ee;border-radius:12px;-webkit-overflow-scrolling:touch}
+.table-scroll{max-height:420px;overflow:auto;border:1px solid #e3e7ee;border-radius:12px;width:100%;max-width:100%;-webkit-overflow-scrolling:touch}
 
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:20px}
-.stat{background:white;border:1px solid #e3e7ee;border-radius:12px;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:20px;width:100%}
+.stat{background:white;border:1px solid #e3e7ee;border-radius:12px;padding:16px;min-width:0}
 .stat small{color:#7b8799;font-size:12px}
-.stat b{display:block;font-size:20px;margin-top:6px}
+.stat b{display:block;font-size:20px;margin-top:6px;word-break:break-word}
 .panel{padding:18px;margin-bottom:20px;}
 
 /* Filter Laporan Keuangan Admin */
-.fin-filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:18px}
-.fin-filter-group{display:flex;flex-direction:column;gap:4px}
+.fin-filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:18px;width:100%}
+.fin-filter-group{display:flex;flex-direction:column;gap:4px;min-width:0}
 .fin-filter-group label{font-size:11px;font-weight:600;color:#64748b}
-.fin-filter-group input,.fin-filter-group select{padding:9px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;background:#fff}
-.fin-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px}
+.fin-filter-group input,.fin-filter-group select{padding:9px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;background:#fff;max-width:100%}
+.fin-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:20px;width:100%}
 .badge-method{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600;background:#eff6ff;color:#1d4ed8}
 
 /* Form Tambah User & Log Badges */
-.user-form-grid{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:10px;align-items:end;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px}
+.user-form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px;width:100%}
 .user-form-grid label{display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:4px}
 .user-form-grid input,.user-form-grid select{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;background:#fff}
 .log-badge{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;display:inline-block}
@@ -197,7 +197,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 .receipt-footer { text-align: center; margin-top: 6px; font-size: 10px; }
 
 /* =========================================================
-   RESPONSIVE MOBILE & TABLET (LAYAR <= 900px)
+   RESPONSIVE MOBILE & TABLET (LAYAR <= 900px) - ANTI OVERFLOW
    ========================================================= */
 @media(max-width:900px){
   /* Ubah Sidebar Kiri menjadi Bottom Navigation Bar */
@@ -207,9 +207,10 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
     right:0;
     bottom:0;
     width:100%;
+    max-width:100vw;
     height:64px;
     flex-direction:row;
-    padding:4px 4px;
+    padding:4px;
     border-top:1px solid #293448;
     box-shadow:0 -4px 16px rgba(0,0,0,0.18);
   }
@@ -232,67 +233,95 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
     font-size:10px;
     border-radius:8px;
     flex:1;
+    min-width:0;
     height:54px;
   }
   .nav-icon{font-size:18px}
-  .nav span.nav-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58px}
+  .nav span.nav-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 
   /* Tampilkan Mobile Top Bar untuk Brand & Logout */
   .mobile-topbar{
     display:flex;
     align-items:center;
     justify-content:space-between;
+    width:100%;
+    max-width:100vw;
     background:#111827;
     color:#fff;
-    padding:10px 14px;
+    padding:10px 12px;
     position:sticky;
     top:0;
     z-index:25;
     box-shadow:0 2px 8px rgba(0,0,0,0.15);
   }
-  .mobile-topbar-brand{display:flex;align-items:center;gap:8px}
+  .mobile-topbar-brand{display:flex;align-items:center;gap:8px;min-width:0}
   .mobile-topbar-brand b{font-size:15px}
-  .mobile-topbar-user{display:flex;align-items:center;gap:8px}
+  .mobile-topbar-user{display:flex;align-items:center;gap:6px;flex-shrink:0}
   .mobile-logout-btn{background:#dc2626;color:#fff;border:0;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer}
 
-  /* Area Konten Utama */
+  /* Area Konten Utama Bebas Potong Kanan */
   .main{
     margin-left:0;
-    padding:14px 12px 135px 12px;
+    width:100%;
+    max-width:100vw;
+    padding:12px 12px 135px 12px;
   }
-  header{margin-bottom:14px;gap:8px}
-  h1{font-size:20px}
-  .header-actions{width:100%;gap:6px}
-  .header-actions .bt-badge{font-size:11px;padding:6px 8px}
-  .header-actions .outline, .header-actions .select-paper{font-size:12px;padding:7px 9px;min-height:34px}
+  header{margin-bottom:14px;gap:8px;width:100%}
+  h1{font-size:19px}
+
+  /* Header Actions disusun 2 Kolom Rapi agar Tidak Melebar ke Kanan */
+  .header-actions{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    width:100%;
+    gap:6px;
+  }
+  .header-actions .bt-badge,
+  .header-actions .outline,
+  .header-actions .select-paper{
+    width:100%;
+    min-width:0;
+    font-size:11.5px;
+    padding:7px 8px;
+    min-height:36px;
+    justify-content:center;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
 
   /* Layout POS Kasir */
-  .pos-layout{grid-template-columns:1fr;gap:14px}
-  .catalog,.cart,.panel{padding:13px}
-  .toolbar{flex-direction:column;gap:10px;margin-bottom:12px}
+  .pos-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+  .catalog,.cart,.panel{padding:12px;width:100%}
+  .toolbar{flex-direction:column;gap:8px;margin-bottom:12px}
   .toolbar input{width:100%}
-  .product-grid{grid-template-columns:repeat(2,1fr);gap:10px}
-  .product{padding:11px}
+  .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .product{padding:10px}
   .emoji{font-size:26px}
-  .product h3{font-size:14px;margin:6px 0 2px}
-  .price{font-size:14px;margin-top:6px}
+  .product h3{font-size:13.5px;margin:6px 0 2px}
+  .price{font-size:13.5px;margin-top:6px}
   .cart{min-height:auto}
 
   /* Denah Meja, User Form & Laporan */
-  .table-grid{grid-template-columns:repeat(2,1fr);gap:10px}
-  .table-card{padding:14px}
-  .stats{grid-template-columns:repeat(2,1fr);gap:10px}
+  .table-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .table-card{padding:12px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .stat{padding:12px}
-  .stat b{font-size:16px}
-  .fin-grid-2{grid-template-columns:1fr;gap:12px}
+  .stat b{font-size:15px}
+  .fin-grid-2{grid-template-columns:minmax(0,1fr);gap:12px}
   .fin-filter-bar{padding:10px;gap:8px}
-  .fin-filter-group{flex:1 1 45%}
+  .fin-filter-group{flex:1 1 calc(50% - 8px);min-width:0}
   .fin-filter-group input, .fin-filter-group select{width:100%}
-  .user-form-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .user-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .user-form-grid button{grid-column:1 / -1}
 
-  /* Tabel Horizontal Scrollable */
-  #menuTable, #inventoryTable, #paymentBreakdownTable, #userTableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  /* Tabel Horizontal Scrollable Terkendali di Dalam Card */
+  #menuTable, #inventoryTable, #paymentBreakdownTable, #userTableWrap{
+    width:100%;
+    max-width:100%;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+  }
 
   /* Floating Cart Bar di atas Bottom Nav */
   .mobile-cart-fab{
@@ -303,24 +332,23 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
     bottom:72px;
     background:#16a34a;
     color:#fff;
-    padding:12px 16px;
+    padding:12px 14px;
     border-radius:12px;
     box-shadow:0 6px 20px rgba(22,163,74,0.4);
     z-index:28;
     align-items:center;
     justify-content:space-between;
     font-weight:700;
-    font-size:14px;
+    font-size:13.5px;
     cursor:pointer;
   }
   .mobile-cart-fab.empty-fab{display:none}
 }
 
-@media(max-width:400px){
-  .product-grid{grid-template-columns:repeat(2,1fr);gap:8px}
-  .stats{grid-template-columns:1fr}
-  .print-options-grid{grid-template-columns:1fr}
-  .user-form-grid{grid-template-columns:1fr}
+@media(max-width:380px){
+  .stats{grid-template-columns:minmax(0,1fr)}
+  .print-options-grid{grid-template-columns:minmax(0,1fr)}
+  .user-form-grid{grid-template-columns:minmax(0,1fr)}
 }
 </style>
 </head>
@@ -416,15 +444,17 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
         <p id="clock"></p>
       </div>
       <div class="header-actions">
-        <span id="cloudStatusBadge" class="bt-badge">☁️ Firebase: Menghubungkan...</span>
-        <span id="btStatusBadge" class="bt-badge">🖨️ Kabel / Browser</span>
-        <button class="outline" onclick="connectBluetoothPrinter()">🔵 Bluetooth</button>
-        <select id="paperSizeHeader" class="select-paper" onchange="changePaperSize(this.value)" title="Ukuran Kertas Struk Thermal">
-          <option value="58">58mm</option>
-          <option value="80">80mm</option>
+        <span id="cloudStatusBadge" class="bt-badge">☁️ Cloud: Menghubungkan...</span>
+        <select id="printChannelHeader" class="select-paper" onchange="onPrintChannelChange(this.value)" title="Jalur Printer Thermal">
+          <option value="rawbt">📱 RawBT (Android)</option>
+          <option value="bluetooth">🔵 Bluetooth ESC/POS</option>
+          <option value="cable">🖨️ Kabel / Browser</option>
         </select>
-        <button class="outline" onclick="testPrintThermal()">🧪 Tes Struk</button>
-        <button class="outline" onclick="resetDemo()">↻ Reset</button>
+        <select id="paperSizeHeader" class="select-paper" onchange="changePaperSize(this.value)" title="Ukuran Kertas Struk Thermal">
+          <option value="58">📄 Kertas 58mm</option>
+          <option value="80">📄 Kertas 80mm</option>
+        </select>
+        <button class="outline" onclick="resetDemo()">↻ Reset Data</button>
       </div>
     </header>
 
@@ -469,7 +499,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
         <h2 style="font-size:18px;margin-top:0;">Pengaturan QRIS Toko & Printer</h2>
         <div class="qris-setting-card">
           <div id="qrisPreviewContainer"></div>
-          <div style="flex:1;min-width:200px;">
+          <div style="flex:1;min-width:0;">
             <b>Gambar QRIS GoPay Merchant / Rekening Toko</b>
             <p style="margin: 5px 0; font-size:12px; color:#666;">Unggah QRIS Toko agar pelanggan bisa scan saat memilih metode pembayaran QRIS.</p>
             <div id="qrisAdminControls">
@@ -684,10 +714,11 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
      <b style="font-size:12px;color:#334155;">🖨️ Pengaturan Cetak Struk Thermal</b>
      <div class="print-options-grid">
        <div>
-         <label style="font-size:11px;color:#64748b;">Jalur Printer</label>
+         <label style="font-size:11px;color:#64748b;">Metode Printer</label>
          <select id="printChannelModal" onchange="onPrintChannelChange(this.value)" style="margin:3px 0 0;padding:8px;">
-           <option value="cable">Kabel USB / Browser</option>
+           <option value="rawbt">RawBT (Android App)</option>
            <option value="bluetooth">Bluetooth (ESC/POS)</option>
+           <option value="cable">Kabel USB / Browser</option>
          </select>
        </div>
        <div>
@@ -697,6 +728,9 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
            <option value="80">80mm (48 Kar)</option>
          </select>
        </div>
+     </div>
+     <div id="rawbtHintText" style="font-size:11px;color:#0284c7;margin-top:6px;">
+       📱 Pastikan aplikasi <b>RawBT Print Service</b> terpasang di HP Android & sudah terhubung ke printer thermal Anda.
      </div>
    </div>
 
@@ -745,7 +779,7 @@ const DEFAULT_DB = {
   ],
   taxPercent: 10,
   paperSize: "58",
-  printChannel: "cable",
+  printChannel: "rawbt",
   qrisImage: null,
   products: [
     { id: 1, name: "Rica RW", cat: "Makanan", price: 35000, stock: 40, emoji: "🍖" },
@@ -793,7 +827,7 @@ function save(skipCloud = false) {
       users: db.users || DEFAULT_DB.users,
       taxPercent: db.taxPercent !== undefined ? db.taxPercent : 10,
       paperSize: db.paperSize || "58",
-      printChannel: db.printChannel || "cable",
+      printChannel: db.printChannel || "rawbt",
       qrisImage: db.qrisImage || null,
       products: db.products || [],
       tables: db.tables || []
@@ -848,7 +882,7 @@ if (isFirebaseConnected && fbDb) {
       db.users = Array.isArray(master.users) ? master.users : db.users;
       db.taxPercent = master.taxPercent !== undefined ? master.taxPercent : 10;
       db.paperSize = master.paperSize || "58";
-      db.printChannel = master.printChannel || "cable";
+      db.printChannel = master.printChannel || "rawbt";
       db.qrisImage = master.qrisImage || null;
       db.products = Array.isArray(master.products) ? master.products : [];
       db.tables = Array.isArray(master.tables) ? master.tables : [];
@@ -900,6 +934,7 @@ function changePaperSize(size) {
 function onPrintChannelChange(channel) {
   db.printChannel = channel;
   save();
+  syncPrintControlsUI();
   if (channel === "bluetooth" && !btCharacteristic) {
     connectBluetoothPrinter();
   }
@@ -907,30 +942,24 @@ function onPrintChannelChange(channel) {
 
 function syncPrintControlsUI() {
   const size = db.paperSize || "58";
-  const channel = db.printChannel || (btCharacteristic ? "bluetooth" : "cable");
-  const hSel = document.getElementById("paperSizeHeader");
-  const mSel = document.getElementById("paperSizeModal");
-  const cSel = document.getElementById("printChannelModal");
-  if (hSel) hSel.value = size;
-  if (mSel) mSel.value = size;
-  if (cSel) cSel.value = channel;
+  const channel = db.printChannel || "rawbt";
+  const hPaper = document.getElementById("paperSizeHeader");
+  const mPaper = document.getElementById("paperSizeModal");
+  const hChan = document.getElementById("printChannelHeader");
+  const mChan = document.getElementById("printChannelModal");
+  const rawbtHint = document.getElementById("rawbtHintText");
 
-  const badge = document.getElementById("btStatusBadge");
-  if (badge) {
-    if (btDevice && btDevice.gatt && btDevice.gatt.connected) {
-      badge.className = "bt-badge connected";
-      badge.textContent = "🔵 BT: " + (btDevice.name || "Thermal");
-    } else {
-      badge.className = "bt-badge";
-      badge.textContent = "🖨️ Kabel / Browser";
-    }
-  }
+  if (hPaper) hPaper.value = size;
+  if (mPaper) mPaper.value = size;
+  if (hChan) hChan.value = channel;
+  if (mChan) mChan.value = channel;
+  if (rawbtHint) rawbtHint.classList.toggle("hidden", channel !== "rawbt");
 }
 
 // Koneksi Web Bluetooth untuk Printer Thermal ESC/POS
 async function connectBluetoothPrinter() {
   if (!navigator.bluetooth) {
-    alert("Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome di Android/Desktop, atau pilih cetak lewat Kabel USB.");
+    alert("Browser ini tidak mendukung Web Bluetooth. Gunakan pilihan RawBT (Android) atau Kabel USB / Browser.");
     return;
   }
   try {
@@ -2007,12 +2036,8 @@ function formatEscPosLine(left, right, width) {
   return left + " ".repeat(spaces) + right + "\n";
 }
 
-async function printViaBluetoothEscPos(sale) {
-  if (!btCharacteristic) {
-    await connectBluetoothPrinter();
-    if (!btCharacteristic) return false;
-  }
-
+// Menyusun Buffer Biner ESC/POS (Dipakai oleh RawBT dan Web Bluetooth)
+function buildEscPosBinaryPayload(sale) {
   const size = db.paperSize || "58";
   const cols = size === "80" ? 48 : 32;
   const lineDash = "-".repeat(cols) + "\n";
@@ -2024,15 +2049,15 @@ async function printViaBluetoothEscPos(sale) {
   const pushBytes = (arr) => chunks.push(new Uint8Array(arr));
   const pushText = (str) => chunks.push(encoder.encode(str));
 
-  pushBytes([0x1B, 0x40]);
-  pushBytes([0x1B, 0x61, 0x01]);
-  pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]);
+  pushBytes([0x1B, 0x40]); // Initialize printer
+  pushBytes([0x1B, 0x61, 0x01]); // Center align
+  pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]); // Bold + Double height
   pushText("RUMAH MAKAN SAMAKITA\n");
-  pushBytes([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]);
+  pushBytes([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]); // Normal
   pushText("Jl. Kuliner No. 88\n");
   pushText(lineEq);
 
-  pushBytes([0x1B, 0x61, 0x00]);
+  pushBytes([0x1B, 0x61, 0x00]); // Left align
   pushText(formatEscPosLine("No Struk", sale.id, cols));
   pushText(formatEscPosLine("Tanggal", new Date(sale.time).toLocaleString("id-ID"), cols));
   pushText(formatEscPosLine("Meja / Kasir", `M-${String(sale.table).padStart(2,'0')} / ${sale.kasir}`, cols));
@@ -2057,6 +2082,7 @@ async function printViaBluetoothEscPos(sale) {
   pushText(formatEscPosLine("Kembalian", rp(sale.change), cols));
   pushText(lineEq);
 
+  // Cetak QR Code Struk Native ESC/POS
   const qrPayload = buildReceiptQrPayload(sale);
   const qrBytes = encoder.encode(qrPayload);
   const storeLen = qrBytes.length + 3;
@@ -2074,7 +2100,7 @@ async function printViaBluetoothEscPos(sale) {
 
   pushText("\nTerima Kasih Atas Kunjungan Anda!\n");
   pushText("Simpan struk ini sebagai bukti bayar\n\n\n\n");
-  pushBytes([0x1D, 0x56, 0x42, 0x00]);
+  pushBytes([0x1D, 0x56, 0x42, 0x00]); // Cut paper
 
   const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
   const payload = new Uint8Array(totalLen);
@@ -2083,7 +2109,29 @@ async function printViaBluetoothEscPos(sale) {
     payload.set(c, offset);
     offset += c.length;
   }
+  return payload;
+}
 
+// Konversi Uint8Array ke Base64 dan kirim langsung ke RawBT Android
+function printViaRawBT(sale) {
+  const payload = buildEscPosBinaryPayload(sale);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < payload.length; i += chunkSize) {
+    binary += String.fromCharCode.apply(null, payload.subarray(i, i + chunkSize));
+  }
+  const base64Data = btoa(binary);
+  window.location.href = "rawbt:base64," + base64Data;
+  return true;
+}
+
+async function printViaBluetoothEscPos(sale) {
+  if (!btCharacteristic) {
+    await connectBluetoothPrinter();
+    if (!btCharacteristic) return false;
+  }
+
+  const payload = buildEscPosBinaryPayload(sale);
   const chunkSize = 100;
   for (let i = 0; i < payload.length; i += chunkSize) {
     const slice = payload.slice(i, i + chunkSize);
@@ -2098,10 +2146,18 @@ async function printViaBluetoothEscPos(sale) {
 }
 
 async function printThermalReceipt(sale) {
-  const channel = db.printChannel || "cable";
+  const channel = db.printChannel || "rawbt";
   const size = db.paperSize || "58";
 
-  if (channel === "bluetooth") {
+  if (channel === "rawbt") {
+    try {
+      printViaRawBT(sale);
+      return;
+    } catch (e) {
+      console.error("RawBT print error:", e);
+      alert("Gagal membuka RawBT (" + e.message + "). Dialihkan ke dialog print browser.");
+    }
+  } else if (channel === "bluetooth") {
     try {
       const ok = await printViaBluetoothEscPos(sale);
       if (ok) return;
@@ -2176,27 +2232,6 @@ async function printThermalReceipt(sale) {
   `;
 
   setTimeout(() => window.print(), 250);
-}
-
-function testPrintThermal() {
-  const sampleSale = {
-    id: "TRX-TEST-" + Math.floor(1000 + Math.random() * 9000),
-    time: new Date().toISOString(),
-    table: 1,
-    method: "Tunai",
-    subtotal: 73000,
-    tax: 7300,
-    total: 80300,
-    paid: 100000,
-    change: 19700,
-    kasir: currentUser ? currentUser.name : "Admin",
-    note: "Tes cetak ukuran " + (db.paperSize || "58") + "mm",
-    items: [
-      { id: 1, name: "Rica RW", qty: 1, price: 35000 },
-      { id: 2, name: "B2 Kecap", qty: 1, price: 38000 }
-    ]
-  };
-  printThermalReceipt(sampleSale);
 }
 
 function reprintReceipt(saleId) {
