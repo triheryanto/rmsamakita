@@ -128,6 +128,16 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 .fin-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px}
 .badge-method{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600;background:#eff6ff;color:#1d4ed8}
 
+/* Form Tambah User & Log Badges */
+.user-form-grid{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:10px;align-items:end;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px}
+.user-form-grid label{display:block;font-size:11px;font-weight:600;color:#64748b;margin-bottom:4px}
+.user-form-grid input,.user-form-grid select{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;background:#fff}
+.log-badge{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;display:inline-block}
+.log-trx{background:#dcfce7;color:#166534}
+.log-auth{background:#e0e7ff;color:#3730a3}
+.log-edit{background:#fef3c7;color:#92400e}
+.log-del{background:#fee2e2;color:#991b1b}
+
 .modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:99;padding:14px}
 .modal-card{background:white;width:100%;max-width:430px;border-radius:15px;padding:22px;position:relative;max-height:92vh;overflow:auto}
 .x{position:absolute;right:14px;top:10px;border:0;background:none;font-size:28px;cursor:pointer;line-height:1;padding:4px}
@@ -199,7 +209,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
     width:100%;
     height:64px;
     flex-direction:row;
-    padding:4px 6px;
+    padding:4px 4px;
     border-top:1px solid #293448;
     box-shadow:0 -4px 16px rgba(0,0,0,0.18);
   }
@@ -216,16 +226,16 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
     justify-content:center;
     align-items:center;
     text-align:center;
-    padding:6px 4px;
+    padding:5px 2px;
     margin:0;
-    gap:3px;
-    font-size:11px;
+    gap:2px;
+    font-size:10px;
     border-radius:8px;
     flex:1;
     height:54px;
   }
-  .nav-icon{font-size:19px}
-  .nav span.nav-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:68px}
+  .nav-icon{font-size:18px}
+  .nav span.nav-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58px}
 
   /* Tampilkan Mobile Top Bar untuk Brand & Logout */
   .mobile-topbar{
@@ -268,7 +278,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
   .price{font-size:14px;margin-top:6px}
   .cart{min-height:auto}
 
-  /* Denah Meja & Laporan */
+  /* Denah Meja, User Form & Laporan */
   .table-grid{grid-template-columns:repeat(2,1fr);gap:10px}
   .table-card{padding:14px}
   .stats{grid-template-columns:repeat(2,1fr);gap:10px}
@@ -278,9 +288,11 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
   .fin-filter-bar{padding:10px;gap:8px}
   .fin-filter-group{flex:1 1 45%}
   .fin-filter-group input, .fin-filter-group select{width:100%}
+  .user-form-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .user-form-grid button{grid-column:1 / -1}
 
   /* Tabel Horizontal Scrollable */
-  #menuTable, #inventoryTable, #paymentBreakdownTable{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #menuTable, #inventoryTable, #paymentBreakdownTable, #userTableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 
   /* Floating Cart Bar di atas Bottom Nav */
   .mobile-cart-fab{
@@ -308,6 +320,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
   .product-grid{grid-template-columns:repeat(2,1fr);gap:8px}
   .stats{grid-template-columns:1fr}
   .print-options-grid{grid-template-columns:1fr}
+  .user-form-grid{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -381,6 +394,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
       <button class="nav" data-page="menu" data-title="Master Menu"><span class="nav-icon">🍜</span><span class="nav-label">Menu</span></button>
       <button class="nav" data-page="inventory" data-title="Inventori Stok"><span class="nav-icon">📦</span><span class="nav-label">Stok</span></button>
       <button class="nav" data-page="reports" data-title="Laporan Keuangan"><span class="nav-icon">📊</span><span class="nav-label">Laporan</span></button>
+      <button class="nav" data-page="users" data-title="Manajemen User & Log"><span class="nav-icon">👥</span><span class="nav-label">User/Log</span></button>
     </nav>
     
     <div class="userbox">
@@ -487,8 +501,8 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
       <div class="panel" style="background:#f8fafc;border-left:5px solid #2563eb;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
-            <h2 style="margin:0;font-size:18px;">Laporan Keuangan & Kontrol Admin</h2>
-            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis omzet kotor, pajak PB1, metode bayar, dan ekspor Excel (.xlsx).</p>
+            <h2 style="margin:0;font-size:18px;">Laporan Keuangan & Riwayat Transaksi</h2>
+            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis omzet kotor, pajak PB1, filter per kasir/metode bayar, dan ekspor Excel (.xlsx).</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="success" onclick="adminGuard(exportFinancialReportExcel)">📥 Download Excel</button>
@@ -498,7 +512,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
         </div>
       </div>
 
-      <!-- FILTER PERIODE & METODE BAYAR -->
+      <!-- FILTER PERIODE, KASIR & METODE BAYAR -->
       <div class="fin-filter-bar">
         <div class="fin-filter-group">
           <label>Periode Cepat</label>
@@ -517,6 +531,12 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
         <div class="fin-filter-group">
           <label>Sampai Tanggal</label>
           <input type="date" id="finEndDate" onchange="document.getElementById('finPeriodPreset').value='custom';renderReports()">
+        </div>
+        <div class="fin-filter-group">
+          <label>Filter Kasir</label>
+          <select id="finCashierFilter" onchange="renderReports()">
+            <option value="ALL">Semua Kasir</option>
+          </select>
         </div>
         <div class="fin-filter-group">
           <label>Metode Bayar</label>
@@ -550,10 +570,76 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
       <!-- TABEL JURNAL TRANSAKSI PENJUALAN -->
       <div class="panel">
         <div class="section-head" style="margin-bottom:12px;">
-          <h3 style="margin:0;font-size:15px;">📒 Jurnal Rincian Transaksi</h3>
+          <h3 style="margin:0;font-size:15px;">📒 Jurnal Rincian Transaksi Penjualan</h3>
           <span id="filteredCountBadge" style="font-size:12px;color:#64748b;font-weight:600;">0 transaksi</span>
         </div>
         <div class="table-scroll" id="salesTable"></div>
+      </div>
+    </section>
+
+    <!-- TAB MANAJEMEN USER / KASIR & LOG RIWAYAT -->
+    <section id="users" class="page hidden">
+      <!-- PANEL MANAJEMEN AKUN KASIR & ADMIN -->
+      <div class="panel">
+        <div class="section-head" style="margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">👥 Manajemen Akun Kasir & Administrator</h2>
+            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Kelola akun login kasir shift dan hak akses administrator (tersinkron otomatis ke semua perangkat).</p>
+          </div>
+        </div>
+
+        <div id="userAdminNotice" class="hidden" style="background:#fef3c7;color:#92400e;padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:12px;">
+          🔒 Anda login sebagai <b>Kasir</b>. Hanya <b>Administrator</b> yang dapat menambah, mengubah password, atau menghapus akun pengguna.
+        </div>
+
+        <div id="addUserFormBox" class="user-form-grid">
+          <div>
+            <label>Nama Lengkap / Shift</label>
+            <input type="text" id="newUserName" placeholder="Misal: Kasir Malam">
+          </div>
+          <div>
+            <label>Username Login</label>
+            <input type="text" id="newUserLogin" placeholder="Misal: kasir3">
+          </div>
+          <div>
+            <label>Password</label>
+            <input type="text" id="newUserPass" placeholder="Minimal 4 karakter">
+          </div>
+          <div>
+            <label>Hak Akses (Role)</label>
+            <select id="newUserRole">
+              <option value="cashier">Kasir (POS & Meja)</option>
+              <option value="admin">Administrator (Penuh)</option>
+            </select>
+          </div>
+          <div>
+            <button class="primary" onclick="adminGuard(addNewUserAccount)" style="width:100%;">+ Tambah User</button>
+          </div>
+        </div>
+
+        <div id="userTableWrap"></div>
+      </div>
+
+      <!-- PANEL LOG RIWAYAT TRANSAKSI & AKTIVITAS SISTEM -->
+      <div class="panel">
+        <div class="section-head" style="margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">📜 Log Riwayat Transaksi & Aktivitas Sistem</h2>
+            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Rekam jejak audit otomatis setiap transaksi pembayaran, login/logout, dan perubahan data master.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="logTypeFilter" class="select-paper" onchange="renderActivityLogs()" style="min-height:36px;font-size:12px;">
+              <option value="ALL">Semua Aktivitas</option>
+              <option value="TRANSAKSI">Transaksi Penjualan</option>
+              <option value="AUTH">Login / Logout</option>
+              <option value="MASTER">Perubahan Menu / Stok / Pajak</option>
+              <option value="USER">Manajemen Akun User</option>
+              <option value="HAPUS">Penghapusan Data</option>
+            </select>
+            <button class="danger" onclick="adminGuard(clearActivityLogs)" style="min-height:36px;font-size:12px;">🗑️ Bersihkan Log</button>
+          </div>
+        </div>
+        <div class="table-scroll" id="activityLogTable"></div>
       </div>
     </section>
   </main>
@@ -675,10 +761,12 @@ const DEFAULT_DB = {
   ],
   tables: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, status: "Kosong" })),
   sales: [],
+  logs: [],
   cart: []
 };
 
 let db = JSON.parse(localStorage.getItem(KEY) || "null") || JSON.parse(JSON.stringify(DEFAULT_DB));
+if (!Array.isArray(db.logs)) db.logs = [];
 
 // Pastikan akun admin yang tersimpan di cache lama otomatis diperbarui ke password baru
 if (db && Array.isArray(db.users)) {
@@ -711,6 +799,33 @@ function save(skipCloud = false) {
       tables: db.tables || []
     }).catch(err => console.error("Firebase save master error:", err));
   }
+}
+
+// Pencatatan Log Aktivitas & Riwayat Transaksi ke Lokal + Firebase
+function recordActivityLog(type, action, detail, actorOverride = null) {
+  const actor = actorOverride || currentUser || { name: "Sistem", user: "system", role: "system" };
+  const logId = "LOG-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
+  const entry = {
+    id: logId,
+    time: new Date().toISOString(),
+    type, // TRANSAKSI | AUTH | MASTER | USER | HAPUS
+    actorName: actor.name || actor.user || "User",
+    actorUser: actor.user || "-",
+    actorRole: actor.role || "-",
+    action,
+    detail
+  };
+
+  db.logs.push(entry);
+  if (db.logs.length > 300) {
+    db.logs = db.logs.slice(-300);
+  }
+  save(true);
+
+  if (isFirebaseConnected && fbDb) {
+    fbDb.ref("pos_logs/" + logId).set(entry).catch(err => console.error("Firebase log error:", err));
+  }
+  renderActivityLogs();
 }
 
 // Monitor Status Koneksi Firebase & Sinkronisasi Data Realtime Multi-Perangkat
@@ -759,6 +874,19 @@ if (isFirebaseConnected && fbDb) {
     }
     save(true);
     renderReports();
+  });
+
+  fbDb.ref("pos_logs").limitToLast(250).on("value", (snap) => {
+    const logsObj = snap.val();
+    if (logsObj) {
+      const list = Object.values(logsObj);
+      list.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+      db.logs = list;
+    } else {
+      db.logs = [];
+    }
+    save(true);
+    renderActivityLogs();
   });
 }
 
@@ -851,10 +979,10 @@ async function connectBluetoothPrinter() {
 
 // Multi-User Auth System
 function processLogin() {
-  let u = document.getElementById("loginUser").value.trim();
+  let u = document.getElementById("loginUser").value.trim().toLowerCase();
   let p = document.getElementById("loginPass").value.trim();
   
-  let found = db.users.find(x => x.user === u && x.pass === p);
+  let found = db.users.find(x => x.user.toLowerCase() === u && x.pass === p);
   if (found) {
     currentUser = found;
     document.getElementById("loginOverlay").classList.add("hidden");
@@ -863,6 +991,7 @@ function processLogin() {
     updateUserUI();
     syncPrintControlsUI();
     renderAll();
+    recordActivityLog("AUTH", "Login Aplikasi", `User ${found.name} (${found.user}) masuk ke sistem`, found);
   } else {
     alert("Username atau Password Salah!");
   }
@@ -870,6 +999,9 @@ function processLogin() {
 
 function logout() {
   if (confirm("Logout dari aplikasi kasir?")) {
+    if (currentUser) {
+      recordActivityLog("AUTH", "Logout Aplikasi", `User ${currentUser.name} (${currentUser.user}) keluar dari sistem`, currentUser);
+    }
     currentUser = null;
     document.getElementById("loginOverlay").classList.remove("hidden");
   }
@@ -892,6 +1024,13 @@ function updateUserUI() {
     mBadge.textContent = currentUser.role.toUpperCase();
     mBadge.className = currentUser.role === "admin" ? "badge-role role-admin" : "badge-role role-cashier";
   }
+
+  // Kontrol tampilan form tambah user di tab User/Log
+  const isAdmin = currentUser.role === "admin";
+  const formBox = document.getElementById("addUserFormBox");
+  const noticeBox = document.getElementById("userAdminNotice");
+  if (formBox) formBox.classList.toggle("hidden", !isAdmin);
+  if (noticeBox) noticeBox.classList.toggle("hidden", isAdmin);
 }
 
 function adminGuard(callback) {
@@ -902,12 +1041,204 @@ function adminGuard(callback) {
   }
 }
 
+// ==========================================
+// MANAJEMEN AKUN KASIR / USER (CRUD ADMIN)
+// ==========================================
+function addNewUserAccount() {
+  const name = document.getElementById("newUserName").value.trim();
+  const user = document.getElementById("newUserLogin").value.trim().toLowerCase();
+  const pass = document.getElementById("newUserPass").value.trim();
+  const role = document.getElementById("newUserRole").value;
+
+  if (!name || !user || !pass) {
+    return alert("Nama, Username, dan Password wajib diisi!");
+  }
+  if (/\s/.test(user)) {
+    return alert("Username tidak boleh mengandung spasi!");
+  }
+  if (pass.length < 4) {
+    return alert("Password minimal 4 karakter!");
+  }
+  if (db.users.some(x => x.user.toLowerCase() === user)) {
+    return alert(`Username "${user}" sudah digunakan!`);
+  }
+
+  db.users.push({ user, pass, role, name });
+  save();
+
+  document.getElementById("newUserName").value = "";
+  document.getElementById("newUserLogin").value = "";
+  document.getElementById("newUserPass").value = "";
+  document.getElementById("newUserRole").value = "cashier";
+
+  recordActivityLog("USER", "Tambah Akun User", `Menambahkan ${name} (@${user}) sebagai ${role === "admin" ? "Administrator" : "Kasir"}`);
+  renderUsers();
+  alert(`Akun ${name} (@${user}) berhasil ditambahkan!`);
+}
+
+function editUserPassword(username) {
+  const target = db.users.find(x => x.user === username);
+  if (!target) return;
+
+  const newPass = prompt(`Masukkan password baru untuk ${target.name} (@${target.user}):`, target.pass);
+  if (newPass === null) return;
+  if (newPass.trim().length < 4) {
+    return alert("Password minimal 4 karakter!");
+  }
+
+  target.pass = newPass.trim();
+  save();
+  recordActivityLog("USER", "Ubah Password User", `Mengubah password akun ${target.name} (@${target.user})`);
+  renderUsers();
+  alert("Password berhasil diperbarui!");
+}
+
+function editUserNameAndRole(username) {
+  const target = db.users.find(x => x.user === username);
+  if (!target) return;
+
+  const newName = prompt(`Ubah nama tampilan untuk @${target.user}:`, target.name);
+  if (newName === null || !newName.trim()) return;
+  target.name = newName.trim();
+
+  if (target.user !== "admin") {
+    const switchRole = confirm(`Role saat ini: ${target.role === "admin" ? "Administrator" : "Kasir"}.\nKlik OK untuk menjadikan ADMINISTRATOR, atau Cancel untuk menjadikan KASIR.`);
+    target.role = switchRole ? "admin" : "cashier";
+  }
+
+  save();
+  if (currentUser && currentUser.user === target.user) {
+    currentUser = target;
+    updateUserUI();
+  }
+  recordActivityLog("USER", "Edit Profil User", `Memperbarui profil ${target.name} (@${target.user}) - Role: ${target.role}`);
+  renderUsers();
+}
+
+function deleteUserAccount(username) {
+  if (username === "admin") {
+    return alert("Akun Administrator utama (admin) tidak dapat dihapus!");
+  }
+  if (currentUser && currentUser.user === username) {
+    return alert("Anda tidak dapat menghapus akun yang sedang aktif digunakan!");
+  }
+  const target = db.users.find(x => x.user === username);
+  if (!target) return;
+
+  if (confirm(`Hapus permanen akun ${target.name} (@${target.user})?`)) {
+    db.users = db.users.filter(x => x.user !== username);
+    save();
+    recordActivityLog("HAPUS", "Hapus Akun User", `Menghapus akun ${target.name} (@${target.user})`);
+    renderUsers();
+  }
+}
+
+function renderUsers() {
+  const wrap = document.getElementById("userTableWrap");
+  if (!wrap) return;
+  const isAdmin = currentUser && currentUser.role === "admin";
+
+  wrap.innerHTML = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Nama Kasir / Staff</th>
+          <th>Username</th>
+          <th>Password</th>
+          <th>Hak Akses</th>
+          <th>Aksi Admin</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${(db.users || []).map(u => `
+          <tr>
+            <td><b>${u.name}</b></td>
+            <td><code>@${u.user}</code></td>
+            <td>${isAdmin ? `<span style="font-family:monospace;background:#f1f5f9;padding:2px 6px;border-radius:4px;">${u.pass}</span>` : "••••••"}</td>
+            <td>
+              <span class="badge-role ${u.role === "admin" ? "role-admin" : "role-cashier"}">
+                ${u.role === "admin" ? "ADMINISTRATOR" : "KASIR"}
+              </span>
+            </td>
+            <td>
+              ${isAdmin ? `
+                <div class="btn-group">
+                  <button onclick="editUserNameAndRole('${u.user}')">✏️ Edit</button>
+                  <button onclick="editUserPassword('${u.user}')">🔑 Password</button>
+                  ${u.user !== "admin" ? `<button style="color:#dc2626;" onclick="deleteUserAccount('${u.user}')">🗑️ Hapus</button>` : ""}
+                </div>
+              ` : `<small style="color:#94a3b8;">Hanya Admin</small>`}
+            </td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+// ==========================================
+// RENDER LOG RIWAYAT TRANSAKSI & AKTIVITAS
+// ==========================================
+function renderActivityLogs() {
+  const container = document.getElementById("activityLogTable");
+  if (!container) return;
+
+  const filterType = document.getElementById("logTypeFilter")?.value || "ALL";
+  const filtered = (db.logs || []).filter(l => filterType === "ALL" || l.type === filterType);
+
+  const badgeClassMap = {
+    TRANSAKSI: "log-trx",
+    AUTH: "log-auth",
+    MASTER: "log-edit",
+    USER: "log-auth",
+    HAPUS: "log-del"
+  };
+
+  container.innerHTML = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Waktu</th>
+          <th>Kategori</th>
+          <th>Pelaku (User)</th>
+          <th>Aktivitas</th>
+          <th>Detail Keterangan</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${filtered.slice().reverse().map(l => `
+          <tr>
+            <td>${new Date(l.time).toLocaleString("id-ID")}</td>
+            <td><span class="log-badge ${badgeClassMap[l.type] || "log-edit"}">${l.type}</span></td>
+            <td><b>${l.actorName}</b> <small style="color:#64748b;">(${l.actorRole})</small></td>
+            <td><b>${l.action}</b></td>
+            <td style="white-space:normal;min-width:220px;"><small>${l.detail}</small></td>
+          </tr>
+        `).join("") || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px;">Belum ada log aktivitas pada kategori ini</td></tr>`}
+      </tbody>
+    </table>
+  `;
+}
+
+function clearActivityLogs() {
+  if (confirm("Bersihkan seluruh riwayat log aktivitas di lokal dan Firebase?")) {
+    db.logs = [];
+    save(true);
+    if (isFirebaseConnected && fbDb) {
+      fbDb.ref("pos_logs").remove().catch(err => console.error("Firebase clear logs error:", err));
+    }
+    renderActivityLogs();
+  }
+}
+
 // Tax & Report Admin Functions
 function editTaxSetting() {
   let newTax = prompt("Masukkan persentase pajak restoran (PB1) %:", db.taxPercent || 10);
   if (newTax !== null && !isNaN(+newTax) && +newTax >= 0) {
+    const oldTax = db.taxPercent || 10;
     db.taxPercent = +newTax;
     save();
+    recordActivityLog("MASTER", "Ubah Tarif Pajak", `Mengubah pajak restoran dari ${oldTax}% menjadi ${db.taxPercent}%`);
     renderCart();
     renderReports();
     alert("Pajak diubah menjadi " + db.taxPercent + "%");
@@ -916,22 +1247,26 @@ function editTaxSetting() {
 
 function resetDailyReports() {
   if (confirm("Reset seluruh data laporan penjualan di lokal dan Firebase?")) {
+    const count = db.sales.length;
     db.sales = [];
     save(true);
     if (isFirebaseConnected && fbDb) {
       fbDb.ref("pos_sales").remove().catch(err => console.error("Firebase remove sales error:", err));
     }
+    recordActivityLog("HAPUS", "Reset Laporan Penjualan", `Menghapus seluruh ${count} data transaksi penjualan`);
     renderReports();
   }
 }
 
 function deleteSingleTransaction(id) {
+  const target = db.sales.find(s => s.id === id);
   if (confirm("Hapus transaksi ini?")) {
     db.sales = db.sales.filter(s => s.id !== id);
     save(true);
     if (isFirebaseConnected && fbDb) {
       fbDb.ref("pos_sales/" + id).remove().catch(err => console.error("Firebase delete sale error:", err));
     }
+    recordActivityLog("HAPUS", "Hapus Transaksi", `Menghapus struk ${id}${target ? ` senilai ${rp(target.total)} (Kasir: ${target.kasir})` : ""}`);
     renderReports();
   }
 }
@@ -1048,10 +1383,20 @@ function renderTables() {
 
 function toggleTable(id) {
   let t = db.tables.find(x => x.id === id);
-  if (t) { t.status = t.status === "Kosong" ? "Terisi" : "Kosong"; save(); renderTables(); }
+  if (t) {
+    t.status = t.status === "Kosong" ? "Terisi" : "Kosong";
+    save();
+    renderTables();
+  }
 }
 
-function addTable() { db.tables.push({ id: db.tables.length + 1, status: "Kosong" }); save(); renderTables(); }
+function addTable() {
+  const newId = db.tables.length + 1;
+  db.tables.push({ id: newId, status: "Kosong" });
+  save();
+  recordActivityLog("MASTER", "Tambah Meja", `Menambahkan Meja ${String(newId).padStart(2, "0")}`);
+  renderTables();
+}
 
 function renderMenu() {
   const previewContainer = document.getElementById("qrisPreviewContainer");
@@ -1131,13 +1476,30 @@ function resetFinancialFilters() {
   document.getElementById("finPeriodPreset").value = "all";
   document.getElementById("finStartDate").value = "";
   document.getElementById("finEndDate").value = "";
+  document.getElementById("finCashierFilter").value = "ALL";
   document.getElementById("finMethodFilter").value = "ALL";
   renderReports();
+}
+
+function populateCashierFilterOptions() {
+  const sel = document.getElementById("finCashierFilter");
+  if (!sel) return;
+  const currentVal = sel.value || "ALL";
+  const names = new Set();
+  (db.users || []).forEach(u => names.add(u.name));
+  (db.sales || []).forEach(s => { if (s.kasir) names.add(s.kasir); });
+
+  sel.innerHTML = `<option value="ALL">Semua Kasir</option>` +
+    Array.from(names).map(n => `<option value="${n}">${n}</option>`).join("");
+  if (Array.from(names).includes(currentVal)) {
+    sel.value = currentVal;
+  }
 }
 
 function getFilteredFinancialSales() {
   const startVal = document.getElementById("finStartDate")?.value || "";
   const endVal = document.getElementById("finEndDate")?.value || "";
+  const cashierVal = document.getElementById("finCashierFilter")?.value || "ALL";
   const methodVal = document.getElementById("finMethodFilter")?.value || "ALL";
 
   const startTs = startVal ? new Date(startVal + "T00:00:00").getTime() : null;
@@ -1147,6 +1509,7 @@ function getFilteredFinancialSales() {
     const t = new Date(s.time).getTime();
     if (startTs && t < startTs) return false;
     if (endTs && t > endTs) return false;
+    if (cashierVal !== "ALL" && (s.kasir || "") !== cashierVal) return false;
     if (methodVal !== "ALL" && s.method !== methodVal) return false;
     return true;
   });
@@ -1203,6 +1566,7 @@ function computeFinancialAnalytics(salesList) {
 }
 
 function renderReports() {
+  populateCashierFilterOptions();
   const filteredSales = getFilteredFinancialSales();
   const stats = computeFinancialAnalytics(filteredSales);
 
@@ -1301,8 +1665,9 @@ function exportFinancialReportExcel() {
   const stats = computeFinancialAnalytics(filteredSales);
   const startVal = document.getElementById("finStartDate")?.value || "Awal";
   const endVal = document.getElementById("finEndDate")?.value || "Sekarang";
+  const cashierVal = document.getElementById("finCashierFilter")?.value || "Semua Kasir";
   const methodVal = document.getElementById("finMethodFilter")?.value || "Semua Metode";
-  const periodLabel = `${startVal} s/d ${endVal} (${methodVal})`;
+  const periodLabel = `${startVal} s/d ${endVal} | Kasir: ${cashierVal} | ${methodVal}`;
 
   if (typeof XLSX === "undefined") {
     return exportFinancialReportFallbackXls(filteredSales, stats, periodLabel);
@@ -1442,20 +1807,35 @@ function addProduct() {
   let name = prompt("Nama menu baru:"); if (!name) return;
   let price = +prompt("Harga (Rp):", "20000");
   if (isNaN(price) || price <= 0) return alert("Harga tidak valid!");
-  db.products.push({ id: Date.now(), name, cat: prompt("Kategori:", "Makanan") || "Makanan", price, stock: 30, emoji: "🍽️" });
-  save(); renderAll();
+  const catName = prompt("Kategori:", "Makanan") || "Makanan";
+  db.products.push({ id: Date.now(), name, cat: catName, price, stock: 30, emoji: "🍽️" });
+  save();
+  recordActivityLog("MASTER", "Tambah Menu Baru", `Menambahkan menu ${name} (${catName}) harga ${rp(price)}`);
+  renderAll();
 }
 
 function editProduct(id) {
   let p = db.products.find(x => x.id === id); if (!p) return;
   let price = prompt("Ubah harga untuk " + p.name + ":", p.price);
-  if (price !== null && !isNaN(+price) && +price > 0) { p.price = +price; save(); renderAll(); }
+  if (price !== null && !isNaN(+price) && +price > 0) {
+    const oldPrice = p.price;
+    p.price = +price;
+    save();
+    recordActivityLog("MASTER", "Ubah Harga Menu", `Mengubah harga ${p.name} dari ${rp(oldPrice)} menjadi ${rp(p.price)}`);
+    renderAll();
+  }
 }
 
 function editStock(id) {
   let p = db.products.find(x => x.id === id); if (!p) return;
   let newStock = prompt("Atur stok " + p.name + ":", p.stock);
-  if (newStock !== null && !isNaN(+newStock) && +newStock >= 0) { p.stock = +newStock; save(); renderAll(); }
+  if (newStock !== null && !isNaN(+newStock) && +newStock >= 0) {
+    const oldStock = p.stock;
+    p.stock = +newStock;
+    save();
+    recordActivityLog("MASTER", "Atur Stok Menu", `Mengubah stok ${p.name} dari ${oldStock} menjadi ${p.stock}`);
+    renderAll();
+  }
 }
 
 function stockIn() {
@@ -1463,7 +1843,12 @@ function stockIn() {
   let p = db.products.find(x => x.id == idInput);
   if (p) {
     let n = +prompt("Jumlah stok masuk:", "10");
-    if (!isNaN(n) && n > 0) { p.stock += n; save(); renderAll(); }
+    if (!isNaN(n) && n > 0) {
+      p.stock += n;
+      save();
+      recordActivityLog("MASTER", "Stok Masuk", `Menambah +${n} stok untuk ${p.name} (Total: ${p.stock})`);
+      renderAll();
+    }
   }
 }
 
@@ -1473,7 +1858,11 @@ function uploadQrisImage(event) {
     if (file) {
       const reader = new FileReader();
       reader.onload = function(e) {
-        db.qrisImage = e.target.result; save(); renderMenu(); alert("Gambar QRIS Berhasil Diunggah!");
+        db.qrisImage = e.target.result;
+        save();
+        recordActivityLog("MASTER", "Unggah QRIS Toko", "Memperbarui gambar QRIS pembayaran toko");
+        renderMenu();
+        alert("Gambar QRIS Berhasil Diunggah!");
       };
       reader.readAsDataURL(file);
     }
@@ -1483,7 +1872,10 @@ function uploadQrisImage(event) {
 function removeQrisImage() {
   adminGuard(() => {
     if(confirm("Hapus gambar QRIS Toko?")) {
-      db.qrisImage = null; save(); renderMenu();
+      db.qrisImage = null;
+      save();
+      recordActivityLog("HAPUS", "Hapus QRIS Toko", "Menghapus gambar QRIS pembayaran toko");
+      renderMenu();
     }
   });
 }
@@ -1541,13 +1933,18 @@ async function completePayment() {
   let orderNote = document.getElementById("orderNote") ? document.getElementById("orderNote").value.trim() : "";
   db.cart.forEach(x => { let p = db.products.find(p => p.id === x.id); if (p) p.stock = Math.max(0, p.stock - x.qty); });
 
+  const tableNum = +document.getElementById("tableSelect").value;
+  const itemsList = db.cart.map(x => ({ id: x.id, name: x.name, qty: x.qty, price: x.price }));
+  const itemsText = itemsList.map(i => `${i.name} x${i.qty}`).join(", ");
+
   const saleData = {
-    id, time: new Date().toISOString(), table: +document.getElementById("tableSelect").value,
+    id, time: new Date().toISOString(), table: tableNum,
     method, subtotal: getCartSubtotal(), tax: getCartTax(), total,
     paid: method === "Tunai" ? paid : total, change: method === "Tunai" ? Math.max(0, paid - total) : 0,
     kasir: currentUser ? currentUser.name : "Kasir",
+    kasirUser: currentUser ? currentUser.user : "kasir",
     note: orderNote,
-    items: db.cart.map(x => ({ id: x.id, name: x.name, qty: x.qty, price: x.price }))
+    items: itemsList
   };
 
   db.sales.push(saleData);
@@ -1555,6 +1952,12 @@ async function completePayment() {
   if (isFirebaseConnected && fbDb) {
     fbDb.ref("pos_sales/" + saleData.id).set(saleData).catch(err => console.error("Firebase push sale error:", err));
   }
+
+  recordActivityLog(
+    "TRANSAKSI",
+    `Pembayaran ${saleData.id}`,
+    `Meja ${String(tableNum).padStart(2, "0")} | ${method} | Total ${rp(total)} (${itemsText})`
+  );
 
   await printThermalReceipt(saleData);
 
@@ -1798,11 +2201,16 @@ function testPrintThermal() {
 
 function reprintReceipt(saleId) {
   let sale = db.sales.find(s => s.id === saleId);
-  if (sale) printThermalReceipt(sale); else alert("Data transaksi tidak ditemukan");
+  if (sale) {
+    recordActivityLog("TRANSAKSI", "Cetak Ulang Struk", `Mencetak ulang struk ${sale.id}`);
+    printThermalReceipt(sale);
+  } else {
+    alert("Data transaksi tidak ditemukan");
+  }
 }
 
 function renderAll() { 
-  renderCats(); renderProducts(); renderCart(); renderTables(); renderMenu(); renderInventory(); renderReports(); 
+  renderCats(); renderProducts(); renderCart(); renderTables(); renderMenu(); renderInventory(); renderReports(); renderUsers(); renderActivityLogs();
 }
 
 function resetDemo() { 
@@ -1812,7 +2220,8 @@ function resetDemo() {
       if (isFirebaseConnected && fbDb) {
         Promise.all([
           fbDb.ref("pos_master").remove(),
-          fbDb.ref("pos_sales").remove()
+          fbDb.ref("pos_sales").remove(),
+          fbDb.ref("pos_logs").remove()
         ]).finally(() => location.reload());
       } else {
         location.reload();
