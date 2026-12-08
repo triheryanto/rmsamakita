@@ -9,8 +9,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <!-- QR Code Generator Library -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<!-- SheetJS (XLSX) dengan dukungan Freeze Panes & Multi-Sheet -->
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;scroll-behavior:smooth}
@@ -210,7 +208,6 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
    RESPONSIVE MOBILE & TABLET (LAYAR <= 900px) - ANTI OVERFLOW
    ========================================================= */
 @media(max-width:900px){
-  /* Ubah Sidebar Kiri menjadi Bottom Navigation Bar */
   .sidebar{
     top:auto;
     left:0;
@@ -249,7 +246,6 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
   .nav-icon{font-size:18px}
   .nav span.nav-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 
-  /* Tampilkan Mobile Top Bar untuk Brand & Logout */
   .mobile-topbar{
     display:flex;
     align-items:center;
@@ -269,7 +265,6 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
   .mobile-topbar-user{display:flex;align-items:center;gap:6px;flex-shrink:0}
   .mobile-logout-btn{background:#dc2626;color:#fff;border:0;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer}
 
-  /* Area Konten Utama Bebas Potong Kanan */
   .main{
     margin-left:0;
     width:100%;
@@ -279,7 +274,6 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
   header{margin-bottom:14px;gap:8px;width:100%}
   h1{font-size:19px}
 
-  /* Layout POS Kasir */
   .pos-layout{grid-template-columns:minmax(0,1fr);gap:14px}
   .catalog,.cart,.panel{padding:12px;width:100%}
   .toolbar{flex-direction:column;gap:8px;margin-bottom:12px}
@@ -292,7 +286,6 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
   .price{font-size:13.5px;padding-top:6px}
   .cart{min-height:auto}
 
-  /* Denah Meja, User Form & Laporan */
   .table-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .table-card{padding:12px}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
@@ -305,7 +298,6 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
   .user-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .user-form-grid button{grid-column:1 / -1}
 
-  /* Tabel Horizontal Scrollable Terkendali di Dalam Card */
   #menuTable, #inventoryTable, #paymentBreakdownTable, #userTableWrap{
     width:100%;
     max-width:100%;
@@ -313,7 +305,6 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
     -webkit-overflow-scrolling:touch;
   }
 
-  /* Floating Cart Bar di atas Bottom Nav */
   .mobile-cart-fab{
     display:flex;
     position:fixed;
@@ -510,7 +501,7 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
             <h2 style="margin:0;font-size:18px;">Laporan Keuangan & Riwayat Transaksi</h2>
-            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis omzet kotor, pajak PB1, filter per kasir/metode bayar, dan ekspor Excel (.xlsx).</p>
+            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis omzet kotor, pajak PB1, filter per kasir/metode bayar, dan ekspor Excel berwarna (.xls).</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="success" onclick="adminGuard(exportFinancialReportExcel)">📥 Download Excel</button>
@@ -871,7 +862,6 @@ const DEFAULT_DB = {
 let db = JSON.parse(localStorage.getItem(KEY) || "null") || JSON.parse(JSON.stringify(DEFAULT_DB));
 if (!Array.isArray(db.logs)) db.logs = [];
 
-// Pastikan akun admin yang tersimpan di cache lama otomatis diperbarui ke password baru
 if (db && Array.isArray(db.users)) {
   const adminAcc = db.users.find(u => u.user === "admin");
   if (adminAcc && adminAcc.pass === "1234") {
@@ -890,6 +880,16 @@ let btDevice = null;
 let btCharacteristic = null;
 
 const rp = n => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
+
+// Format Tanggal ddmmyy (contoh: 081226)
+function formatDateDDMMYY(dateInput) {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  if (isNaN(d.getTime())) return "-";
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yy = String(d.getFullYear()).slice(-2);
+  return `${dd}${mm}${yy}`;
+}
 
 function save(skipCloud = false) {
   localStorage.setItem(KEY, JSON.stringify(db));
@@ -946,7 +946,7 @@ function recordActivityLog(type, action, detail, actorOverride = null) {
   const entry = {
     id: logId,
     time: new Date().toISOString(),
-    type, // TRANSAKSI | AUTH | MASTER | USER | HAPUS
+    type,
     actorName: actor.name || actor.user || "User",
     actorUser: actor.user || "-",
     actorRole: actor.role || "-",
@@ -1158,7 +1158,6 @@ function updateUserUI() {
   badge.textContent = currentUser.role.toUpperCase();
   badge.className = currentUser.role === "admin" ? "badge-role role-admin" : "badge-role role-cashier";
 
-  // Sync ke Mobile Top Bar
   const mUser = document.getElementById("mobileUserLabel");
   const mBadge = document.getElementById("mobileRoleBadge");
   if (mUser) mUser.textContent = currentUser.name;
@@ -1167,7 +1166,6 @@ function updateUserUI() {
     mBadge.className = currentUser.role === "admin" ? "badge-role role-admin" : "badge-role role-cashier";
   }
 
-  // Kontrol tampilan form tambah user & Zona Hard Reset (Khusus Admin)
   const isAdmin = currentUser.role === "admin";
   const formBox = document.getElementById("addUserFormBox");
   const noticeBox = document.getElementById("userAdminNotice");
@@ -1720,7 +1718,7 @@ function stockIn() {
 }
 
 // ==========================================
-// LAPORAN KEUANGAN ADMIN & EKSPOR EXCEL (FREEZE PANES)
+// LAPORAN KEUANGAN ADMIN & EKSPOR EXCEL BERWARNA + FREEZE PANES
 // ==========================================
 function toLocalDateInputStr(dateObj) {
   const y = dateObj.getFullYear();
@@ -1899,7 +1897,7 @@ function renderReports() {
       <thead>
         <tr>
           <th>No. Struk</th>
-          <th>Waktu</th>
+          <th>Tanggal (ddmmyy)</th>
           <th>Meja</th>
           <th>Kasir</th>
           <th>Rincian Menu</th>
@@ -1916,7 +1914,7 @@ function renderReports() {
           return `
             <tr>
               <td><small><b>${s.id}</b></small></td>
-              <td>${new Date(s.time).toLocaleString("id-ID")}</td>
+              <td>${formatDateDDMMYY(s.time)}</td>
               <td>Meja ${String(s.table).padStart(2, "0")}</td>
               <td>${s.kasir || "-"}</td>
               <td><small>${itemsSummary}</small></td>
@@ -1937,7 +1935,28 @@ function renderReports() {
     </table>`;
 }
 
-// Export Excel (.xlsx) dengan Freeze Panes pada Header setiap Sheet
+// Helper Auto-Fit Lebar Kolom Sesuai Isi (Proporsional & Tidak Terlalu Lebar)
+function computeAutoFitColWidths(headers, dataRows, minW = 8, maxW = 36) {
+  return headers.map((h, colIdx) => {
+    let longest = String(h || "").length;
+    for (const r of dataRows) {
+      const val = r[colIdx] !== undefined && r[colIdx] !== null ? String(r[colIdx]) : "";
+      if (val.length > longest) longest = val.length;
+    }
+    const pxWidth = Math.min(maxW, Math.max(minW, longest + 3)) * 7.2;
+    return Math.round(pxWidth);
+  });
+}
+
+function escapeHtmlExcel(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// Export Excel Berwarna Lembut, Auto-Fit Kolom, Format Tanggal ddmmyy, & Freeze Panes sampai Kolom Kasir
 function exportFinancialReportExcel() {
   const filteredSales = getFilteredFinancialSales();
   if (!filteredSales.length) {
@@ -1945,36 +1964,32 @@ function exportFinancialReportExcel() {
   }
 
   const stats = computeFinancialAnalytics(filteredSales);
-  const startVal = document.getElementById("finStartDate")?.value || "Awal";
-  const endVal = document.getElementById("finEndDate")?.value || "Sekarang";
+  const startRaw = document.getElementById("finStartDate")?.value;
+  const endRaw = document.getElementById("finEndDate")?.value;
+  const startLabel = startRaw ? formatDateDDMMYY(startRaw) : "Awal";
+  const endLabel = endRaw ? formatDateDDMMYY(endRaw) : formatDateDDMMYY(new Date());
   const cashierVal = document.getElementById("finCashierFilter")?.value || "Semua Kasir";
   const methodVal = document.getElementById("finMethodFilter")?.value || "Semua Metode";
-  const periodLabel = `${startVal} s/d ${endVal} | Kasir: ${cashierVal} | ${methodVal}`;
+  const periodLabel = `${startLabel} s/d ${endLabel} | Kasir: ${cashierVal} | ${methodVal}`;
+  const exportDateStr = formatDateDDMMYY(new Date());
 
-  if (typeof XLSX === "undefined") {
-    return exportFinancialReportFallbackXls(filteredSales, stats, periodLabel);
-  }
-
-  const wb = XLSX.utils.book_new();
-
-  // SHEET 1: JURNAL TRANSAKSI
-  const jurnalRows = [
-    ["LAPORAN KEUANGAN PENJUALAN - RUMAH MAKAN SAMAKITA"],
-    [`Periode Filter: ${periodLabel} | Diekspor: ${new Date().toLocaleString("id-ID")}`],
-    [],
-    ["No", "No. Struk", "Tanggal & Waktu", "Meja", "Kasir", "Rincian Menu", "Metode Bayar", "Subtotal (Rp)", "Pajak PB1 (Rp)", "Total Bruto (Rp)", "Dibayar (Rp)", "Kembalian (Rp)", "Catatan"]
+  // SHEET 1: JURNAL PENJUALAN (Freeze Pane di Baris 4 dan Kolom 5 = Kasir)
+  const jurnalHeaders = [
+    "No", "No. Struk", "Tgl (ddmmyy)", "Meja", "Kasir",
+    "Rincian Menu", "Metode", "Subtotal (Rp)", "Pajak (Rp)",
+    "Total (Rp)", "Dibayar (Rp)", "Kembali (Rp)", "Catatan"
   ];
 
-  filteredSales.forEach((s, idx) => {
+  const jurnalMatrix = filteredSales.map((s, idx) => {
     const sub = Number(s.subtotal !== undefined ? s.subtotal : s.total);
     const tax = Number(s.tax || 0);
     const tot = Number(s.total || 0);
     const itemsStr = (s.items || []).map(i => `${i.name} x${i.qty}`).join("; ");
-    jurnalRows.push([
+    return [
       idx + 1,
       s.id,
-      new Date(s.time).toLocaleString("id-ID"),
-      `Meja ${String(s.table).padStart(2, "0")}`,
+      formatDateDDMMYY(s.time),
+      `M-${String(s.table).padStart(2, "0")}`,
       s.kasir || "Kasir",
       itemsStr,
       s.method,
@@ -1984,104 +1999,197 @@ function exportFinancialReportExcel() {
       Number(s.paid || tot),
       Number(s.change || 0),
       s.note || "-"
-    ]);
+    ];
   });
 
-  jurnalRows.push([
-    "", "TOTAL KESELURUHAN", "", "", "", `${stats.count} Transaksi (${stats.totalItems} Item)`, "",
-    stats.netSubtotal, stats.totalTax, stats.grossTotal, "", "", ""
-  ]);
+  const jurnalColWidths = computeAutoFitColWidths(jurnalHeaders, jurnalMatrix, 7, 34);
+  const jurnalColsTag = jurnalColWidths.map(w => `<col width="${w}">`).join("");
 
-  const wsJurnal = XLSX.utils.aoa_to_sheet(jurnalRows);
-  wsJurnal["!cols"] = [
-    { wch: 5 }, { wch: 20 }, { wch: 22 }, { wch: 10 }, { wch: 16 },
-    { wch: 36 }, { wch: 15 }, { wch: 16 }, { wch: 16 }, { wch: 18 },
-    { wch: 16 }, { wch: 16 }, { wch: 22 }
-  ];
-  wsJurnal["!freeze"] = { xSplit: 2, ySplit: 4, topLeftCell: "C5", activePane: "bottomRight", state: "frozen" };
-  wsJurnal["!views"] = [{ state: "frozen", xSplit: 2, ySplit: 4, topLeftCell: "C5", activeCell: "C5" }];
-  XLSX.utils.book_append_sheet(wb, wsJurnal, "Jurnal Penjualan");
-
-  // SHEET 2: RINGKASAN KEUANGAN & METODE BAYAR
-  const summaryRows = [
-    ["RINGKASAN KEUANGAN & METODE PEMBAYARAN - RM SAMAKITA"],
-    [`Periode: ${periodLabel}`],
-    [],
-    ["Kategori / Metode Pembayaran", "Jumlah Transaksi", "Pendapatan Bersih (Rp)", "Pajak Restoran (Rp)", "Total Omzet Bruto (Rp)", "Persentase Omzet"]
-  ];
-
-  stats.methodRows.forEach(m => {
-    const pct = stats.grossTotal ? ((m.total / stats.grossTotal) * 100).toFixed(1) + "%" : "0%";
-    summaryRows.push([m.method, m.count, m.subtotal, m.tax, m.total, pct]);
-  });
-  summaryRows.push(["TOTAL", stats.count, stats.netSubtotal, stats.totalTax, stats.grossTotal, "100.0%"]);
-  summaryRows.push([]);
-  summaryRows.push(["Rata-rata Nilai per Transaksi", "", "", "", stats.avgOrder, ""]);
-
-  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
-  wsSummary["!cols"] = [{ wch: 28 }, { wch: 18 }, { wch: 22 }, { wch: 20 }, { wch: 22 }, { wch: 18 }];
-  wsSummary["!freeze"] = { xSplit: 1, ySplit: 4, topLeftCell: "B5", activePane: "bottomRight", state: "frozen" };
-  wsSummary["!views"] = [{ state: "frozen", xSplit: 1, ySplit: 4, topLeftCell: "B5", activeCell: "B5" }];
-  XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan Keuangan");
-
-  // SHEET 3: PENJUALAN PER MENU
-  const itemSheetRows = [
-    ["REKAPITULASI PENDAPATAN PER ITEM MENU - RM SAMAKITA"],
-    [`Periode: ${periodLabel}`],
-    [],
-    ["Peringkat", "Nama Menu", "Jumlah Terjual (Porsi)", "Total Pendapatan Kotor (Rp)", "Kontribusi (%)"]
-  ];
-
-  stats.itemRows.forEach((it, idx) => {
-    const pct = stats.netSubtotal ? ((it.revenue / stats.netSubtotal) * 100).toFixed(1) + "%" : "0%";
-    itemSheetRows.push([idx + 1, it.name, it.qty, it.revenue, pct]);
-  });
-  itemSheetRows.push(["", "TOTAL PENJUALAN ITEM", stats.totalItems, stats.netSubtotal, "100.0%"]);
-
-  const wsItems = XLSX.utils.aoa_to_sheet(itemSheetRows);
-  wsItems["!cols"] = [{ wch: 12 }, { wch: 28 }, { wch: 22 }, { wch: 26 }, { wch: 16 }];
-  wsItems["!freeze"] = { xSplit: 2, ySplit: 4, topLeftCell: "C5", activePane: "bottomRight", state: "frozen" };
-  wsItems["!views"] = [{ state: "frozen", xSplit: 2, ySplit: 4, topLeftCell: "C5", activeCell: "C5" }];
-  XLSX.utils.book_append_sheet(wb, wsItems, "Penjualan Per Menu");
-
-  const fileDate = toLocalDateInputStr(new Date());
-  XLSX.writeFile(wb, `Laporan_Keuangan_Samakita_${fileDate}.xlsx`);
-}
-
-function exportFinancialReportFallbackXls(filteredSales, stats, periodLabel) {
-  let rowsHtml = filteredSales.map((s, idx) => {
-    const sub = Number(s.subtotal !== undefined ? s.subtotal : s.total);
-    const tax = Number(s.tax || 0);
-    const tot = Number(s.total || 0);
-    const itemsStr = (s.items || []).map(i => `${i.name} x${i.qty}`).join("; ");
-    return `<tr>
-      <td>${idx + 1}</td><td>${s.id}</td><td>${new Date(s.time).toLocaleString("id-ID")}</td>
-      <td>Meja ${String(s.table).padStart(2, "0")}</td><td>${s.kasir || "-"}</td><td>${itemsStr}</td>
-      <td>${s.method}</td><td>${sub}</td><td>${tax}</td><td>${tot}</td>
+  const jurnalRowsHtml = jurnalMatrix.map((row, rIdx) => {
+    const bg = rIdx % 2 === 0 ? "#ffffff" : "#f8fafc";
+    return `<tr style="background:${bg};">
+      <td style="text-align:center;">${row[0]}</td>
+      <td style="mso-number-format:'\\@';">${escapeHtmlExcel(row[1])}</td>
+      <td style="text-align:center;mso-number-format:'\\@';">${escapeHtmlExcel(row[2])}</td>
+      <td style="text-align:center;">${escapeHtmlExcel(row[3])}</td>
+      <td style="font-weight:bold;color:#1e293b;">${escapeHtmlExcel(row[4])}</td>
+      <td>${escapeHtmlExcel(row[5])}</td>
+      <td style="text-align:center;">${escapeHtmlExcel(row[6])}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${row[7]}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${row[8]}</td>
+      <td style="text-align:right;font-weight:bold;color:#166534;mso-number-format:'#,##0';">${row[9]}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${row[10]}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${row[11]}</td>
+      <td>${escapeHtmlExcel(row[12])}</td>
     </tr>`;
   }).join("");
 
-  const xlsXml = `
-    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
-    <head><meta charset="utf-8">
-    <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
-    <x:Name>Laporan Keuangan</x:Name>
-    <x:WorksheetOptions><x:Selected/><x:FreezePanes/><x:FrozenNoSplit/>
-    <x:SplitHorizontal>3</x:SplitHorizontal><x:TopRowBottomPane>3</x:TopRowBottomPane>
-    <x:ActivePane>2</x:ActivePane></x:WorksheetOptions>
-    </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
-    </head><body>
-    <table>
-      <tr><th colspan="10">LAPORAN KEUANGAN RM SAMAKITA (${periodLabel})</th></tr>
-      <tr><th colspan="10">Subtotal: ${stats.netSubtotal} | Pajak: ${stats.totalTax} | Total Omzet: ${stats.grossTotal}</th></tr>
-      <tr><th>No</th><th>No Struk</th><th>Waktu</th><th>Meja</th><th>Kasir</th><th>Menu</th><th>Metode</th><th>Subtotal</th><th>Pajak</th><th>Total</th></tr>
-      ${rowsHtml}
-    </table></body></html>`;
+  const jurnalTotalHtml = `
+    <tr style="background:#dbeafe;font-weight:bold;color:#1e3a8a;border-top:2px solid #1e3a8a;border-bottom:3px double #1e3a8a;">
+      <td colspan="5" style="text-align:center;">TOTAL (${stats.count} Transaksi)</td>
+      <td>${stats.totalItems} item terjual</td>
+      <td></td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${stats.netSubtotal}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${stats.totalTax}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${stats.grossTotal}</td>
+      <td colspan="3"></td>
+    </tr>`;
 
-  const blob = new Blob([xlsXml], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  // SHEET 2: RINGKASAN KEUANGAN
+  const sumHeaders = ["Metode Pembayaran", "Jml Trx", "Subtotal (Rp)", "Pajak (Rp)", "Total Bruto (Rp)", "Porsi (%)"];
+  const sumMatrix = stats.methodRows.map(m => [
+    m.method,
+    m.count,
+    m.subtotal,
+    m.tax,
+    m.total,
+    stats.grossTotal ? ((m.total / stats.grossTotal) * 100).toFixed(1) + "%" : "0.0%"
+  ]);
+  const sumColWidths = computeAutoFitColWidths(sumHeaders, sumMatrix, 11, 24);
+  const sumColsTag = sumColWidths.map(w => `<col width="${w}">`).join("");
+
+  const sumRowsHtml = sumMatrix.map((row, rIdx) => {
+    const bg = rIdx % 2 === 0 ? "#ffffff" : "#f8fafc";
+    return `<tr style="background:${bg};">
+      <td style="font-weight:bold;">${escapeHtmlExcel(row[0])}</td>
+      <td style="text-align:center;">${row[1]}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${row[2]}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${row[3]}</td>
+      <td style="text-align:right;font-weight:bold;color:#166534;mso-number-format:'#,##0';">${row[4]}</td>
+      <td style="text-align:center;">${row[5]}</td>
+    </tr>`;
+  }).join("");
+
+  // SHEET 3: PENJUALAN PER MENU
+  const itemHeaders = ["Rank", "Nama Menu", "Terjual", "Pendapatan (Rp)", "Kontribusi (%)"];
+  const itemMatrix = stats.itemRows.map((it, idx) => [
+    idx + 1,
+    it.name,
+    it.qty,
+    it.revenue,
+    stats.netSubtotal ? ((it.revenue / stats.netSubtotal) * 100).toFixed(1) + "%" : "0.0%"
+  ]);
+  const itemColWidths = computeAutoFitColWidths(itemHeaders, itemMatrix, 8, 28);
+  const itemColsTag = itemColWidths.map(w => `<col width="${w}">`).join("");
+
+  const itemRowsHtml = itemMatrix.map((row, rIdx) => {
+    const bg = rIdx % 2 === 0 ? "#ffffff" : "#f8fafc";
+    return `<tr style="background:${bg};">
+      <td style="text-align:center;">${row[0]}</td>
+      <td style="font-weight:bold;">${escapeHtmlExcel(row[1])}</td>
+      <td style="text-align:center;">${row[2]}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${row[3]}</td>
+      <td style="text-align:center;">${row[4]}</td>
+    </tr>`;
+  }).join("");
+
+  const excelDoc = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8">
+<style>
+  table { border-collapse: collapse; font-family: Calibri, Arial, sans-serif; font-size: 10.5pt; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: middle; }
+  .title-banner { background: #eff6ff; color: #1e3a8a; font-size: 12pt; font-weight: bold; text-align: left; border: 1px solid #93c5fd; }
+  .sub-banner { background: #f8fafc; color: #475569; font-size: 9.5pt; text-align: left; border: 1px solid #cbd5e1; }
+  .tbl-head th { background: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; border: 1px solid #1e3a8a; }
+</style>
+<!--[if gte mso 9]><xml>
+<x:ExcelWorkbook>
+  <x:ExcelWorksheets>
+    <x:ExcelWorksheet>
+      <x:Name>Jurnal Penjualan</x:Name>
+      <x:WorksheetOptions>
+        <x:Selected/>
+        <x:FreezePanes/>
+        <x:FrozenNoSplit/>
+        <x:SplitHorizontal>4</x:SplitHorizontal>
+        <x:TopRowBottomPane>4</x:TopRowBottomPane>
+        <x:SplitVertical>5</x:SplitVertical>
+        <x:LeftColumnRightPane>5</x:LeftColumnRightPane>
+        <x:ActivePane>0</x:ActivePane>
+      </x:WorksheetOptions>
+    </x:ExcelWorksheet>
+    <x:ExcelWorksheet>
+      <x:Name>Ringkasan Keuangan</x:Name>
+      <x:WorksheetOptions>
+        <x:FreezePanes/>
+        <x:FrozenNoSplit/>
+        <x:SplitHorizontal>4</x:SplitHorizontal>
+        <x:TopRowBottomPane>4</x:TopRowBottomPane>
+        <x:ActivePane>2</x:ActivePane>
+      </x:WorksheetOptions>
+    </x:ExcelWorksheet>
+    <x:ExcelWorksheet>
+      <x:Name>Penjualan Per Menu</x:Name>
+      <x:WorksheetOptions>
+        <x:FreezePanes/>
+        <x:FrozenNoSplit/>
+        <x:SplitHorizontal>4</x:SplitHorizontal>
+        <x:TopRowBottomPane>4</x:TopRowBottomPane>
+        <x:ActivePane>2</x:ActivePane>
+      </x:WorksheetOptions>
+    </x:ExcelWorksheet>
+  </x:ExcelWorksheets>
+</x:ExcelWorkbook>
+</xml><![endif]-->
+</head>
+<body>
+  <!-- SHEET 1 -->
+  <table>
+    ${jurnalColsTag}
+    <tr><td colspan="13" class="title-banner">LAPORAN KEUANGAN PENJUALAN - RUMAH MAKAN SAMAKITA</td></tr>
+    <tr><td colspan="13" class="sub-banner">Periode: ${escapeHtmlExcel(periodLabel)} | Diekspor: ${exportDateStr}</td></tr>
+    <tr><td colspan="13" style="border:none;height:6px;"></td></tr>
+    <tr class="tbl-head">${jurnalHeaders.map(h => `<th>${escapeHtmlExcel(h)}</th>`).join("")}</tr>
+    ${jurnalRowsHtml}
+    ${jurnalTotalHtml}
+  </table>
+
+  <br><br>
+
+  <!-- SHEET 2 -->
+  <table>
+    ${sumColsTag}
+    <tr><td colspan="6" class="title-banner">RINGKASAN METODE PEMBAYARAN - RM SAMAKITA</td></tr>
+    <tr><td colspan="6" class="sub-banner">Periode: ${escapeHtmlExcel(periodLabel)} | Rata-rata Struk: Rp ${stats.avgOrder.toLocaleString("id-ID")}</td></tr>
+    <tr><td colspan="6" style="border:none;height:6px;"></td></tr>
+    <tr class="tbl-head">${sumHeaders.map(h => `<th>${escapeHtmlExcel(h)}</th>`).join("")}</tr>
+    ${sumRowsHtml}
+    <tr style="background:#dbeafe;font-weight:bold;color:#1e3a8a;border-top:2px solid #1e3a8a;border-bottom:3px double #1e3a8a;">
+      <td>TOTAL</td>
+      <td style="text-align:center;">${stats.count}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${stats.netSubtotal}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${stats.totalTax}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${stats.grossTotal}</td>
+      <td style="text-align:center;">100.0%</td>
+    </tr>
+  </table>
+
+  <br><br>
+
+  <!-- SHEET 3 -->
+  <table>
+    ${itemColsTag}
+    <tr><td colspan="5" class="title-banner">REKAPITULASI PENJUALAN PER MENU - RM SAMAKITA</td></tr>
+    <tr><td colspan="5" class="sub-banner">Periode: ${escapeHtmlExcel(periodLabel)}</td></tr>
+    <tr><td colspan="5" style="border:none;height:6px;"></td></tr>
+    <tr class="tbl-head">${itemHeaders.map(h => `<th>${escapeHtmlExcel(h)}</th>`).join("")}</tr>
+    ${itemRowsHtml}
+    <tr style="background:#dbeafe;font-weight:bold;color:#1e3a8a;border-top:2px solid #1e3a8a;border-bottom:3px double #1e3a8a;">
+      <td colspan="2" style="text-align:center;">TOTAL ITEM TERJUAL</td>
+      <td style="text-align:center;">${stats.totalItems}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${stats.netSubtotal}</td>
+      <td style="text-align:center;">100.0%</td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const blob = new Blob(["\ufeff" + excelDoc], { type: "application/vnd.ms-excel;charset=utf-8;" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = `Laporan_Keuangan_Samakita_${toLocalDateInputStr(new Date())}.xls`;
+  link.download = `Laporan_Keuangan_Samakita_${exportDateStr}.xls`;
   link.click();
 }
 
@@ -2241,7 +2349,6 @@ function formatEscPosLine(left, right, width) {
   return left + " ".repeat(spaces) + right + "\n";
 }
 
-// Menyusun Buffer Biner ESC/POS (Dipakai oleh RawBT dan Web Bluetooth)
 function buildEscPosBinaryPayload(sale) {
   const size = db.paperSize || "58";
   const cols = size === "80" ? 48 : 32;
@@ -2254,15 +2361,15 @@ function buildEscPosBinaryPayload(sale) {
   const pushBytes = (arr) => chunks.push(new Uint8Array(arr));
   const pushText = (str) => chunks.push(encoder.encode(str));
 
-  pushBytes([0x1B, 0x40]); // Initialize printer
-  pushBytes([0x1B, 0x61, 0x01]); // Center align
-  pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]); // Bold + Double height
+  pushBytes([0x1B, 0x40]);
+  pushBytes([0x1B, 0x61, 0x01]);
+  pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]);
   pushText("RUMAH MAKAN SAMAKITA\n");
-  pushBytes([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]); // Normal
+  pushBytes([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]);
   pushText("Jl. Kuliner No. 88\n");
   pushText(lineEq);
 
-  pushBytes([0x1B, 0x61, 0x00]); // Left align
+  pushBytes([0x1B, 0x61, 0x00]);
   pushText(formatEscPosLine("No Struk", sale.id, cols));
   pushText(formatEscPosLine("Tanggal", new Date(sale.time).toLocaleString("id-ID"), cols));
   pushText(formatEscPosLine("Meja / Kasir", `M-${String(sale.table).padStart(2,'0')} / ${sale.kasir}`, cols));
@@ -2287,7 +2394,6 @@ function buildEscPosBinaryPayload(sale) {
   pushText(formatEscPosLine("Kembalian", rp(sale.change), cols));
   pushText(lineEq);
 
-  // Cetak QR Code Struk Native ESC/POS
   const qrPayload = buildReceiptQrPayload(sale);
   const qrBytes = encoder.encode(qrPayload);
   const storeLen = qrBytes.length + 3;
@@ -2305,7 +2411,7 @@ function buildEscPosBinaryPayload(sale) {
 
   pushText("\nTerima Kasih Atas Kunjungan Anda!\n");
   pushText("Simpan struk ini sebagai bukti bayar\n\n\n\n");
-  pushBytes([0x1D, 0x56, 0x42, 0x00]); // Cut paper
+  pushBytes([0x1D, 0x56, 0x42, 0x00]);
 
   const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
   const payload = new Uint8Array(totalLen);
@@ -2317,7 +2423,6 @@ function buildEscPosBinaryPayload(sale) {
   return payload;
 }
 
-// Konversi Uint8Array ke Base64 dan kirim langsung ke RawBT Android
 function printViaRawBT(sale) {
   const payload = buildEscPosBinaryPayload(sale);
   let binary = "";
@@ -2439,7 +2544,7 @@ async function printThermalReceipt(sale) {
   setTimeout(() => window.print(), 250);
 }
 
-// Pop-up Cetak Ulang Struk (dengan Pilihan Kertas & Metode Printer)
+// Pop-up Cetak Ulang Struk
 function openReprintModal(saleId) {
   const sale = db.sales.find(s => s.id === saleId);
   if (!sale) return alert("Data transaksi tidak ditemukan");
@@ -2507,7 +2612,6 @@ function renderAll() {
   renderCats(); renderProducts(); renderCart(); renderTables(); renderMenu(); renderInventory(); renderReports(); renderUsers(); renderActivityLogs();
 }
 
-// Navigasi Tab (Desktop Sidebar & Mobile Bottom Nav)
 document.querySelectorAll(".nav").forEach(b => {
   b.onclick = () => {
     const targetPage = b.dataset.page;
