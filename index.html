@@ -1,0 +1,1686 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POS Rumah Makan Samakita</title>
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<!-- QR Code Generator Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<!-- SheetJS (XLSX) dengan dukungan Freeze Panes & Multi-Sheet -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
+
+/* Modal Login Fullscreen */
+#loginOverlay{position:fixed;inset:0;background:#111827;z-index:999;display:flex;align-items:center;justify-content:center;}
+.login-card{background:#fff;width:360px;padding:30px;border-radius:16px;box-shadow:0 10px 25px rgba(0,0,0,0.3);text-align:center;}
+.login-card input{width:100%;padding:11px;margin:8px 0;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;}
+.login-card button{width:100%;padding:12px;background:#2563eb;color:#fff;border:0;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:10px;font-size:14px;}
+
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:245px;background:#111827;color:#dbe3ef;padding:20px 14px;display:flex;flex-direction:column;z-index:10}
+.brand{display:flex;gap:12px;align-items:center;padding:0 10px 20px;border-bottom:1px solid #293448}
+.pig-anim{width:48px;height:48px;animation:pigBounce 1.5s infinite alternate ease-in-out;}
+@keyframes pigBounce{0%{transform:translateY(0) scale(1);}50%{transform:translateY(-4px) scale(1.05);}100%{transform:translateY(2px) scale(1);}}
+.brand b{display:block;font-size:17px;color:#fff;line-height:1.2}
+.brand small,.userbox small{display:block;color:#8793a7;margin-top:3px}
+.nav{width:100%;border:0;background:transparent;color:#aeb9c9;text-align:left;padding:12px 14px;border-radius:10px;margin:3px 0;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:10px}
+.nav:hover,.nav.active{background:#243047;color:white}
+.userbox{margin-top:auto;border-top:1px solid #293448;padding:14px 10px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.user-info{display:flex;align-items:center;justify-content:space-between;}
+.badge-role{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold;}
+.role-admin{background:#22c55e;color:#fff;}
+.role-cashier{background:#f59e0b;color:#fff;}
+.btn-auth{background:#dc2626;color:#fff;border:0;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:12px;width:100%;}
+
+.main{margin-left:245px;padding:25px 28px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;flex-wrap:wrap;gap:12px}
+h1{margin:0;font-size:24px}
+header p{margin:4px 0;color:#7b8799;font-size:13px}
+.header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.outline,.primary,.danger,.success{border:1px solid #d7deea;background:white;padding:9px 13px;border-radius:8px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.primary{background:#2563eb;color:white;border:0}
+.danger{background:#dc2626;color:white;border:0}
+.success{background:#16a34a;color:white;border:0}
+.select-paper{border:1px solid #d7deea;background:white;padding:9px 11px;border-radius:8px;font-size:13px;font-weight:600;color:#1e293b;cursor:pointer}
+.bt-badge{font-size:12px;padding:7px 11px;border-radius:8px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.bt-badge.connected{background:#dcfce7;color:#166534;border-color:#86efac}
+
+.pos-layout{display:grid;grid-template-columns:1fr 370px;gap:20px}
+.catalog,.cart,.panel{background:white;border:1px solid #e4e8ef;border-radius:13px}
+.catalog{padding:18px}
+.toolbar{display:flex;gap:12px;margin-bottom:17px}
+.toolbar input{flex:1;border:1px solid #d9e0ea;border-radius:8px;padding:10px 12px;}
+.chips{display:flex;gap:7px;overflow:auto}
+.chip{border:1px solid #d9e0ea;background:white;padding:8px 14px;border-radius:20px;cursor:pointer;white-space:nowrap;font-size:13px}
+.chip.active{background:#2563eb;color:#fff;border-color:#2563eb}
+.product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+.product{border:1px solid #e3e7ee;border-radius:11px;padding:14px;cursor:pointer;}
+.product:hover{border-color:#2563eb;box-shadow:0 5px 16px #dce4f2}
+.emoji{font-size:32px}
+.product h3{margin:8px 0 4px;font-size:15px}
+.product small{color:#8994a5}
+.price{margin-top:8px;font-weight:700;color:#2563eb}
+.cart{padding:18px;min-height:620px;display:flex;flex-direction:column}
+.cart-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #edf0f5;padding-bottom:13px}
+.cart h2{margin:0;font-size:18px}
+.cart-head span{font-size:12px;color:#7b8799}
+.table-select{margin:15px 0}
+.table-select label{display:block;font-size:12px;color:#697587;margin-bottom:5px}
+.table-select select{width:100%;border:1px solid #d9e0ea;border-radius:8px;padding:10px;}
+.cart-items{flex:1;overflow:auto}
+.empty{text-align:center;color:#99a3b2;padding:40px 10px}
+.cart-row{padding:12px 0;border-bottom:1px solid #edf0f5}
+.cart-row .top{display:flex;justify-content:space-between;font-weight:600;font-size:14px}
+.qty{display:flex;align-items:center;gap:8px;margin-top:7px}
+.qty button{width:25px;height:25px;border:1px solid #dbe1ea;background:#fff;border-radius:6px;cursor:pointer}
+.qty span{min-width:18px;text-align:center}
+.note{margin:10px 0}
+.note input{width:100%;border:1px solid #d9e0ea;border-radius:8px;padding:10px;}
+.totals{border-top:1px solid #e7ebf1;padding-top:12px}
+.totals div{display:flex;justify-content:space-between;padding:4px 0;font-size:13px}
+.grand{font-size:18px!important;margin-top:6px}
+.pay{width:100%;border:0;background:#16a34a;color:white;padding:12px;border-radius:9px;font-weight:700;cursor:pointer;margin-top:10px}
+.clear{width:100%;border:0;background:#f1f3f7;padding:9px;border-radius:9px;cursor:pointer;margin-top:7px}
+.hidden{display:none!important}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+.section-head h2{margin:0}
+.table-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px}
+.table-card{background:white;border:1px solid #e3e7ee;border-radius:12px;padding:18px}
+.table-card.free{border-left:5px solid #22c55e}
+.table-card.busy{border-left:5px solid #f59e0b}
+.status{font-size:12px;color:#687588}
+.actions{margin-top:12px}
+.actions button{padding:7px 9px;border:1px solid #dce2ea;background:white;border-radius:7px;cursor:pointer}
+.data-table{width:100%;border-collapse:collapse;background:white;border:1px solid #e3e7ee;border-radius:12px;overflow:hidden}
+.data-table th,.data-table td{padding:11px 13px;text-align:left;border-bottom:1px solid #edf0f5;font-size:13px}
+.data-table th{background:#f8fafc;color:#475569;font-weight:700;position:sticky;top:0;z-index:2}
+.data-table .btn-group{display:flex;gap:5px}
+.table-scroll{max-height:420px;overflow:auto;border:1px solid #e3e7ee;border-radius:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:20px}
+.stat{background:white;border:1px solid #e3e7ee;border-radius:12px;padding:18px}
+.stat small{color:#7b8799}
+.stat b{display:block;font-size:22px;margin-top:8px}
+.panel{padding:18px;margin-bottom:20px;}
+
+/* Filter Laporan Keuangan Admin */
+.fin-filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:18px}
+.fin-filter-group{display:flex;flex-direction:column;gap:4px}
+.fin-filter-group label{font-size:11px;font-weight:600;color:#64748b}
+.fin-filter-group input,.fin-filter-group select{padding:8px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;background:#fff}
+.fin-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px}
+.badge-method{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600;background:#eff6ff;color:#1d4ed8}
+
+.modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:99}
+.modal-card{background:white;width:430px;border-radius:15px;padding:25px;position:relative;max-height:92vh;overflow:auto}
+.x{position:absolute;right:16px;top:12px;border:0;background:none;font-size:25px;cursor:pointer}
+.pay-total{text-align:center;font-size:28px;font-weight:800;margin:10px 0}
+.qris-box{text-align:center;margin:12px 0;padding:10px;background:#f8fafc;border-radius:10px;border:1px dashed #0284c7}
+.qris-box img{width:170px;height:170px;border-radius:8px;margin-top:6px;object-fit:contain;}
+.pay-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:15px}
+.pay-methods button{padding:10px;border:1px solid #dce2ea;background:white;border-radius:8px;cursor:pointer;font-size:13px}
+.pay-methods button.selected{border-color:#2563eb;background:#eff6ff;font-weight:600}
+.modal-card input,.modal-card select{width:100%;margin:6px 0 12px;padding:10px;border:1px solid #d9e0ea;border-radius:8px;font-size:13px}
+.change{background:#f6f8fb;padding:12px;border-radius:8px;margin-bottom:12px}
+.print-options-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px}
+.print-options-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+
+.qris-setting-card{display:flex;gap:20px;align-items:center;background:#fff;border:1px solid #e3e7ee;padding:15px;border-radius:12px;margin-bottom:20px;}
+.qris-setting-card img{width:100px;height:100px;border-radius:8px;border:1px solid #ddd;object-fit:contain;}
+.no-qris-placeholder{width:100px;height:100px;border-radius:8px;border:1px dashed #ccc;display:flex;align-items:center;justify-content:center;font-size:11px;color:#999;text-align:center;padding:5px;}
+
+/* STYLING STRUK THERMAL (58mm & 80mm) */
+@media print {
+  body > :not(#receipt-print) { display: none !important; }
+  #receipt-print {
+    display: block !important;
+    position: static;
+    font-family: 'Courier New', Courier, monospace;
+    color: #000;
+    padding: 2mm 1mm;
+    margin: 0 auto;
+    line-height: 1.35;
+  }
+  #receipt-print.paper-58 { width: 58mm; font-size: 11px; }
+  #receipt-print.paper-80 { width: 80mm; font-size: 12px; }
+  img, canvas { -webkit-print-color-adjust: exact; color-adjust: exact; }
+}
+
+#receipt-print { display: none; }
+.receipt-header { text-align: center; padding-bottom: 6px; margin-bottom: 6px; }
+.receipt-header h3 { margin: 0 0 2px; font-size: 15px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
+.receipt-header .sub { font-size: 10px; }
+.receipt-meta { font-size: 10.5px; margin: 4px 0; }
+.receipt-meta-row { display: flex; justify-content: space-between; }
+.receipt-table { width: 100%; border-collapse: collapse; margin: 5px 0; }
+.receipt-table td { padding: 2px 0; vertical-align: top; }
+.receipt-table .item-name { font-weight: 700; padding-top: 4px; }
+.receipt-table .num { text-align: right; white-space: nowrap; }
+.receipt-divider { border-top: 1px dashed #000; margin: 6px 0; }
+.receipt-divider-double { border-top: 2px double #000; margin: 6px 0; }
+.receipt-total-row { font-size: 13px; font-weight: 800; }
+.receipt-note { font-size: 10.5px; font-style: italic; margin: 4px 0; }
+.receipt-qris { text-align: center; margin: 6px 0; }
+.receipt-qris img { width: 125px; height: 125px; object-fit: contain; }
+.receipt-qr-end { text-align: center; margin-top: 8px; }
+.receipt-qr-end img, .receipt-qr-end canvas { display: inline-block; margin: 4px auto; width: 96px; height: 96px; }
+.receipt-footer { text-align: center; margin-top: 6px; font-size: 10px; }
+
+@media(max-width:1000px){
+  .sidebar{width:75px}
+  .brand div,.nav span,.userbox div,.userbox button{display:none}
+  .main{margin-left:75px}
+  .pos-layout,.fin-grid-2{grid-template-columns:1fr}
+  .product-grid{grid-template-columns:repeat(2,1fr)}
+  .stats{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<!-- MODAL OVERLAY LOGIN MULTI-USER -->
+<div id="loginOverlay">
+  <div class="login-card">
+    <svg class="pig-anim" viewBox="0 0 100 100" style="width:60px;height:60px;">
+      <ellipse cx="50" cy="55" rx="36" ry="32" fill="#ffb6c1"/>
+      <ellipse cx="50" cy="62" rx="14" ry="10" fill="#ff8da1"/>
+      <circle cx="45" cy="62" r="2.5" fill="#881337"/>
+      <circle cx="55" cy="62" r="2.5" fill="#881337"/>
+      <circle cx="36" cy="46" r="4" fill="#1e293b"/>
+      <circle cx="64" cy="46" r="4" fill="#1e293b"/>
+    </svg>
+    <h2 style="margin:10px 0 4px;font-size:20px;">RM Samakita POS</h2>
+    <p style="margin:0 0 20px;font-size:12px;color:#64748b;">Silakan Login Multi-Device</p>
+    <input type="text" id="loginUser" placeholder="Masukkan Username" onkeydown="if(event.key==='Enter')processLogin()">
+    <input type="password" id="loginPass" placeholder="Masukkan Password" onkeydown="if(event.key==='Enter')processLogin()">
+    <button onclick="processLogin()">Masuk Aplikasi</button>
+    <div style="font-size:11px;color:#94a3b8;margin-top:15px;">
+      Masukkan username dan password akun Anda untuk melanjutkan.
+    </div>
+  </div>
+</div>
+
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="pig-anim" viewBox="0 0 100 100">
+        <ellipse cx="50" cy="55" rx="36" ry="32" fill="#ffb6c1"/>
+        <ellipse cx="50" cy="62" rx="14" ry="10" fill="#ff8da1"/>
+        <circle cx="45" cy="62" r="2.5" fill="#881337"/>
+        <circle cx="55" cy="62" r="2.5" fill="#881337"/>
+        <circle cx="36" cy="46" r="4" fill="#1e293b"/>
+        <circle cx="64" cy="46" r="4" fill="#1e293b"/>
+        <circle cx="38" cy="44" r="1.5" fill="#fff"/>
+        <circle cx="66" cy="44" r="1.5" fill="#fff"/>
+        <circle cx="28" cy="56" r="5" fill="#f43f5e" opacity="0.4"/>
+        <circle cx="72" cy="56" r="5" fill="#f43f5e" opacity="0.4"/>
+        <polygon points="20,38 32,24 38,36" fill="#ff8da1"/>
+        <polygon points="80,38 68,24 62,36" fill="#ff8da1"/>
+        <path d="M35 26 Q50 10 65 26 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+        <rect x="33" y="24" width="34" height="6" rx="2" fill="#f1f5f9"/>
+      </svg>
+      <div>
+        <b>RM Samakita</b>
+        <small>POS & Resto System</small>
+      </div>
+    </div>
+    
+    <nav>
+      <button class="nav active" data-page="pos">🧾 <span>Kasir / POS</span></button>
+      <button class="nav" data-page="tables">🪑 <span>Status Meja</span></button>
+      <button class="nav" data-page="menu">🍜 <span>Master Menu</span></button>
+      <button class="nav" data-page="inventory">📦 <span>Inventori Stok</span></button>
+      <button class="nav" data-page="reports">📊 <span>Laporan Keuangan</span></button>
+    </nav>
+    
+    <div class="userbox">
+      <div class="user-info">
+        <div>
+          <b id="activeUserLabel">Guest</b>
+          <small id="activeRoleLabel">Logout</small>
+        </div>
+        <span id="roleBadge" class="badge-role role-cashier">KASIR</span>
+      </div>
+      <button class="btn-auth" onclick="logout()">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header>
+      <div>
+        <h1 id="pageTitle">Kasir / POS</h1>
+        <p id="clock"></p>
+      </div>
+      <div class="header-actions">
+        <span id="cloudStatusBadge" class="bt-badge">☁️ Firebase: Menghubungkan...</span>
+        <span id="btStatusBadge" class="bt-badge">🖨️ Kabel / Browser</span>
+        <button class="outline" onclick="connectBluetoothPrinter()">🔵 Hubungkan Bluetooth</button>
+        <select id="paperSizeHeader" class="select-paper" onchange="changePaperSize(this.value)" title="Ukuran Kertas Struk Thermal">
+          <option value="58">Kertas 58mm</option>
+          <option value="80">Kertas 80mm</option>
+        </select>
+        <button class="outline" onclick="testPrintThermal()">🧪 Tes Struk</button>
+        <button class="outline" onclick="resetDemo()">↻ Reset</button>
+      </div>
+    </header>
+
+    <!-- TAB POS -->
+    <section id="pos" class="page">
+      <div class="pos-layout">
+        <div class="catalog">
+          <div class="toolbar">
+            <input id="search" placeholder="🔎 Cari menu makanan / minuman..." oninput="renderProducts()">
+            <div id="cats" class="chips"></div>
+          </div>
+          <div id="products" class="product-grid"></div>
+        </div>
+        <aside class="cart">
+          <div class="cart-head"><h2>Pesanan Meja</h2><span id="cartCount">0 item</span></div>
+          <div class="table-select"><label>Pilih Meja</label><select id="tableSelect"></select></div>
+          <div id="cartItems" class="cart-items"></div>
+          <div class="note"><input id="orderNote" placeholder="Catatan pesanan (misal: pedas, bungkus)"></div>
+          <div class="totals">
+            <div><span>Subtotal</span><b id="subtotal">Rp0</b></div>
+            <div><span id="labelTaxCart">Pajak (10%)</span><b id="tax">Rp0</b></div>
+            <div class="grand"><span>Total Tagihan</span><b id="total">Rp0</b></div>
+          </div>
+          <button class="pay" onclick="openPayment()">💳 Proses Pembayaran</button>
+          <button class="clear" onclick="clearCart()">Kosongkan Pesanan</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB MEJA -->
+    <section id="tables" class="page hidden">
+      <div class="section-head">
+        <h2>Status Denah Meja</h2>
+        <button class="primary" onclick="adminGuard(addTable)">+ Tambah Meja Baru</button>
+      </div>
+      <div id="tableGrid" class="table-grid"></div>
+    </section>
+    
+    <!-- TAB MASTER MENU -->
+    <section id="menu" class="page hidden">
+      <div class="panel">
+        <h2>Pengaturan QRIS Toko & Printer Thermal</h2>
+        <div class="qris-setting-card">
+          <div id="qrisPreviewContainer"></div>
+          <div>
+            <b>Gambar QRIS GoPay Merchant / Rekening Toko</b>
+            <p style="margin: 5px 0; font-size:12px; color:#666;">Unggah QRIS Toko agar pelanggan bisa scan saat memilih metode pembayaran QRIS.</p>
+            <div id="qrisAdminControls">
+              <input type="file" id="qrisInput" accept="image/*" onchange="uploadQrisImage(event)">
+              <button style="margin-top:8px;" class="danger" onclick="removeQrisImage()">Hapus Gambar QRIS</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2>Daftar Menu Makanan & Minuman</h2>
+        <button class="primary" onclick="adminGuard(addProduct)">+ Tambah Menu Baru</button>
+      </div>
+      <div id="menuTable"></div>
+    </section>
+
+    <!-- TAB INVENTORI -->
+    <section id="inventory" class="page hidden">
+      <div class="section-head">
+        <h2>Manajemen Stok Bahan & Makanan</h2>
+        <button class="primary" onclick="adminGuard(stockIn)">+ Cepat Tambah Stok</button>
+      </div>
+      <div id="inventoryTable"></div>
+    </section>
+
+    <!-- TAB LAPORAN KEUANGAN ADMIN -->
+    <section id="reports" class="page hidden">
+      <div class="panel" style="background:#f8fafc;border-left:5px solid #2563eb;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 style="margin:0;">Laporan Keuangan & Kontrol Administrator</h2>
+            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis pendapatan kotor, pajak restoran (PB1), rincian metode bayar, dan performa menu dengan ekspor Excel (.xlsx / .xls).</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="success" onclick="adminGuard(exportFinancialReportExcel)">📥 Download Excel (.xlsx / .xls)</button>
+            <button class="outline" onclick="adminGuard(editTaxSetting)">⚙️ Set Persen Pajak</button>
+            <button class="danger" onclick="adminGuard(resetDailyReports)">🗑️ Reset Laporan</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FILTER PERIODE & METODE BAYAR -->
+      <div class="fin-filter-bar">
+        <div class="fin-filter-group">
+          <label>Periode Cepat</label>
+          <select id="finPeriodPreset" onchange="applyFinancialPreset(this.value)">
+            <option value="all">Semua Waktu</option>
+            <option value="today">Hari Ini</option>
+            <option value="7d">7 Hari Terakhir</option>
+            <option value="month">Bulan Ini</option>
+            <option value="custom">Rentang Tanggal Kustom</option>
+          </select>
+        </div>
+        <div class="fin-filter-group">
+          <label>Dari Tanggal</label>
+          <input type="date" id="finStartDate" onchange="document.getElementById('finPeriodPreset').value='custom';renderReports()">
+        </div>
+        <div class="fin-filter-group">
+          <label>Sampai Tanggal</label>
+          <input type="date" id="finEndDate" onchange="document.getElementById('finPeriodPreset').value='custom';renderReports()">
+        </div>
+        <div class="fin-filter-group">
+          <label>Metode Pembayaran</label>
+          <select id="finMethodFilter" onchange="renderReports()">
+            <option value="ALL">Semua Metode</option>
+            <option value="Tunai">Tunai</option>
+            <option value="QRIS Gopay">QRIS GoPay</option>
+            <option value="Transfer">Transfer</option>
+          </select>
+        </div>
+        <div class="fin-filter-group">
+          <button class="outline" onclick="resetFinancialFilters()">🔄 Reset Filter</button>
+        </div>
+      </div>
+
+      <!-- KARTU RINGKASAN KEUANGAN -->
+      <div id="reportCards" class="stats"></div>
+
+      <!-- RINGKASAN METODE BAYAR & MENU TERLARIS -->
+      <div class="fin-grid-2">
+        <div class="panel" style="margin-bottom:0;">
+          <h3 style="margin:0 0 12px;font-size:16px;">💳 Rekapitulasi per Metode Pembayaran</h3>
+          <div id="paymentBreakdownTable"></div>
+        </div>
+        <div class="panel" style="margin-bottom:0;">
+          <h3 style="margin:0 0 12px;font-size:16px;">🏆 Kontribusi Pendapatan per Menu</h3>
+          <div class="table-scroll" style="max-height:240px;" id="itemRevenueTable"></div>
+        </div>
+      </div>
+
+      <!-- TABEL JURNAL TRANSAKSI PENJUALAN -->
+      <div class="panel">
+        <div class="section-head" style="margin-bottom:12px;">
+          <h3 style="margin:0;font-size:16px;">📒 Jurnal Rincian Transaksi Penjualan</h3>
+          <span id="filteredCountBadge" style="font-size:12px;color:#64748b;font-weight:600;">0 transaksi</span>
+        </div>
+        <div class="table-scroll" id="salesTable"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- MODAL PEMBAYARAN -->
+<div id="paymentModal" class="modal hidden">
+ <div class="modal-card">
+   <button class="x" onclick="closePayment()">×</button>
+   <h2>Pembayaran Kasir</h2>
+   <div class="pay-total" id="payTotal">Rp0</div>
+   
+   <div class="pay-methods">
+     <button onclick="selectMethod('Tunai',this)">💵 Tunai</button>
+     <button onclick="selectMethod('QRIS Gopay',this)">▣ QRIS GoPay</button>
+     <button onclick="selectMethod('Transfer',this)">🏦 Transfer</button>
+   </div>
+
+   <div id="qrisDisplay" class="qris-box hidden">
+     <b style="color:#008d36;">GoPay Merchant / QRIS Toko</b><br>
+     <small id="qrisStatusNote">Minta pelanggan scan & masukkan nominal tagihan pas</small><br>
+     <img id="qrisImg" src="" alt="QRIS Code" class="hidden">
+     <div id="noQrisNoticeModal" class="hidden" style="color:#dc2626;font-size:12px;margin-top:8px;">
+       ⚠️ Gambar QRIS belum diunggah Admin.
+     </div>
+   </div>
+
+   <div id="cashInputBox">
+     <label>Nominal Pembayaran Diterima (Rp)</label>
+     <input id="paid" type="number" placeholder="0" oninput="calcChange()">
+     <div class="change">Kembalian: <b id="change">Rp0</b></div>
+   </div>
+
+   <!-- OPSI CETAK THERMAL -->
+   <div class="print-options-box">
+     <b style="font-size:12px;color:#334155;">🖨️ Pengaturan Cetak Struk Thermal</b>
+     <div class="print-options-grid">
+       <div>
+         <label style="font-size:11px;color:#64748b;">Jalur Printer</label>
+         <select id="printChannelModal" onchange="onPrintChannelChange(this.value)" style="margin:3px 0 0;padding:7px;">
+           <option value="cable">Kabel USB / Browser Print</option>
+           <option value="bluetooth">Bluetooth Thermal (ESC/POS)</option>
+         </select>
+       </div>
+       <div>
+         <label style="font-size:11px;color:#64748b;">Ukuran Kertas</label>
+         <select id="paperSizeModal" onchange="changePaperSize(this.value)" style="margin:3px 0 0;padding:7px;">
+           <option value="58">58mm (32 Karakter)</option>
+           <option value="80">80mm (48 Karakter)</option>
+         </select>
+       </div>
+     </div>
+   </div>
+
+   <button class="pay" onclick="completePayment()">✓ Selesaikan & Cetak Struk</button>
+ </div>
+</div>
+
+<!-- STRUK THERMAL UNTUK PRINT BROWSER / KABEL USB / WI-FI -->
+<div id="receipt-print" class="paper-58"></div>
+<!-- WADAH TERSEMBUNYI UNTUK RENDER QR CODE -->
+<div id="qr-hidden-generator" style="display:none;"></div>
+
+<script>
+const KEY = "restopos_samakita_v7";
+
+// Konfigurasi Firebase RM Samakita (pos-rm-samakita-b2168)
+const firebaseConfig = {
+  apiKey: "AIzaSyATNupK8X9ga1oHNLc6ei2ZTpH_ZoqTrsw",
+  authDomain: "pos-rm-samakita-b2168.firebaseapp.com",
+  databaseURL: "https://pos-rm-samakita-b2168-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "pos-rm-samakita-b2168",
+  storageBucket: "pos-rm-samakita-b2168.firebasestorage.app",
+  messagingSenderId: "125084694871",
+  appId: "1:125084694871:web:62c6c395d58a496f096612"
+};
+
+let isFirebaseConnected = false;
+let fbDb = null;
+
+try {
+  if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+  }
+  fbDb = firebase.database();
+  isFirebaseConnected = true;
+} catch (e) {
+  console.error("Firebase init error:", e);
+}
+
+// Default System State & User Account Database
+const DEFAULT_DB = {
+  users: [
+    { user: "admin", pass: "113355", role: "admin", name: "Owner / Admin" },
+    { user: "kasir1", pass: "1234", role: "cashier", name: "Kasir Shift 1" },
+    { user: "kasir2", pass: "1234", role: "cashier", name: "Kasir Shift 2" }
+  ],
+  taxPercent: 10,
+  paperSize: "58",
+  printChannel: "cable",
+  qrisImage: null,
+  products: [
+    { id: 1, name: "Rica RW", cat: "Makanan", price: 35000, stock: 40, emoji: "🍖" },
+    { id: 2, name: "B2 Kecap", cat: "Makanan", price: 38000, stock: 35, emoji: "🍲" },
+    { id: 3, name: "B2 Tempuyak", cat: "Makanan", price: 40000, stock: 30, emoji: "🥘" },
+    { id: 4, name: "B2 Panggang", cat: "Makanan", price: 42000, stock: 50, emoji: "🥩" },
+    { id: 5, name: "B2 Goreng", cat: "Makanan", price: 38000, stock: 45, emoji: "🥓" },
+    { id: 6, name: "Sambal Terasi", cat: "Pelengkap", price: 5000, stock: 100, emoji: "🌶️" },
+    { id: 7, name: "Nasi", cat: "Pelengkap", price: 5000, stock: 100, emoji: "🍚" },
+    { id: 8, name: "Es Teh Manis", cat: "Minuman", price: 8000, stock: 100, emoji: "🧋" },
+    { id: 9, name: "Es Jeruk", cat: "Minuman", price: 10000, stock: 80, emoji: "🍊" },
+    { id: 10, name: "Air Mineral", cat: "Minuman", price: 5000, stock: 120, emoji: "💧" }
+  ],
+  tables: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, status: "Kosong" })),
+  sales: [],
+  cart: []
+};
+
+let db = JSON.parse(localStorage.getItem(KEY) || "null") || JSON.parse(JSON.stringify(DEFAULT_DB));
+
+// Pastikan akun admin yang tersimpan di cache lama otomatis diperbarui ke password baru
+if (db && Array.isArray(db.users)) {
+  const adminAcc = db.users.find(u => u.user === "admin");
+  if (adminAcc && adminAcc.pass === "1234") {
+    adminAcc.pass = "113355";
+    localStorage.setItem(KEY, JSON.stringify(db));
+  }
+}
+
+let currentUser = null;
+let cat = "Semua", method = "Tunai";
+
+// State Bluetooth Printer (Web Bluetooth ESC/POS)
+let btDevice = null;
+let btCharacteristic = null;
+
+const rp = n => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
+
+function save(skipCloud = false) {
+  localStorage.setItem(KEY, JSON.stringify(db));
+  if (!skipCloud && isFirebaseConnected && fbDb) {
+    // Simpan master data (menu, meja, pajak, QRIS) terpisah dari transaksi sales
+    fbDb.ref("pos_master").set({
+      users: db.users || DEFAULT_DB.users,
+      taxPercent: db.taxPercent !== undefined ? db.taxPercent : 10,
+      paperSize: db.paperSize || "58",
+      printChannel: db.printChannel || "cable",
+      qrisImage: db.qrisImage || null,
+      products: db.products || [],
+      tables: db.tables || []
+    }).catch(err => console.error("Firebase save master error:", err));
+  }
+}
+
+// Monitor Status Koneksi Firebase & Sinkronisasi Data Realtime Multi-Perangkat
+if (isFirebaseConnected && fbDb) {
+  fbDb.ref(".info/connected").on("value", (snap) => {
+    const badge = document.getElementById("cloudStatusBadge");
+    if (!badge) return;
+    if (snap.val() === true) {
+      badge.className = "bt-badge connected";
+      badge.textContent = "☁️ Cloud: Online";
+    } else {
+      badge.className = "bt-badge";
+      badge.textContent = "☁️ Cloud: Offline (Lokal)";
+    }
+  });
+
+  // Listener Master Data (Menu, Meja, Pajak, QRIS)
+  fbDb.ref("pos_master").on("value", (snap) => {
+    const master = snap.val();
+    if (master) {
+      db.users = Array.isArray(master.users) ? master.users : db.users;
+      db.taxPercent = master.taxPercent !== undefined ? master.taxPercent : 10;
+      db.paperSize = master.paperSize || "58";
+      db.printChannel = master.printChannel || "cable";
+      db.qrisImage = master.qrisImage || null;
+      db.products = Array.isArray(master.products) ? master.products : [];
+      db.tables = Array.isArray(master.tables) ? master.tables : [];
+      save(true);
+      syncPrintControlsUI();
+      renderAll();
+    } else {
+      // Inisialisasi data awal ke cloud saat database masih kosong
+      save(false);
+    }
+  });
+
+  // Listener Transaksi Penjualan Terpisah (Anti Timpa Multi-Kasir)
+  fbDb.ref("pos_sales").on("value", (snap) => {
+    const salesObj = snap.val();
+    if (salesObj) {
+      const list = Object.values(salesObj).map(s => ({
+        ...s,
+        items: Array.isArray(s.items) ? s.items : (s.items ? Object.values(s.items) : [])
+      }));
+      list.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+      db.sales = list;
+    } else {
+      db.sales = [];
+    }
+    save(true);
+    renderReports();
+  });
+}
+
+// Pengaturan Ukuran Kertas & Jalur Printer
+function changePaperSize(size) {
+  db.paperSize = size === "80" ? "80" : "58";
+  save();
+  syncPrintControlsUI();
+}
+
+function onPrintChannelChange(channel) {
+  db.printChannel = channel;
+  save();
+  if (channel === "bluetooth" && !btCharacteristic) {
+    connectBluetoothPrinter();
+  }
+}
+
+function syncPrintControlsUI() {
+  const size = db.paperSize || "58";
+  const channel = db.printChannel || (btCharacteristic ? "bluetooth" : "cable");
+  const hSel = document.getElementById("paperSizeHeader");
+  const mSel = document.getElementById("paperSizeModal");
+  const cSel = document.getElementById("printChannelModal");
+  if (hSel) hSel.value = size;
+  if (mSel) mSel.value = size;
+  if (cSel) cSel.value = channel;
+
+  const badge = document.getElementById("btStatusBadge");
+  if (badge) {
+    if (btDevice && btDevice.gatt && btDevice.gatt.connected) {
+      badge.className = "bt-badge connected";
+      badge.textContent = "🔵 BT: " + (btDevice.name || "Thermal Printer");
+    } else {
+      badge.className = "bt-badge";
+      badge.textContent = "🖨️ Kabel / Browser";
+    }
+  }
+}
+
+// Koneksi Web Bluetooth untuk Printer Thermal ESC/POS
+async function connectBluetoothPrinter() {
+  if (!navigator.bluetooth) {
+    alert("Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome / Edge di Android atau Desktop, atau pilih cetak lewat Kabel USB.");
+    return;
+  }
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [
+        "000018f0-0000-1000-8000-00805f9b34fb",
+        "49535343-fe7d-4ae5-8fa9-9fafd205e455",
+        "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+        "0000ff00-0000-1000-8000-00805f9b34fb"
+      ]
+    });
+    const server = await device.gatt.connect();
+    const services = await server.getPrimaryServices();
+    let targetChar = null;
+    for (const svc of services) {
+      const chars = await svc.getCharacteristics();
+      for (const ch of chars) {
+        if (ch.properties.write || ch.properties.writeWithoutResponse) {
+          targetChar = ch;
+          break;
+        }
+      }
+      if (targetChar) break;
+    }
+    if (!targetChar) {
+      throw new Error("Karakteristik write ESC/POS tidak ditemukan pada perangkat Bluetooth ini.");
+    }
+    btDevice = device;
+    btCharacteristic = targetChar;
+    db.printChannel = "bluetooth";
+    save();
+    device.addEventListener("gattserverdisconnected", () => {
+      btCharacteristic = null;
+      syncPrintControlsUI();
+    });
+    syncPrintControlsUI();
+    alert("Terhubung ke printer Bluetooth: " + (device.name || "Thermal Printer"));
+  } catch (err) {
+    console.error("Bluetooth error:", err);
+    if (err.name !== "NotFoundError") {
+      alert("Gagal menghubungkan Bluetooth: " + err.message);
+    }
+  }
+}
+
+// Multi-User Auth System
+function processLogin() {
+  let u = document.getElementById("loginUser").value.trim();
+  let p = document.getElementById("loginPass").value.trim();
+  
+  let found = db.users.find(x => x.user === u && x.pass === p);
+  if (found) {
+    currentUser = found;
+    document.getElementById("loginOverlay").classList.add("hidden");
+    document.getElementById("loginUser").value = "";
+    document.getElementById("loginPass").value = "";
+    updateUserUI();
+    syncPrintControlsUI();
+    renderAll();
+  } else {
+    alert("Username atau Password Salah!");
+  }
+}
+
+function logout() {
+  if (confirm("Logout dari aplikasi kasir?")) {
+    currentUser = null;
+    document.getElementById("loginOverlay").classList.remove("hidden");
+  }
+}
+
+function updateUserUI() {
+  if (!currentUser) return;
+  document.getElementById("activeUserLabel").textContent = currentUser.name;
+  document.getElementById("activeRoleLabel").textContent = currentUser.role === "admin" ? "Administrator" : "Kasir";
+  
+  const badge = document.getElementById("roleBadge");
+  badge.textContent = currentUser.role.toUpperCase();
+  badge.className = currentUser.role === "admin" ? "badge-role role-admin" : "badge-role role-cashier";
+}
+
+function adminGuard(callback) {
+  if (currentUser && currentUser.role === "admin") {
+    callback();
+  } else {
+    alert("Akses ditolak! Fitur ini hanya dapat digunakan oleh Administrator.");
+  }
+}
+
+// Tax & Report Admin Functions
+function editTaxSetting() {
+  let newTax = prompt("Masukkan persentase pajak restoran (PB1) %:", db.taxPercent || 10);
+  if (newTax !== null && !isNaN(+newTax) && +newTax >= 0) {
+    db.taxPercent = +newTax;
+    save();
+    renderCart();
+    renderReports();
+    alert("Pajak diubah menjadi " + db.taxPercent + "%");
+  }
+}
+
+function resetDailyReports() {
+  if (confirm("Reset seluruh data laporan penjualan di lokal dan Firebase?")) {
+    db.sales = [];
+    save(true);
+    if (isFirebaseConnected && fbDb) {
+      fbDb.ref("pos_sales").remove().catch(err => console.error("Firebase remove sales error:", err));
+    }
+    renderReports();
+  }
+}
+
+function deleteSingleTransaction(id) {
+  if (confirm("Hapus transaksi ini?")) {
+    db.sales = db.sales.filter(s => s.id !== id);
+    save(true);
+    if (isFirebaseConnected && fbDb) {
+      fbDb.ref("pos_sales/" + id).remove().catch(err => console.error("Firebase delete sale error:", err));
+    }
+    renderReports();
+  }
+}
+
+// Math Calculations
+function getCartSubtotal() { return db.cart.reduce((s, x) => s + x.price * x.qty, 0); }
+function getCartTax() { 
+  let taxRate = (db.taxPercent !== undefined ? db.taxPercent : 10) / 100;
+  return Math.round(getCartSubtotal() * taxRate); 
+}
+function getCartTotal() { return getCartSubtotal() + getCartTax(); }
+
+function renderProducts() {
+  let q = document.getElementById("search").value.toLowerCase();
+  let list = db.products.filter(p => (cat === "Semua" || p.cat === cat) && p.name.toLowerCase().includes(q));
+  document.getElementById("products").innerHTML = list.map(p => `
+    <div class="product" onclick="addCart(${p.id})">
+      <div class="emoji">${p.emoji}</div>
+      <h3>${p.name}</h3>
+      <small>${p.cat} · Stok ${p.stock}</small>
+      <div class="price">${rp(p.price)}</div>
+    </div>
+  `).join("");
+}
+
+function renderCats() {
+  let cats = ["Semua", ...new Set(db.products.map(p => p.cat))];
+  document.getElementById("cats").innerHTML = cats.map(c => `
+    <button class="chip ${cat === c ? "active" : ""}" onclick="cat='${c}';renderCats();renderProducts()">${c}</button>
+  `).join("");
+}
+
+function renderCart() {
+  let subtotal = getCartSubtotal();
+  let tax = getCartTax();
+  let taxRate = db.taxPercent !== undefined ? db.taxPercent : 10;
+  
+  document.getElementById("cartItems").innerHTML = db.cart.length ? db.cart.map(x => `
+    <div class="cart-row">
+      <div class="top"><span>${x.name}</span><span>${rp(x.price * x.qty)}</span></div>
+      <div class="qty">
+        <button onclick="changeQty(${x.id}, -1)">−</button><span>${x.qty}</span>
+        <button onclick="changeQty(${x.id}, 1)">+</button><small>${rp(x.price)} / item</small>
+      </div>
+    </div>
+  `).join("") : `<div class="empty">Belum ada pesanan</div>`;
+    
+  document.getElementById("cartCount").textContent = db.cart.reduce((s, x) => s + x.qty, 0) + " item";
+  document.getElementById("subtotal").textContent = rp(subtotal);
+  document.getElementById("labelTaxCart").textContent = `Pajak (${taxRate}%)`;
+  document.getElementById("tax").textContent = rp(tax);
+  document.getElementById("total").textContent = rp(subtotal + tax);
+}
+
+function addCart(id) {
+  let p = db.products.find(x => x.id === id), x = db.cart.find(x => x.id === id);
+  if (!p || p.stock < 1) return alert("Stok habis");
+  if (x) {
+    if (x.qty >= p.stock) return alert("Stok tidak cukup");
+    x.qty++;
+  } else db.cart.push({ ...p, qty: 1 });
+  renderCart();
+}
+
+function changeQty(id, d) {
+  let x = db.cart.find(x => x.id === id), p = db.products.find(x => x.id === id);
+  if (!x) return;
+  x.qty += d;
+  if (x.qty > p.stock) x.qty = p.stock;
+  if (x.qty <= 0) db.cart = db.cart.filter(y => y.id !== id);
+  renderCart();
+}
+
+function clearCart() { db.cart = []; renderCart(); }
+
+function populateTables() {
+  document.getElementById("tableSelect").innerHTML = db.tables.map(t => `<option value="${t.id}">Meja ${String(t.id).padStart(2, "0")} — ${t.status}</option>`).join("");
+}
+
+function renderTables() {
+  document.getElementById("tableGrid").innerHTML = db.tables.map(t => `
+    <div class="table-card ${t.status === "Kosong" ? "free" : "busy"}">
+      <h3>Meja ${String(t.id).padStart(2, "0")}</h3>
+      <div class="status">● ${t.status}</div>
+      <div class="actions"><button onclick="toggleTable(${t.id})">${t.status === "Kosong" ? "Tandai Terisi" : "Kosongkan"}</button></div>
+    </div>
+  `).join("");
+  populateTables();
+}
+
+function toggleTable(id) {
+  let t = db.tables.find(x => x.id === id);
+  if (t) { t.status = t.status === "Kosong" ? "Terisi" : "Kosong"; save(); renderTables(); }
+}
+
+function addTable() { db.tables.push({ id: db.tables.length + 1, status: "Kosong" }); save(); renderTables(); }
+
+function renderMenu() {
+  const previewContainer = document.getElementById("qrisPreviewContainer");
+  if (db.qrisImage) {
+    previewContainer.innerHTML = `<img id="currentQrisPreview" src="${db.qrisImage}" alt="QRIS Toko">`;
+  } else {
+    previewContainer.innerHTML = `<div class="no-qris-placeholder">Belum Ada Gambar QRIS</div>`;
+  }
+
+  document.getElementById("menuTable").innerHTML = `
+    <table class="data-table">
+      <tr><th>Menu</th><th>Kategori</th><th>Harga</th><th>Stok</th><th>Aksi Admin</th></tr>
+      ${db.products.map(p => `
+        <tr>
+          <td>${p.emoji} ${p.name}</td><td>${p.cat}</td><td>${rp(p.price)}</td><td>${p.stock}</td>
+          <td>
+            <div class="btn-group">
+              <button onclick="adminGuard(() => editProduct(${p.id}))">Edit Harga</button>
+              <button onclick="adminGuard(() => editStock(${p.id}))">Ubah Stok</button>
+            </div>
+          </td>
+        </tr>
+      `).join("")}
+    </table>`;
+}
+
+function renderInventory() {
+  document.getElementById("inventoryTable").innerHTML = `
+    <table class="data-table">
+      <tr><th>Menu</th><th>Kategori</th><th>Stok Total</th><th>Status</th><th>Aksi</th></tr>
+      ${db.products.map(p => `
+        <tr>
+          <td>${p.name}</td><td>${p.cat}</td><td><b>${p.stock}</b></td>
+          <td>${p.stock <= 10 ? "⚠️ Rendah" : "✓ Aman"}</td>
+          <td><button onclick="adminGuard(() => editStock(${p.id}))">Set Stok</button></td>
+        </tr>
+      `).join("")}
+    </table>`;
+}
+
+// ==========================================
+// LAPORAN KEUANGAN ADMIN & EKSPOR EXCEL (FREEZE PANES)
+// ==========================================
+function toLocalDateInputStr(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function applyFinancialPreset(preset) {
+  const startEl = document.getElementById("finStartDate");
+  const endEl = document.getElementById("finEndDate");
+  const now = new Date();
+
+  if (preset === "all") {
+    startEl.value = "";
+    endEl.value = "";
+  } else if (preset === "today") {
+    const today = toLocalDateInputStr(now);
+    startEl.value = today;
+    endEl.value = today;
+  } else if (preset === "7d") {
+    const past = new Date(now);
+    past.setDate(now.getDate() - 6);
+    startEl.value = toLocalDateInputStr(past);
+    endEl.value = toLocalDateInputStr(now);
+  } else if (preset === "month") {
+    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+    startEl.value = toLocalDateInputStr(firstDay);
+    endEl.value = toLocalDateInputStr(now);
+  }
+  renderReports();
+}
+
+function resetFinancialFilters() {
+  document.getElementById("finPeriodPreset").value = "all";
+  document.getElementById("finStartDate").value = "";
+  document.getElementById("finEndDate").value = "";
+  document.getElementById("finMethodFilter").value = "ALL";
+  renderReports();
+}
+
+function getFilteredFinancialSales() {
+  const startVal = document.getElementById("finStartDate")?.value || "";
+  const endVal = document.getElementById("finEndDate")?.value || "";
+  const methodVal = document.getElementById("finMethodFilter")?.value || "ALL";
+
+  const startTs = startVal ? new Date(startVal + "T00:00:00").getTime() : null;
+  const endTs = endVal ? new Date(endVal + "T23:59:59.999").getTime() : null;
+
+  return (db.sales || []).filter(s => {
+    const t = new Date(s.time).getTime();
+    if (startTs && t < startTs) return false;
+    if (endTs && t > endTs) return false;
+    if (methodVal !== "ALL" && s.method !== methodVal) return false;
+    return true;
+  });
+}
+
+function computeFinancialAnalytics(salesList) {
+  let grossTotal = 0;
+  let netSubtotal = 0;
+  let totalTax = 0;
+  let totalItems = 0;
+
+  const byMethod = {};
+  const byItem = {};
+
+  for (const s of salesList) {
+    const sub = Number(s.subtotal !== undefined ? s.subtotal : s.total);
+    const tax = Number(s.tax || 0);
+    const tot = Number(s.total || 0);
+
+    netSubtotal += sub;
+    totalTax += tax;
+    grossTotal += tot;
+
+    const mKey = s.method || "Tunai";
+    if (!byMethod[mKey]) byMethod[mKey] = { method: mKey, count: 0, subtotal: 0, tax: 0, total: 0 };
+    byMethod[mKey].count += 1;
+    byMethod[mKey].subtotal += sub;
+    byMethod[mKey].tax += tax;
+    byMethod[mKey].total += tot;
+
+    for (const it of (s.items || [])) {
+      const qty = Number(it.qty || 0);
+      const rev = qty * Number(it.price || 0);
+      totalItems += qty;
+      if (!byItem[it.name]) byItem[it.name] = { name: it.name, qty: 0, revenue: 0 };
+      byItem[it.name].qty += qty;
+      byItem[it.name].revenue += rev;
+    }
+  }
+
+  const count = salesList.length;
+  const avgOrder = count ? Math.round(grossTotal / count) : 0;
+
+  return {
+    count,
+    grossTotal,
+    netSubtotal,
+    totalTax,
+    totalItems,
+    avgOrder,
+    methodRows: Object.values(byMethod).sort((a, b) => b.total - a.total),
+    itemRows: Object.values(byItem).sort((a, b) => b.revenue - a.revenue)
+  };
+}
+
+function renderReports() {
+  const filteredSales = getFilteredFinancialSales();
+  const stats = computeFinancialAnalytics(filteredSales);
+
+  document.getElementById("reportCards").innerHTML = `
+    <div class="stat"><small>Pendapatan Bersih (Sebelum Pajak)</small><b style="color:#0f172a;">${rp(stats.netSubtotal)}</b></div>
+    <div class="stat"><small>Total Pajak Restoran (PB1)</small><b style="color:#d97706;">${rp(stats.totalTax)}</b></div>
+    <div class="stat"><small>Total Omzet Bruto (Diterima)</small><b style="color:#16a34a;">${rp(stats.grossTotal)}</b></div>
+    <div class="stat"><small>Transaksi / Rata-rata Struk</small><b>${stats.count} Trx · ${rp(stats.avgOrder)}</b></div>
+  `;
+
+  document.getElementById("paymentBreakdownTable").innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Metode Bayar</th><th>Trx</th><th>Subtotal</th><th>Pajak</th><th>Total</th></tr></thead>
+      <tbody>
+        ${stats.methodRows.map(m => `
+          <tr>
+            <td><span class="badge-method">${m.method}</span></td>
+            <td>${m.count}</td>
+            <td>${rp(m.subtotal)}</td>
+            <td>${rp(m.tax)}</td>
+            <td><b>${rp(m.total)}</b></td>
+          </tr>
+        `).join("") || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Belum ada data pada periode ini</td></tr>`}
+      </tbody>
+    </table>
+  `;
+
+  document.getElementById("itemRevenueTable").innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Nama Menu</th><th>Terjual</th><th>Pendapatan</th></tr></thead>
+      <tbody>
+        ${stats.itemRows.map(it => `
+          <tr>
+            <td><b>${it.name}</b></td>
+            <td>${it.qty} porsi</td>
+            <td>${rp(it.revenue)}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="3" style="text-align:center;color:#94a3b8;">Belum ada penjualan item</td></tr>`}
+      </tbody>
+    </table>
+  `;
+
+  const countBadge = document.getElementById("filteredCountBadge");
+  if (countBadge) countBadge.textContent = `${stats.count} transaksi ditampilkan (${stats.totalItems} item)`;
+
+  document.getElementById("salesTable").innerHTML = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>No. Struk</th>
+          <th>Waktu</th>
+          <th>Meja</th>
+          <th>Kasir</th>
+          <th>Rincian Menu</th>
+          <th>Metode</th>
+          <th>Subtotal</th>
+          <th>Pajak</th>
+          <th>Total</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${filteredSales.slice().reverse().map(s => {
+          const itemsSummary = (s.items || []).map(i => `${i.name} (${i.qty})`).join(", ");
+          return `
+            <tr>
+              <td><small><b>${s.id}</b></small></td>
+              <td>${new Date(s.time).toLocaleString("id-ID")}</td>
+              <td>Meja ${String(s.table).padStart(2, "0")}</td>
+              <td>${s.kasir || "-"}</td>
+              <td style="max-width:210px;"><small>${itemsSummary}</small></td>
+              <td><span class="badge-method">${s.method}</span></td>
+              <td>${rp(s.subtotal !== undefined ? s.subtotal : s.total)}</td>
+              <td>${rp(s.tax || 0)}</td>
+              <td><b>${rp(s.total)}</b></td>
+              <td>
+                <div class="btn-group">
+                  <button onclick="reprintReceipt('${s.id}')" title="Cetak Ulang Struk">🖨️</button>
+                  <button style="color:red;" onclick="adminGuard(() => deleteSingleTransaction('${s.id}'))" title="Hapus Transaksi">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:24px;">Tidak ada transaksi penjualan sesuai filter</td></tr>`}
+      </tbody>
+    </table>`;
+}
+
+// Export Excel (.xlsx) dengan Freeze Panes pada Header setiap Sheet
+function exportFinancialReportExcel() {
+  const filteredSales = getFilteredFinancialSales();
+  if (!filteredSales.length) {
+    return alert("Tidak ada data transaksi pada periode/filter yang dipilih untuk diekspor.");
+  }
+
+  const stats = computeFinancialAnalytics(filteredSales);
+  const startVal = document.getElementById("finStartDate")?.value || "Awal";
+  const endVal = document.getElementById("finEndDate")?.value || "Sekarang";
+  const methodVal = document.getElementById("finMethodFilter")?.value || "Semua Metode";
+  const periodLabel = `${startVal} s/d ${endVal} (${methodVal})`;
+
+  if (typeof XLSX === "undefined") {
+    return exportFinancialReportFallbackXls(filteredSales, stats, periodLabel);
+  }
+
+  const wb = XLSX.utils.book_new();
+
+  // SHEET 1: JURNAL TRANSAKSI (Freeze Baris Header ke-4)
+  const jurnalRows = [
+    ["LAPORAN KEUANGAN PENJUALAN - RUMAH MAKAN SAMAKITA"],
+    [`Periode Filter: ${periodLabel} | Diekspor: ${new Date().toLocaleString("id-ID")}`],
+    [],
+    ["No", "No. Struk", "Tanggal & Waktu", "Meja", "Kasir", "Rincian Menu", "Metode Bayar", "Subtotal (Rp)", "Pajak PB1 (Rp)", "Total Bruto (Rp)", "Dibayar (Rp)", "Kembalian (Rp)", "Catatan"]
+  ];
+
+  filteredSales.forEach((s, idx) => {
+    const sub = Number(s.subtotal !== undefined ? s.subtotal : s.total);
+    const tax = Number(s.tax || 0);
+    const tot = Number(s.total || 0);
+    const itemsStr = (s.items || []).map(i => `${i.name} x${i.qty}`).join("; ");
+    jurnalRows.push([
+      idx + 1,
+      s.id,
+      new Date(s.time).toLocaleString("id-ID"),
+      `Meja ${String(s.table).padStart(2, "0")}`,
+      s.kasir || "Kasir",
+      itemsStr,
+      s.method,
+      sub,
+      tax,
+      tot,
+      Number(s.paid || tot),
+      Number(s.change || 0),
+      s.note || "-"
+    ]);
+  });
+
+  // Baris Total Akhir Jurnal
+  jurnalRows.push([
+    "", "TOTAL KESELURUHAN", "", "", "", `${stats.count} Transaksi (${stats.totalItems} Item)`, "",
+    stats.netSubtotal, stats.totalTax, stats.grossTotal, "", "", ""
+  ]);
+
+  const wsJurnal = XLSX.utils.aoa_to_sheet(jurnalRows);
+  wsJurnal["!cols"] = [
+    { wch: 5 }, { wch: 20 }, { wch: 22 }, { wch: 10 }, { wch: 16 },
+    { wch: 36 }, { wch: 15 }, { wch: 16 }, { wch: 16 }, { wch: 18 },
+    { wch: 16 }, { wch: 16 }, { wch: 22 }
+  ];
+  // Freeze Panes: Bekukan baris 1-4 (judul & header tabel) dan kolom No & No. Struk
+  wsJurnal["!freeze"] = { xSplit: 2, ySplit: 4, topLeftCell: "C5", activePane: "bottomRight", state: "frozen" };
+  wsJurnal["!views"] = [{ state: "frozen", xSplit: 2, ySplit: 4, topLeftCell: "C5", activeCell: "C5" }];
+  XLSX.utils.book_append_sheet(wb, wsJurnal, "Jurnal Penjualan");
+
+  // SHEET 2: RINGKASAN KEUANGAN & METODE BAYAR (Freeze Baris Header ke-4)
+  const summaryRows = [
+    ["RINGKASAN KEUANGAN & METODE PEMBAYARAN - RM SAMAKITA"],
+    [`Periode: ${periodLabel}`],
+    [],
+    ["Kategori / Metode Pembayaran", "Jumlah Transaksi", "Pendapatan Bersih (Rp)", "Pajak Restoran (Rp)", "Total Omzet Bruto (Rp)", "Persentase Omzet"]
+  ];
+
+  stats.methodRows.forEach(m => {
+    const pct = stats.grossTotal ? ((m.total / stats.grossTotal) * 100).toFixed(1) + "%" : "0%";
+    summaryRows.push([m.method, m.count, m.subtotal, m.tax, m.total, pct]);
+  });
+  summaryRows.push(["TOTAL", stats.count, stats.netSubtotal, stats.totalTax, stats.grossTotal, "100.0%"]);
+  summaryRows.push([]);
+  summaryRows.push(["Rata-rata Nilai per Transaksi", "", "", "", stats.avgOrder, ""]);
+
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+  wsSummary["!cols"] = [{ wch: 28 }, { wch: 18 }, { wch: 22 }, { wch: 20 }, { wch: 22 }, { wch: 18 }];
+  wsSummary["!freeze"] = { xSplit: 1, ySplit: 4, topLeftCell: "B5", activePane: "bottomRight", state: "frozen" };
+  wsSummary["!views"] = [{ state: "frozen", xSplit: 1, ySplit: 4, topLeftCell: "B5", activeCell: "B5" }];
+  XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan Keuangan");
+
+  // SHEET 3: PENJUALAN PER MENU (Freeze Baris Header ke-4)
+  const itemSheetRows = [
+    ["REKAPITULASI PENDAPATAN PER ITEM MENU - RM SAMAKITA"],
+    [`Periode: ${periodLabel}`],
+    [],
+    ["Peringkat", "Nama Menu", "Jumlah Terjual (Porsi)", "Total Pendapatan Kotor (Rp)", "Kontribusi (%)"]
+  ];
+
+  stats.itemRows.forEach((it, idx) => {
+    const pct = stats.netSubtotal ? ((it.revenue / stats.netSubtotal) * 100).toFixed(1) + "%" : "0%";
+    itemSheetRows.push([idx + 1, it.name, it.qty, it.revenue, pct]);
+  });
+  itemSheetRows.push(["", "TOTAL PENJUALAN ITEM", stats.totalItems, stats.netSubtotal, "100.0%"]);
+
+  const wsItems = XLSX.utils.aoa_to_sheet(itemSheetRows);
+  wsItems["!cols"] = [{ wch: 12 }, { wch: 28 }, { wch: 22 }, { wch: 26 }, { wch: 16 }];
+  wsItems["!freeze"] = { xSplit: 2, ySplit: 4, topLeftCell: "C5", activePane: "bottomRight", state: "frozen" };
+  wsItems["!views"] = [{ state: "frozen", xSplit: 2, ySplit: 4, topLeftCell: "C5", activeCell: "C5" }];
+  XLSX.utils.book_append_sheet(wb, wsItems, "Penjualan Per Menu");
+
+  const fileDate = toLocalDateInputStr(new Date());
+  XLSX.writeFile(wb, `Laporan_Keuangan_Samakita_${fileDate}.xlsx`);
+}
+
+// Fallback jika CDN SheetJS tidak termuat (offline mode) tetap menghasilkan .xls dengan Freeze Panes XML Excel
+function exportFinancialReportFallbackXls(filteredSales, stats, periodLabel) {
+  let rowsHtml = filteredSales.map((s, idx) => {
+    const sub = Number(s.subtotal !== undefined ? s.subtotal : s.total);
+    const tax = Number(s.tax || 0);
+    const tot = Number(s.total || 0);
+    const itemsStr = (s.items || []).map(i => `${i.name} x${i.qty}`).join("; ");
+    return `<tr>
+      <td>${idx + 1}</td><td>${s.id}</td><td>${new Date(s.time).toLocaleString("id-ID")}</td>
+      <td>Meja ${String(s.table).padStart(2, "0")}</td><td>${s.kasir || "-"}</td><td>${itemsStr}</td>
+      <td>${s.method}</td><td>${sub}</td><td>${tax}</td><td>${tot}</td>
+    </tr>`;
+  }).join("");
+
+  const xlsXml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+    <head><meta charset="utf-8">
+    <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+    <x:Name>Laporan Keuangan</x:Name>
+    <x:WorksheetOptions><x:Selected/><x:FreezePanes/><x:FrozenNoSplit/>
+    <x:SplitHorizontal>3</x:SplitHorizontal><x:TopRowBottomPane>3</x:TopRowBottomPane>
+    <x:ActivePane>2</x:ActivePane></x:WorksheetOptions>
+    </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+    </head><body>
+    <table>
+      <tr><th colspan="10">LAPORAN KEUANGAN RM SAMAKITA (${periodLabel})</th></tr>
+      <tr><th colspan="10">Subtotal: ${stats.netSubtotal} | Pajak: ${stats.totalTax} | Total Omzet: ${stats.grossTotal}</th></tr>
+      <tr><th>No</th><th>No Struk</th><th>Waktu</th><th>Meja</th><th>Kasir</th><th>Menu</th><th>Metode</th><th>Subtotal</th><th>Pajak</th><th>Total</th></tr>
+      ${rowsHtml}
+    </table></body></html>`;
+
+  const blob = new Blob([xlsXml], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `Laporan_Keuangan_Samakita_${toLocalDateInputStr(new Date())}.xls`;
+  link.click();
+}
+
+function addProduct() {
+  let name = prompt("Nama menu baru:"); if (!name) return;
+  let price = +prompt("Harga (Rp):", "20000");
+  if (isNaN(price) || price <= 0) return alert("Harga tidak valid!");
+  db.products.push({ id: Date.now(), name, cat: prompt("Kategori:", "Makanan") || "Makanan", price, stock: 30, emoji: "🍽️" });
+  save(); renderAll();
+}
+
+function editProduct(id) {
+  let p = db.products.find(x => x.id === id); if (!p) return;
+  let price = prompt("Ubah harga untuk " + p.name + ":", p.price);
+  if (price !== null && !isNaN(+price) && +price > 0) { p.price = +price; save(); renderAll(); }
+}
+
+function editStock(id) {
+  let p = db.products.find(x => x.id === id); if (!p) return;
+  let newStock = prompt("Atur stok " + p.name + ":", p.stock);
+  if (newStock !== null && !isNaN(+newStock) && +newStock >= 0) { p.stock = +newStock; save(); renderAll(); }
+}
+
+function stockIn() {
+  let idInput = prompt("ID menu yang ditambah stok:\n" + db.products.map(p => `${p.id}: ${p.name}`).join("\n"));
+  let p = db.products.find(x => x.id == idInput);
+  if (p) {
+    let n = +prompt("Jumlah stok masuk:", "10");
+    if (!isNaN(n) && n > 0) { p.stock += n; save(); renderAll(); }
+  }
+}
+
+function uploadQrisImage(event) {
+  adminGuard(() => {
+    const file = event.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        db.qrisImage = e.target.result; save(); renderMenu(); alert("Gambar QRIS Berhasil Diunggah!");
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+}
+
+function removeQrisImage() {
+  adminGuard(() => {
+    if(confirm("Hapus gambar QRIS Toko?")) {
+      db.qrisImage = null; save(); renderMenu();
+    }
+  });
+}
+
+function openPayment() {
+  if (!db.cart.length) return alert("Pesanan masih kosong");
+  document.getElementById("payTotal").textContent = rp(getCartTotal());
+  document.getElementById("paid").value = "";
+  document.getElementById("change").textContent = rp(0);
+  syncPrintControlsUI();
+  document.getElementById("paymentModal").classList.remove("hidden");
+  selectMethod("Tunai", document.querySelector(".pay-methods button"));
+}
+
+function closePayment() { document.getElementById("paymentModal").classList.add("hidden"); }
+
+function selectMethod(m, el) {
+  method = m;
+  document.querySelectorAll(".pay-methods button").forEach(x => x.classList.remove("selected"));
+  if (el) el.classList.add("selected");
+  
+  const qrisBox = document.getElementById("qrisDisplay"), cashBox = document.getElementById("cashInputBox");
+  const qrisImg = document.getElementById("qrisImg");
+  const noQrisNotice = document.getElementById("noQrisNoticeModal");
+
+  if (m.includes("QRIS")) {
+    qrisBox.classList.remove("hidden"); cashBox.classList.add("hidden");
+    if (db.qrisImage) {
+      qrisImg.src = db.qrisImage;
+      qrisImg.classList.remove("hidden");
+      noQrisNotice.classList.add("hidden");
+      document.getElementById("paid").value = getCartTotal();
+    } else {
+      qrisImg.classList.add("hidden");
+      noQrisNotice.classList.remove("hidden");
+    }
+  } else {
+    qrisBox.classList.add("hidden"); cashBox.classList.remove("hidden");
+    if (m !== "Tunai") { document.getElementById("paid").value = getCartTotal(); calcChange(); } 
+    else { document.getElementById("paid").value = ""; document.getElementById("change").textContent = rp(0); }
+  }
+}
+
+function calcChange() {
+  let paid = +document.getElementById("paid").value || 0;
+  document.getElementById("change").textContent = rp(Math.max(0, paid - getCartTotal()));
+}
+
+async function completePayment() {
+  let total = getCartTotal(), paid = +document.getElementById("paid").value || 0;
+  if (method === "Tunai" && paid < total) return alert("Nominal pembayaran kurang");
+  if (method.includes("QRIS") && !db.qrisImage) return alert("QRIS belum diunggah!");
+
+  let id = "TRX-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
+  let orderNote = document.getElementById("orderNote") ? document.getElementById("orderNote").value.trim() : "";
+  db.cart.forEach(x => { let p = db.products.find(p => p.id === x.id); if (p) p.stock = Math.max(0, p.stock - x.qty); });
+
+  const saleData = {
+    id, time: new Date().toISOString(), table: +document.getElementById("tableSelect").value,
+    method, subtotal: getCartSubtotal(), tax: getCartTax(), total,
+    paid: method === "Tunai" ? paid : total, change: method === "Tunai" ? Math.max(0, paid - total) : 0,
+    kasir: currentUser ? currentUser.name : "Kasir",
+    note: orderNote,
+    items: db.cart.map(x => ({ id: x.id, name: x.name, qty: x.qty, price: x.price }))
+  };
+
+  db.sales.push(saleData);
+  // Simpan pembaruan stok ke pos_master dan transaksi baru ke node pos_sales/{id} secara terpisah
+  save(false);
+  if (isFirebaseConnected && fbDb) {
+    fbDb.ref("pos_sales/" + saleData.id).set(saleData).catch(err => console.error("Firebase push sale error:", err));
+  }
+
+  await printThermalReceipt(saleData);
+
+  db.cart = [];
+  if (document.getElementById("orderNote")) document.getElementById("orderNote").value = "";
+  closePayment(); renderAll();
+}
+
+// Payload QR di akhir struk (Verifikasi Struk & Ringkasan Transaksi)
+function buildReceiptQrPayload(sale) {
+  const tgl = new Date(sale.time).toLocaleString("id-ID");
+  return `RM SAMAKITA|${sale.id}|Meja:${String(sale.table).padStart(2,'0')}|Total:${sale.total}|${sale.method}|${tgl}`;
+}
+
+// Generate DataURL QR Code untuk HTML Print
+function generateQrDataUrl(text) {
+  return new Promise((resolve) => {
+    const holder = document.getElementById("qr-hidden-generator");
+    holder.innerHTML = "";
+    if (typeof QRCode !== "undefined") {
+      new QRCode(holder, {
+        text: text,
+        width: 120,
+        height: 120,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+      setTimeout(() => {
+        const canvas = holder.querySelector("canvas");
+        const img = holder.querySelector("img");
+        if (canvas) resolve(canvas.toDataURL("image/png"));
+        else if (img && img.src) resolve(img.src);
+        else resolve("");
+      }, 60);
+    } else {
+      resolve("");
+    }
+  });
+}
+
+// Format kolom kiri-kanan untuk ESC/POS Bluetooth
+function formatEscPosLine(left, right, width) {
+  left = String(left);
+  right = String(right);
+  if (left.length + right.length + 1 > width) {
+    left = left.slice(0, Math.max(1, width - right.length - 1));
+  }
+  const spaces = Math.max(1, width - left.length - right.length);
+  return left + " ".repeat(spaces) + right + "\n";
+}
+
+// Cetak Langsung via Bluetooth Thermal (ESC/POS + Native QR Code)
+async function printViaBluetoothEscPos(sale) {
+  if (!btCharacteristic) {
+    await connectBluetoothPrinter();
+    if (!btCharacteristic) return false;
+  }
+
+  const size = db.paperSize || "58";
+  const cols = size === "80" ? 48 : 32;
+  const lineDash = "-".repeat(cols) + "\n";
+  const lineEq = "=".repeat(cols) + "\n";
+  const taxRate = db.taxPercent !== undefined ? db.taxPercent : 10;
+
+  const encoder = new TextEncoder();
+  const chunks = [];
+  const pushBytes = (arr) => chunks.push(new Uint8Array(arr));
+  const pushText = (str) => chunks.push(encoder.encode(str));
+
+  // Init & Align Center
+  pushBytes([0x1B, 0x40]);
+  pushBytes([0x1B, 0x61, 0x01]);
+  // Bold + Double Height Header
+  pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]);
+  pushText("RUMAH MAKAN SAMAKITA\n");
+  pushBytes([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]);
+  pushText("Jl. Kuliner No. 88\n");
+  pushText(lineEq);
+
+  // Align Left Meta Info
+  pushBytes([0x1B, 0x61, 0x00]);
+  pushText(formatEscPosLine("No Struk", sale.id, cols));
+  pushText(formatEscPosLine("Tanggal", new Date(sale.time).toLocaleString("id-ID"), cols));
+  pushText(formatEscPosLine("Meja / Kasir", `M-${String(sale.table).padStart(2,'0')} / ${sale.kasir}`, cols));
+  pushText(formatEscPosLine("Pembayaran", sale.method, cols));
+  pushText(lineDash);
+
+  // Daftar Item
+  for (const item of sale.items) {
+    pushText(item.name + "\n");
+    pushText(formatEscPosLine(`  ${item.qty} x ${rp(item.price)}`, rp(item.qty * item.price), cols));
+  }
+  if (sale.note) {
+    pushText(`Catatan: ${sale.note}\n`);
+  }
+  pushText(lineDash);
+
+  // Rincian Pembayaran
+  pushText(formatEscPosLine("Subtotal", rp(sale.subtotal), cols));
+  pushText(formatEscPosLine(`Pajak (${taxRate}%)`, rp(sale.tax), cols));
+  pushBytes([0x1B, 0x45, 0x01]);
+  pushText(formatEscPosLine("TOTAL TAGIHAN", rp(sale.total), cols));
+  pushBytes([0x1B, 0x45, 0x00]);
+  pushText(formatEscPosLine("Dibayar", rp(sale.paid), cols));
+  pushText(formatEscPosLine("Kembalian", rp(sale.change), cols));
+  pushText(lineEq);
+
+  // QR Code Native ESC/POS di Akhir Struk
+  const qrPayload = buildReceiptQrPayload(sale);
+  const qrBytes = encoder.encode(qrPayload);
+  const storeLen = qrBytes.length + 3;
+  const pL = storeLen & 0xFF;
+  const pH = (storeLen >> 8) & 0xFF;
+
+  pushBytes([0x1B, 0x61, 0x01]); // Center
+  pushText("Scan Kode QR Transaksi:\n");
+  // Model 2
+  pushBytes([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]);
+  // Module size (5 untuk 58mm, 6 untuk 80mm)
+  pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, size === "80" ? 0x06 : 0x05]);
+  // Error correction M
+  pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31]);
+  // Store data
+  pushBytes([0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30]);
+  chunks.push(qrBytes);
+  // Print QR
+  pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]);
+
+  pushText("\nTerima Kasih Atas Kunjungan Anda!\n");
+  pushText("Simpan struk ini sebagai bukti bayar\n\n\n\n");
+  // Cut Paper (jika didukung printer)
+  pushBytes([0x1D, 0x56, 0x42, 0x00]);
+
+  // Gabungkan & kirim bertahap per 100 byte agar aman di semua modul BLE
+  const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
+  const payload = new Uint8Array(totalLen);
+  let offset = 0;
+  for (const c of chunks) {
+    payload.set(c, offset);
+    offset += c.length;
+  }
+
+  const chunkSize = 100;
+  for (let i = 0; i < payload.length; i += chunkSize) {
+    const slice = payload.slice(i, i + chunkSize);
+    if (btCharacteristic.properties.writeWithoutResponse) {
+      await btCharacteristic.writeValueWithoutResponse(slice);
+    } else {
+      await btCharacteristic.writeValue(slice);
+    }
+    await new Promise(r => setTimeout(r, 25));
+  }
+  return true;
+}
+
+// Cetak Struk Thermal (Otomatis pilih Bluetooth ESC/POS atau Kabel USB / Browser Print)
+async function printThermalReceipt(sale) {
+  const channel = db.printChannel || "cable";
+  const size = db.paperSize || "58";
+
+  if (channel === "bluetooth") {
+    try {
+      const ok = await printViaBluetoothEscPos(sale);
+      if (ok) return;
+    } catch (e) {
+      console.error("Gagal print Bluetooth, fallback ke print kabel/browser:", e);
+      alert("Gagal mengirim ke Bluetooth (" + e.message + "). Dialihkan ke dialog print kabel/browser.");
+    }
+  }
+
+  // Jalur Kabel USB / Network / Browser Print dengan @page dinamis
+  const container = document.getElementById("receipt-print");
+  container.className = size === "80" ? "paper-80" : "paper-58";
+
+  let dynamicPageStyle = document.getElementById("dynamic-thermal-page-style");
+  if (!dynamicPageStyle) {
+    dynamicPageStyle = document.createElement("style");
+    dynamicPageStyle.id = "dynamic-thermal-page-style";
+    document.head.appendChild(dynamicPageStyle);
+  }
+  dynamicPageStyle.textContent = `@media print { @page { size: ${size}mm auto; margin: 0; } }`;
+
+  let taxRate = db.taxPercent !== undefined ? db.taxPercent : 10;
+  const qrPayload = buildReceiptQrPayload(sale);
+  const endQrDataUrl = await generateQrDataUrl(qrPayload);
+
+  container.innerHTML = `
+    <div class="receipt-header">
+      <h3>RUMAH MAKAN SAMAKITA</h3>
+      <div class="sub">Jl. Kuliner No. 88</div>
+      <div class="sub">Telp: 0812-3456-7890</div>
+    </div>
+    <div class="receipt-divider-double"></div>
+    <div class="receipt-meta">
+      <div class="receipt-meta-row"><span>No:</span><b>${sale.id}</b></div>
+      <div class="receipt-meta-row"><span>Tgl:</span><span>${new Date(sale.time).toLocaleString("id-ID")}</span></div>
+      <div class="receipt-meta-row"><span>Meja:</span><span>Meja ${String(sale.table).padStart(2,'0')}</span></div>
+      <div class="receipt-meta-row"><span>Kasir:</span><span>${sale.kasir}</span></div>
+      <div class="receipt-meta-row"><span>Bayar:</span><b>${sale.method}</b></div>
+    </div>
+    <div class="receipt-divider"></div>
+    <table class="receipt-table">
+      ${sale.items.map(i => `
+        <tr><td colspan="2" class="item-name">${i.name}</td></tr>
+        <tr><td>${i.qty} x ${rp(i.price)}</td><td class="num">${rp(i.qty * i.price)}</td></tr>
+      `).join("")}
+    </table>
+    ${sale.note ? `<div class="receipt-note">Catatan: ${sale.note}</div>` : ""}
+    <div class="receipt-divider"></div>
+    <table class="receipt-table">
+      <tr><td>Subtotal</td><td class="num">${rp(sale.subtotal)}</td></tr>
+      <tr><td>Pajak (${taxRate}%)</td><td class="num">${rp(sale.tax)}</td></tr>
+      <tr class="receipt-total-row"><td>TOTAL</td><td class="num">${rp(sale.total)}</td></tr>
+      <tr><td>Dibayar</td><td class="num">${rp(sale.paid)}</td></tr>
+      <tr><td>Kembalian</td><td class="num">${rp(sale.change)}</td></tr>
+    </table>
+    <div class="receipt-divider-double"></div>
+    ${(sale.method.includes("QRIS") && db.qrisImage) ? `
+      <div class="receipt-qris">
+        <div><b>Scan QRIS Pembayaran:</b></div>
+        <img src="${db.qrisImage}" alt="QRIS Toko">
+      </div>
+      <div class="receipt-divider"></div>
+    ` : ""}
+    <div class="receipt-qr-end">
+      <div style="font-size:10px;font-weight:700;">KODE QR STRUK TRANSAKSI</div>
+      ${endQrDataUrl ? `<img src="${endQrDataUrl}" alt="QR Struk">` : ""}
+      <div style="font-size:9px;color:#333;">${sale.id}</div>
+    </div>
+    <div class="receipt-footer">
+      <div>Terima Kasih Atas Kunjungan Anda!</div>
+      <div>~ Selamat Menikmati ~</div>
+    </div>
+  `;
+
+  setTimeout(() => window.print(), 250);
+}
+
+function testPrintThermal() {
+  const sampleSale = {
+    id: "TRX-TEST-" + Math.floor(1000 + Math.random() * 9000),
+    time: new Date().toISOString(),
+    table: 1,
+    method: "Tunai",
+    subtotal: 73000,
+    tax: 7300,
+    total: 80300,
+    paid: 100000,
+    change: 19700,
+    kasir: currentUser ? currentUser.name : "Admin",
+    note: "Tes cetak ukuran " + (db.paperSize || "58") + "mm",
+    items: [
+      { id: 1, name: "Rica RW", qty: 1, price: 35000 },
+      { id: 2, name: "B2 Kecap", qty: 1, price: 38000 }
+    ]
+  };
+  printThermalReceipt(sampleSale);
+}
+
+function reprintReceipt(saleId) {
+  let sale = db.sales.find(s => s.id === saleId);
+  if (sale) printThermalReceipt(sale); else alert("Data transaksi tidak ditemukan");
+}
+
+function renderAll() { 
+  renderCats(); renderProducts(); renderCart(); renderTables(); renderMenu(); renderInventory(); renderReports(); 
+}
+
+function resetDemo() { 
+  adminGuard(() => {
+    if (confirm("Reset seluruh data sistem (lokal & Firebase) ke pengaturan awal?")) { 
+      localStorage.removeItem(KEY);
+      if (isFirebaseConnected && fbDb) {
+        Promise.all([
+          fbDb.ref("pos_master").remove(),
+          fbDb.ref("pos_sales").remove()
+        ]).finally(() => location.reload());
+      } else {
+        location.reload();
+      }
+    } 
+  });
+}
+
+// Navigasi Tab
+document.querySelectorAll(".nav").forEach(b => {
+  b.onclick = () => {
+    const targetPage = b.dataset.page;
+    document.querySelectorAll(".nav").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    document.querySelectorAll(".page").forEach(x => x.classList.add("hidden"));
+    document.getElementById(targetPage).classList.remove("hidden");
+    document.getElementById("pageTitle").textContent = b.innerText.trim();
+  };
+});
+
+setInterval(() => { 
+  let c = document.getElementById("clock"); 
+  if (c) c.textContent = new Date().toLocaleString("id-ID", { dateStyle: "full", timeStyle: "medium" }); 
+}, 1000);
+
+syncPrintControlsUI();
+renderAll();
+</script>
+</body>
+</html>
