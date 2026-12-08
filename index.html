@@ -44,17 +44,20 @@ body{font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
 .mobile-topbar{display:none}
 
 .main{margin-left:245px;padding:25px 28px;max-width:calc(100vw - 245px)}
-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;width:100%}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px;width:100%}
 h1{margin:0;font-size:24px}
-header p{margin:4px 0;color:#7b8799;font-size:13px}
-.header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header p{margin:4px 0 0;color:#7b8799;font-size:13px}
+
+/* Status Online/Offline Ringkas */
+.net-pill{font-size:12px;padding:6px 12px;border-radius:999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap;flex-shrink:0}
+.net-pill.online{background:#dcfce7;color:#166534;border-color:#86efac}
+.net-pill.offline{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
+
 .outline,.primary,.danger,.success{border:1px solid #d7deea;background:white;padding:9px 13px;border-radius:8px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:500;min-height:38px}
 .primary{background:#2563eb;color:white;border:0}
 .danger{background:#dc2626;color:white;border:0}
 .success{background:#16a34a;color:white;border:0}
 .select-paper{border:1px solid #d7deea;background:white;padding:9px 11px;border-radius:8px;font-size:13px;font-weight:600;color:#1e293b;cursor:pointer;min-height:38px}
-.bt-badge{font-size:12px;padding:7px 11px;border-radius:8px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;display:inline-flex;align-items:center;gap:6px;font-weight:600}
-.bt-badge.connected{background:#dcfce7;color:#166534;border-color:#86efac}
 
 .pos-layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:20px;width:100%}
 .catalog,.cart,.panel{background:white;border:1px solid #e4e8ef;border-radius:13px;min-width:0;max-width:100%}
@@ -66,13 +69,14 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 .chip{border:1px solid #d9e0ea;background:white;padding:8px 14px;border-radius:20px;cursor:pointer;white-space:nowrap;font-size:13px;font-weight:500;flex-shrink:0}
 .chip.active{background:#2563eb;color:#fff;border-color:#2563eb}
 .product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;width:100%}
-.product{border:1px solid #e3e7ee;border-radius:11px;padding:14px;cursor:pointer;transition:transform 0.1s,border-color 0.15s;user-select:none;min-width:0;overflow:hidden}
+.product{border:1px solid #e3e7ee;border-radius:11px;padding:12px;cursor:pointer;transition:transform 0.1s,border-color 0.15s;user-select:none;min-width:0;overflow:hidden;display:flex;flex-direction:column}
 .product:hover{border-color:#2563eb;box-shadow:0 5px 16px #dce4f2}
 .product:active{transform:scale(0.97);background:#eff6ff;border-color:#2563eb}
-.emoji{font-size:32px}
+.emoji{font-size:32px;line-height:1.1}
+.product-thumb{width:100%;height:88px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc}
 .product h3{margin:8px 0 4px;font-size:15px;word-break:break-word}
 .product small{color:#8994a5;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.price{margin-top:8px;font-weight:700;color:#2563eb}
+.price{margin-top:auto;padding-top:8px;font-weight:700;color:#2563eb}
 
 .cart{padding:18px;min-height:620px;display:flex;flex-direction:column}
 .cart-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #edf0f5;padding-bottom:13px}
@@ -113,6 +117,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 .data-table .btn-group{display:flex;gap:6px}
 .data-table .btn-group button{padding:7px 10px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;font-size:12px}
 .table-scroll{max-height:420px;overflow:auto;border:1px solid #e3e7ee;border-radius:12px;width:100%;max-width:100%;-webkit-overflow-scrolling:touch}
+.menu-mini-img{width:38px;height:38px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px;border:1px solid #cbd5e1}
 
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:20px;width:100%}
 .stat{background:white;border:1px solid #e3e7ee;border-radius:12px;padding:16px;min-width:0}
@@ -137,6 +142,11 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 .log-auth{background:#e0e7ff;color:#3730a3}
 .log-edit{background:#fef3c7;color:#92400e}
 .log-del{background:#fee2e2;color:#991b1b}
+
+/* Zona Hard Reset Admin Only (Paling Bawah) */
+.danger-zone-panel{background:#fff5f5;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:13px;padding:18px;margin-top:24px}
+.danger-zone-panel h3{margin:0 0 6px;color:#991b1b;font-size:16px}
+.danger-zone-panel p{margin:0 0 12px;font-size:12.5px;color:#7f1d1d;line-height:1.45}
 
 .modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:99;padding:14px}
 .modal-card{background:white;width:100%;max-width:430px;border-radius:15px;padding:22px;position:relative;max-height:92vh;overflow:auto}
@@ -269,27 +279,6 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
   header{margin-bottom:14px;gap:8px;width:100%}
   h1{font-size:19px}
 
-  /* Header Actions disusun 2 Kolom Rapi agar Tidak Melebar ke Kanan */
-  .header-actions{
-    display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    width:100%;
-    gap:6px;
-  }
-  .header-actions .bt-badge,
-  .header-actions .outline,
-  .header-actions .select-paper{
-    width:100%;
-    min-width:0;
-    font-size:11.5px;
-    padding:7px 8px;
-    min-height:36px;
-    justify-content:center;
-    overflow:hidden;
-    text-overflow:ellipsis;
-    white-space:nowrap;
-  }
-
   /* Layout POS Kasir */
   .pos-layout{grid-template-columns:minmax(0,1fr);gap:14px}
   .catalog,.cart,.panel{padding:12px;width:100%}
@@ -297,9 +286,10 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
   .toolbar input{width:100%}
   .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .product{padding:10px}
+  .product-thumb{height:76px}
   .emoji{font-size:26px}
   .product h3{font-size:13.5px;margin:6px 0 2px}
-  .price{font-size:13.5px;margin-top:6px}
+  .price{font-size:13.5px;padding-top:6px}
   .cart{min-height:auto}
 
   /* Denah Meja, User Form & Laporan */
@@ -439,23 +429,11 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 
   <main class="main">
     <header>
-      <div>
+      <div style="min-width:0;">
         <h1 id="pageTitle">Kasir / POS</h1>
         <p id="clock"></p>
       </div>
-      <div class="header-actions">
-        <span id="cloudStatusBadge" class="bt-badge">☁️ Cloud: Menghubungkan...</span>
-        <select id="printChannelHeader" class="select-paper" onchange="onPrintChannelChange(this.value)" title="Jalur Printer Thermal">
-          <option value="rawbt">📱 RawBT (Android)</option>
-          <option value="bluetooth">🔵 Bluetooth ESC/POS</option>
-          <option value="cable">🖨️ Kabel / Browser</option>
-        </select>
-        <select id="paperSizeHeader" class="select-paper" onchange="changePaperSize(this.value)" title="Ukuran Kertas Struk Thermal">
-          <option value="58">📄 Kertas 58mm</option>
-          <option value="80">📄 Kertas 80mm</option>
-        </select>
-        <button class="outline" onclick="resetDemo()">↻ Reset Data</button>
-      </div>
+      <span id="cloudStatusBadge" class="net-pill">● Menghubungkan</span>
     </header>
 
     <!-- TAB POS -->
@@ -496,7 +474,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
     <!-- TAB MASTER MENU -->
     <section id="menu" class="page hidden">
       <div class="panel">
-        <h2 style="font-size:18px;margin-top:0;">Pengaturan QRIS Toko & Printer</h2>
+        <h2 style="font-size:18px;margin-top:0;">Pengaturan QRIS Pembayaran Toko</h2>
         <div class="qris-setting-card">
           <div id="qrisPreviewContainer"></div>
           <div style="flex:1;min-width:0;">
@@ -512,7 +490,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 
       <div class="section-head">
         <h2>Daftar Menu Makanan & Minuman</h2>
-        <button class="primary" onclick="adminGuard(addProduct)">+ Tambah Menu</button>
+        <button class="primary" onclick="adminGuard(openAddProductModal)">+ Tambah Menu</button>
       </div>
       <div id="menuTable"></div>
     </section>
@@ -537,7 +515,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="success" onclick="adminGuard(exportFinancialReportExcel)">📥 Download Excel</button>
             <button class="outline" onclick="adminGuard(editTaxSetting)">⚙️ Set Pajak</button>
-            <button class="danger" onclick="adminGuard(resetDailyReports)">🗑️ Reset</button>
+            <button class="danger" onclick="adminGuard(resetDailyReports)">🗑️ Reset Laporan</button>
           </div>
         </div>
       </div>
@@ -671,6 +649,15 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
         </div>
         <div class="table-scroll" id="activityLogTable"></div>
       </div>
+
+      <!-- ZONA HARD RESET (KHUSUS ADMIN DI POSISI PALING BAWAH) -->
+      <div id="adminHardResetSection" class="danger-zone-panel hidden">
+        <h3>⚠️ Hard Reset Sistem (Khusus Administrator)</h3>
+        <p>
+          <b>PERINGATAN:</b> Tindakan ini akan <b>menghapus seluruh data secara permanen</b> (semua riwayat transaksi penjualan, log aktivitas, menu baru, foto menu, gambar QRIS, serta akun kasir tambahan) dari perangkat ini maupun database cloud Firebase, dan mengembalikan sistem ke pengaturan awal.
+        </p>
+        <button class="danger" onclick="adminGuard(openHardResetModal)">⚠️ Hard Reset Seluruh Data</button>
+      </div>
     </section>
   </main>
 </div>
@@ -681,7 +668,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
   <span id="fabTotalText">Rp0 → Lihat Pesanan</span>
 </div>
 
-<!-- MODAL PEMBAYARAN -->
+<!-- MODAL PEMBAYARAN & PENGATURAN PRINT -->
 <div id="paymentModal" class="modal hidden">
  <div class="modal-card">
    <button class="x" onclick="closePayment()">×</button>
@@ -709,7 +696,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
      <div class="change">Kembalian: <b id="change">Rp0</b></div>
    </div>
 
-   <!-- OPSI CETAK THERMAL -->
+   <!-- OPSI CETAK THERMAL (HANYA MUNCUL SAAT AKAN CETAK TRANSAKSI) -->
    <div class="print-options-box">
      <b style="font-size:12px;color:#334155;">🖨️ Pengaturan Cetak Struk Thermal</b>
      <div class="print-options-grid">
@@ -730,12 +717,94 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
        </div>
      </div>
      <div id="rawbtHintText" style="font-size:11px;color:#0284c7;margin-top:6px;">
-       📱 Pastikan aplikasi <b>RawBT Print Service</b> terpasang di HP Android & sudah terhubung ke printer thermal Anda.
+       📱 Pastikan aplikasi <b>RawBT Print Service</b> terpasang & terhubung ke printer thermal Anda.
      </div>
    </div>
 
    <button class="pay" onclick="completePayment()">✓ Selesaikan & Cetak Struk</button>
  </div>
+</div>
+
+<!-- MODAL CETAK ULANG STRUK (DENGAN OPSI KERTAS & PRINTER) -->
+<div id="reprintModal" class="modal hidden">
+  <div class="modal-card">
+    <button class="x" onclick="closeReprintModal()">×</button>
+    <h2 style="margin-top:0;font-size:19px;">🖨️ Cetak Ulang Struk</h2>
+    <p id="reprintSaleInfo" style="font-size:13px;color:#475569;margin:4px 0 12px;"></p>
+
+    <div class="print-options-box">
+      <b style="font-size:12px;color:#334155;">Pengaturan Cetak Thermal</b>
+      <div class="print-options-grid">
+        <div>
+          <label style="font-size:11px;color:#64748b;">Metode Printer</label>
+          <select id="printChannelReprint" onchange="onPrintChannelChange(this.value)" style="margin:3px 0 0;padding:8px;">
+            <option value="rawbt">RawBT (Android App)</option>
+            <option value="bluetooth">Bluetooth (ESC/POS)</option>
+            <option value="cable">Kabel USB / Browser</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:11px;color:#64748b;">Ukuran Kertas</label>
+          <select id="paperSizeReprint" onchange="changePaperSize(this.value)" style="margin:3px 0 0;padding:8px;">
+            <option value="58">58mm (32 Kar)</option>
+            <option value="80">80mm (48 Kar)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <button class="primary" style="width:100%;padding:12px;font-weight:700;" onclick="confirmReprintNow()">🖨️ Cetak Struk Sekarang</button>
+  </div>
+</div>
+
+<!-- MODAL TAMBAH MENU BARU (DENGAN UPLOAD GAMBAR MENU) -->
+<div id="addProductModal" class="modal hidden">
+  <div class="modal-card">
+    <button class="x" onclick="closeAddProductModal()">×</button>
+    <h2 style="margin-top:0;font-size:19px;">🍜 Tambah Menu Baru</h2>
+
+    <label style="font-size:12px;font-weight:600;color:#475569;">Nama Makanan / Minuman</label>
+    <input type="text" id="newProdName" placeholder="Misal: B2 Bakar Madu">
+
+    <label style="font-size:12px;font-weight:600;color:#475569;">Kategori</label>
+    <input type="text" id="newProdCat" value="Makanan" placeholder="Makanan / Minuman / Pelengkap">
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div>
+        <label style="font-size:12px;font-weight:600;color:#475569;">Harga (Rp)</label>
+        <input type="number" id="newProdPrice" inputmode="numeric" placeholder="25000">
+      </div>
+      <div>
+        <label style="font-size:12px;font-weight:600;color:#475569;">Stok Awal</label>
+        <input type="number" id="newProdStock" inputmode="numeric" value="30">
+      </div>
+    </div>
+
+    <label style="font-size:12px;font-weight:600;color:#475569;">Foto / Gambar Menu (Opsional)</label>
+    <input type="file" id="newProdImageFile" accept="image/*" onchange="previewNewProductImage(event)">
+    <div id="newProdImgPreviewBox" class="hidden" style="text-align:center;margin-bottom:12px;">
+      <img id="newProdImgPreview" src="" alt="Preview Menu" style="width:110px;height:110px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;">
+    </div>
+
+    <button class="primary" style="width:100%;padding:12px;font-weight:700;" onclick="saveNewProductFromModal()">✓ Simpan Menu</button>
+  </div>
+</div>
+
+<!-- MODAL KONFIRMASI HARD RESET (PASSWORD ADMIN) -->
+<div id="hardResetModal" class="modal hidden">
+  <div class="modal-card" style="border-top:5px solid #dc2626;">
+    <button class="x" onclick="closeHardResetModal()">×</button>
+    <h2 style="margin-top:0;font-size:19px;color:#991b1b;">⚠️ Konfirmasi Hard Reset</h2>
+    <p style="font-size:13px;color:#334155;line-height:1.45;">
+      Anda akan menghapus <b>SELURUH DATA</b> (transaksi, laporan, menu, foto, QRIS, dan akun kasir) secara permanen dan mengembalikan sistem ke awal.
+    </p>
+    <label style="font-size:12px;font-weight:700;color:#991b1b;">Masukkan Password Login Admin Anda untuk Melanjutkan:</label>
+    <input type="password" id="hardResetPasswordInput" placeholder="Password Admin" onkeydown="if(event.key==='Enter')executeHardResetWithPassword()">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+      <button class="outline" onclick="closeHardResetModal()">Batal</button>
+      <button class="danger" style="font-weight:700;" onclick="executeHardResetWithPassword()">Hapus Semua Data</button>
+    </div>
+  </div>
 </div>
 
 <!-- STRUK THERMAL UNTUK PRINT BROWSER / KABEL USB / WI-FI -->
@@ -782,16 +851,16 @@ const DEFAULT_DB = {
   printChannel: "rawbt",
   qrisImage: null,
   products: [
-    { id: 1, name: "Rica RW", cat: "Makanan", price: 35000, stock: 40, emoji: "🍖" },
-    { id: 2, name: "B2 Kecap", cat: "Makanan", price: 38000, stock: 35, emoji: "🍲" },
-    { id: 3, name: "B2 Tempuyak", cat: "Makanan", price: 40000, stock: 30, emoji: "🥘" },
-    { id: 4, name: "B2 Panggang", cat: "Makanan", price: 42000, stock: 50, emoji: "🥩" },
-    { id: 5, name: "B2 Goreng", cat: "Makanan", price: 38000, stock: 45, emoji: "🥓" },
-    { id: 6, name: "Sambal Terasi", cat: "Pelengkap", price: 5000, stock: 100, emoji: "🌶️" },
-    { id: 7, name: "Nasi", cat: "Pelengkap", price: 5000, stock: 100, emoji: "🍚" },
-    { id: 8, name: "Es Teh Manis", cat: "Minuman", price: 8000, stock: 100, emoji: "🧋" },
-    { id: 9, name: "Es Jeruk", cat: "Minuman", price: 10000, stock: 80, emoji: "🍊" },
-    { id: 10, name: "Air Mineral", cat: "Minuman", price: 5000, stock: 120, emoji: "💧" }
+    { id: 1, name: "Rica RW", cat: "Makanan", price: 35000, stock: 40, emoji: "🍖", image: null },
+    { id: 2, name: "B2 Kecap", cat: "Makanan", price: 38000, stock: 35, emoji: "🍲", image: null },
+    { id: 3, name: "B2 Tempuyak", cat: "Makanan", price: 40000, stock: 30, emoji: "🥘", image: null },
+    { id: 4, name: "B2 Panggang", cat: "Makanan", price: 42000, stock: 50, emoji: "🥩", image: null },
+    { id: 5, name: "B2 Goreng", cat: "Makanan", price: 38000, stock: 45, emoji: "🥓", image: null },
+    { id: 6, name: "Sambal Terasi", cat: "Pelengkap", price: 5000, stock: 100, emoji: "🌶️", image: null },
+    { id: 7, name: "Nasi", cat: "Pelengkap", price: 5000, stock: 100, emoji: "🍚", image: null },
+    { id: 8, name: "Es Teh Manis", cat: "Minuman", price: 8000, stock: 100, emoji: "🧋", image: null },
+    { id: 9, name: "Es Jeruk", cat: "Minuman", price: 10000, stock: 80, emoji: "🍊", image: null },
+    { id: 10, name: "Air Mineral", cat: "Minuman", price: 5000, stock: 120, emoji: "💧", image: null }
   ],
   tables: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, status: "Kosong" })),
   sales: [],
@@ -813,6 +882,8 @@ if (db && Array.isArray(db.users)) {
 
 let currentUser = null;
 let cat = "Semua", method = "Tunai";
+let pendingNewProductImage = null;
+let pendingReprintSaleId = null;
 
 // State Bluetooth Printer (Web Bluetooth ESC/POS)
 let btDevice = null;
@@ -833,6 +904,39 @@ function save(skipCloud = false) {
       tables: db.tables || []
     }).catch(err => console.error("Firebase save master error:", err));
   }
+}
+
+// Kompresi Gambar Otomatis agar Ringan di Firebase Base64
+function compressImageFile(file, maxDim = 260, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
 
 // Pencatatan Log Aktivitas & Riwayat Transaksi ke Lokal + Firebase
@@ -862,18 +966,25 @@ function recordActivityLog(type, action, detail, actorOverride = null) {
   renderActivityLogs();
 }
 
-// Monitor Status Koneksi Firebase & Sinkronisasi Data Realtime Multi-Perangkat
+// Monitor Status Koneksi Internet & Firebase Realtime Multi-Perangkat
+function updateOnlineBadge(isOnline) {
+  const badge = document.getElementById("cloudStatusBadge");
+  if (!badge) return;
+  if (isOnline && navigator.onLine) {
+    badge.className = "net-pill online";
+    badge.textContent = "● Online";
+  } else {
+    badge.className = "net-pill offline";
+    badge.textContent = "● Offline";
+  }
+}
+
+window.addEventListener("online", () => updateOnlineBadge(true));
+window.addEventListener("offline", () => updateOnlineBadge(false));
+
 if (isFirebaseConnected && fbDb) {
   fbDb.ref(".info/connected").on("value", (snap) => {
-    const badge = document.getElementById("cloudStatusBadge");
-    if (!badge) return;
-    if (snap.val() === true) {
-      badge.className = "bt-badge connected";
-      badge.textContent = "☁️ Cloud: Online";
-    } else {
-      badge.className = "bt-badge";
-      badge.textContent = "☁️ Cloud: Offline";
-    }
+    updateOnlineBadge(snap.val() === true);
   });
 
   fbDb.ref("pos_master").on("value", (snap) => {
@@ -922,9 +1033,11 @@ if (isFirebaseConnected && fbDb) {
     save(true);
     renderActivityLogs();
   });
+} else {
+  updateOnlineBadge(navigator.onLine);
 }
 
-// Pengaturan Ukuran Kertas & Jalur Printer
+// Pengaturan Ukuran Kertas & Jalur Printer (Hanya di Pop-up Cetak)
 function changePaperSize(size) {
   db.paperSize = size === "80" ? "80" : "58";
   save();
@@ -943,16 +1056,16 @@ function onPrintChannelChange(channel) {
 function syncPrintControlsUI() {
   const size = db.paperSize || "58";
   const channel = db.printChannel || "rawbt";
-  const hPaper = document.getElementById("paperSizeHeader");
   const mPaper = document.getElementById("paperSizeModal");
-  const hChan = document.getElementById("printChannelHeader");
+  const rPaper = document.getElementById("paperSizeReprint");
   const mChan = document.getElementById("printChannelModal");
+  const rChan = document.getElementById("printChannelReprint");
   const rawbtHint = document.getElementById("rawbtHintText");
 
-  if (hPaper) hPaper.value = size;
   if (mPaper) mPaper.value = size;
-  if (hChan) hChan.value = channel;
+  if (rPaper) rPaper.value = size;
   if (mChan) mChan.value = channel;
+  if (rChan) rChan.value = channel;
   if (rawbtHint) rawbtHint.classList.toggle("hidden", channel !== "rawbt");
 }
 
@@ -1054,12 +1167,14 @@ function updateUserUI() {
     mBadge.className = currentUser.role === "admin" ? "badge-role role-admin" : "badge-role role-cashier";
   }
 
-  // Kontrol tampilan form tambah user di tab User/Log
+  // Kontrol tampilan form tambah user & Zona Hard Reset (Khusus Admin)
   const isAdmin = currentUser.role === "admin";
   const formBox = document.getElementById("addUserFormBox");
   const noticeBox = document.getElementById("userAdminNotice");
+  const hardResetBox = document.getElementById("adminHardResetSection");
   if (formBox) formBox.classList.toggle("hidden", !isAdmin);
   if (noticeBox) noticeBox.classList.toggle("hidden", isAdmin);
+  if (hardResetBox) hardResetBox.classList.toggle("hidden", !isAdmin);
 }
 
 function adminGuard(callback) {
@@ -1313,7 +1428,7 @@ function renderProducts() {
   let list = db.products.filter(p => (cat === "Semua" || p.cat === cat) && p.name.toLowerCase().includes(q));
   document.getElementById("products").innerHTML = list.map(p => `
     <div class="product" onclick="addCart(${p.id})">
-      <div class="emoji">${p.emoji}</div>
+      ${p.image ? `<img src="${p.image}" alt="${p.name}" class="product-thumb">` : `<div class="emoji">${p.emoji || "🍽️"}</div>`}
       <h3>${p.name}</h3>
       <small>${p.cat} · Stok ${p.stock}</small>
       <div class="price">${rp(p.price)}</div>
@@ -1380,7 +1495,7 @@ function addCart(id) {
   if (x) {
     if (x.qty >= p.stock) return alert("Stok tidak cukup");
     x.qty++;
-  } else db.cart.push({ ...p, qty: 1 });
+  } else db.cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
   renderCart();
 }
 
@@ -1440,11 +1555,19 @@ function renderMenu() {
       <tr><th>Menu</th><th>Kategori</th><th>Harga</th><th>Stok</th><th>Aksi Admin</th></tr>
       ${db.products.map(p => `
         <tr>
-          <td>${p.emoji} ${p.name}</td><td>${p.cat}</td><td>${rp(p.price)}</td><td>${p.stock}</td>
+          <td>
+            ${p.image ? `<img src="${p.image}" alt="${p.name}" class="menu-mini-img">` : `${p.emoji || "🍽️"} `}
+            <b>${p.name}</b>
+          </td>
+          <td>${p.cat}</td>
+          <td>${rp(p.price)}</td>
+          <td>${p.stock}</td>
           <td>
             <div class="btn-group">
-              <button onclick="adminGuard(() => editProduct(${p.id}))">Edit Harga</button>
-              <button onclick="adminGuard(() => editStock(${p.id}))">Ubah Stok</button>
+              <button onclick="adminGuard(() => editProductImage(${p.id}))">🖼️ Gambar</button>
+              <button onclick="adminGuard(() => editProduct(${p.id}))">✏️ Harga</button>
+              <button onclick="adminGuard(() => editStock(${p.id}))">📦 Stok</button>
+              <button style="color:#dc2626;" onclick="adminGuard(() => deleteProduct(${p.id}))">🗑️</button>
             </div>
           </td>
         </tr>
@@ -1464,6 +1587,136 @@ function renderInventory() {
         </tr>
       `).join("")}
     </table>`;
+}
+
+// ==========================================
+// MANAJEMEN MENU + UPLOAD GAMBAR PRODUK
+// ==========================================
+function openAddProductModal() {
+  pendingNewProductImage = null;
+  document.getElementById("newProdName").value = "";
+  document.getElementById("newProdCat").value = "Makanan";
+  document.getElementById("newProdPrice").value = "";
+  document.getElementById("newProdStock").value = "30";
+  document.getElementById("newProdImageFile").value = "";
+  document.getElementById("newProdImgPreviewBox").classList.add("hidden");
+  document.getElementById("addProductModal").classList.remove("hidden");
+}
+
+function closeAddProductModal() {
+  document.getElementById("addProductModal").classList.add("hidden");
+}
+
+async function previewNewProductImage(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    const compressed = await compressImageFile(file, 260, 0.72);
+    pendingNewProductImage = compressed;
+    document.getElementById("newProdImgPreview").src = compressed;
+    document.getElementById("newProdImgPreviewBox").classList.remove("hidden");
+  } catch (err) {
+    alert("Gagal memproses gambar menu: " + err.message);
+  }
+}
+
+function saveNewProductFromModal() {
+  const name = document.getElementById("newProdName").value.trim();
+  const catName = document.getElementById("newProdCat").value.trim() || "Makanan";
+  const price = +document.getElementById("newProdPrice").value;
+  const stock = +document.getElementById("newProdStock").value;
+
+  if (!name) return alert("Nama menu wajib diisi!");
+  if (isNaN(price) || price <= 0) return alert("Harga menu tidak valid!");
+  const validStock = (!isNaN(stock) && stock >= 0) ? stock : 30;
+
+  db.products.push({
+    id: Date.now(),
+    name,
+    cat: catName,
+    price,
+    stock: validStock,
+    emoji: catName.toLowerCase().includes("minum") ? "🥤" : "🍽️",
+    image: pendingNewProductImage || null
+  });
+
+  save();
+  recordActivityLog("MASTER", "Tambah Menu Baru", `Menambahkan menu ${name} (${catName}) harga ${rp(price)}${pendingNewProductImage ? " + foto" : ""}`);
+  closeAddProductModal();
+  renderAll();
+}
+
+function editProductImage(id) {
+  const p = db.products.find(x => x.id === id);
+  if (!p) return;
+
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = "image/*";
+  picker.onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, 260, 0.72);
+      p.image = compressed;
+      save();
+      recordActivityLog("MASTER", "Ubah Gambar Menu", `Memperbarui foto menu ${p.name}`);
+      renderAll();
+      alert(`Gambar untuk menu "${p.name}" berhasil diperbarui!`);
+    } catch (err) {
+      alert("Gagal memproses gambar: " + err.message);
+    }
+  };
+  picker.click();
+}
+
+function deleteProduct(id) {
+  const p = db.products.find(x => x.id === id);
+  if (!p) return;
+  if (confirm(`Hapus menu "${p.name}" dari daftar?`)) {
+    db.products = db.products.filter(x => x.id !== id);
+    save();
+    recordActivityLog("HAPUS", "Hapus Menu", `Menghapus menu ${p.name}`);
+    renderAll();
+  }
+}
+
+function editProduct(id) {
+  let p = db.products.find(x => x.id === id); if (!p) return;
+  let price = prompt("Ubah harga untuk " + p.name + ":", p.price);
+  if (price !== null && !isNaN(+price) && +price > 0) {
+    const oldPrice = p.price;
+    p.price = +price;
+    save();
+    recordActivityLog("MASTER", "Ubah Harga Menu", `Mengubah harga ${p.name} dari ${rp(oldPrice)} menjadi ${rp(p.price)}`);
+    renderAll();
+  }
+}
+
+function editStock(id) {
+  let p = db.products.find(x => x.id === id); if (!p) return;
+  let newStock = prompt("Atur stok " + p.name + ":", p.stock);
+  if (newStock !== null && !isNaN(+newStock) && +newStock >= 0) {
+    const oldStock = p.stock;
+    p.stock = +newStock;
+    save();
+    recordActivityLog("MASTER", "Atur Stok Menu", `Mengubah stok ${p.name} dari ${oldStock} menjadi ${p.stock}`);
+    renderAll();
+  }
+}
+
+function stockIn() {
+  let idInput = prompt("ID menu yang ditambah stok:\n" + db.products.map(p => `${p.id}: ${p.name}`).join("\n"));
+  let p = db.products.find(x => x.id == idInput);
+  if (p) {
+    let n = +prompt("Jumlah stok masuk:", "10");
+    if (!isNaN(n) && n > 0) {
+      p.stock += n;
+      save();
+      recordActivityLog("MASTER", "Stok Masuk", `Menambah +${n} stok untuk ${p.name} (Total: ${p.stock})`);
+      renderAll();
+    }
+  }
 }
 
 // ==========================================
@@ -1673,7 +1926,7 @@ function renderReports() {
               <td><b>${rp(s.total)}</b></td>
               <td>
                 <div class="btn-group">
-                  <button onclick="reprintReceipt('${s.id}')" title="Cetak Ulang Struk">🖨️</button>
+                  <button onclick="openReprintModal('${s.id}')" title="Cetak Ulang Struk">🖨️</button>
                   <button style="color:red;" onclick="adminGuard(() => deleteSingleTransaction('${s.id}'))" title="Hapus Transaksi">🗑️</button>
                 </div>
               </td>
@@ -1832,68 +2085,20 @@ function exportFinancialReportFallbackXls(filteredSales, stats, periodLabel) {
   link.click();
 }
 
-function addProduct() {
-  let name = prompt("Nama menu baru:"); if (!name) return;
-  let price = +prompt("Harga (Rp):", "20000");
-  if (isNaN(price) || price <= 0) return alert("Harga tidak valid!");
-  const catName = prompt("Kategori:", "Makanan") || "Makanan";
-  db.products.push({ id: Date.now(), name, cat: catName, price, stock: 30, emoji: "🍽️" });
-  save();
-  recordActivityLog("MASTER", "Tambah Menu Baru", `Menambahkan menu ${name} (${catName}) harga ${rp(price)}`);
-  renderAll();
-}
-
-function editProduct(id) {
-  let p = db.products.find(x => x.id === id); if (!p) return;
-  let price = prompt("Ubah harga untuk " + p.name + ":", p.price);
-  if (price !== null && !isNaN(+price) && +price > 0) {
-    const oldPrice = p.price;
-    p.price = +price;
-    save();
-    recordActivityLog("MASTER", "Ubah Harga Menu", `Mengubah harga ${p.name} dari ${rp(oldPrice)} menjadi ${rp(p.price)}`);
-    renderAll();
-  }
-}
-
-function editStock(id) {
-  let p = db.products.find(x => x.id === id); if (!p) return;
-  let newStock = prompt("Atur stok " + p.name + ":", p.stock);
-  if (newStock !== null && !isNaN(+newStock) && +newStock >= 0) {
-    const oldStock = p.stock;
-    p.stock = +newStock;
-    save();
-    recordActivityLog("MASTER", "Atur Stok Menu", `Mengubah stok ${p.name} dari ${oldStock} menjadi ${p.stock}`);
-    renderAll();
-  }
-}
-
-function stockIn() {
-  let idInput = prompt("ID menu yang ditambah stok:\n" + db.products.map(p => `${p.id}: ${p.name}`).join("\n"));
-  let p = db.products.find(x => x.id == idInput);
-  if (p) {
-    let n = +prompt("Jumlah stok masuk:", "10");
-    if (!isNaN(n) && n > 0) {
-      p.stock += n;
-      save();
-      recordActivityLog("MASTER", "Stok Masuk", `Menambah +${n} stok untuk ${p.name} (Total: ${p.stock})`);
-      renderAll();
-    }
-  }
-}
-
 function uploadQrisImage(event) {
-  adminGuard(() => {
+  adminGuard(async () => {
     const file = event.target.files[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        db.qrisImage = e.target.result;
+      try {
+        const compressed = await compressImageFile(file, 360, 0.8);
+        db.qrisImage = compressed;
         save();
         recordActivityLog("MASTER", "Unggah QRIS Toko", "Memperbarui gambar QRIS pembayaran toko");
         renderMenu();
         alert("Gambar QRIS Berhasil Diunggah!");
-      };
-      reader.readAsDataURL(file);
+      } catch (err) {
+        alert("Gagal memproses gambar QRIS: " + err.message);
+      }
     }
   });
 }
@@ -2234,35 +2439,72 @@ async function printThermalReceipt(sale) {
   setTimeout(() => window.print(), 250);
 }
 
-function reprintReceipt(saleId) {
-  let sale = db.sales.find(s => s.id === saleId);
-  if (sale) {
-    recordActivityLog("TRANSAKSI", "Cetak Ulang Struk", `Mencetak ulang struk ${sale.id}`);
-    printThermalReceipt(sale);
+// Pop-up Cetak Ulang Struk (dengan Pilihan Kertas & Metode Printer)
+function openReprintModal(saleId) {
+  const sale = db.sales.find(s => s.id === saleId);
+  if (!sale) return alert("Data transaksi tidak ditemukan");
+  pendingReprintSaleId = saleId;
+  syncPrintControlsUI();
+  document.getElementById("reprintSaleInfo").textContent = `${sale.id} · Meja ${String(sale.table).padStart(2, "0")} · Total ${rp(sale.total)}`;
+  document.getElementById("reprintModal").classList.remove("hidden");
+}
+
+function closeReprintModal() {
+  document.getElementById("reprintModal").classList.add("hidden");
+  pendingReprintSaleId = null;
+}
+
+async function confirmReprintNow() {
+  if (!pendingReprintSaleId) return;
+  const sale = db.sales.find(s => s.id === pendingReprintSaleId);
+  if (!sale) return closeReprintModal();
+  recordActivityLog("TRANSAKSI", "Cetak Ulang Struk", `Mencetak ulang struk ${sale.id}`);
+  closeReprintModal();
+  await printThermalReceipt(sale);
+}
+
+// Pop-up Konfirmasi Hard Reset (Khusus Admin + Validasi Password Login Admin)
+function openHardResetModal() {
+  document.getElementById("hardResetPasswordInput").value = "";
+  document.getElementById("hardResetModal").classList.remove("hidden");
+  setTimeout(() => document.getElementById("hardResetPasswordInput").focus(), 100);
+}
+
+function closeHardResetModal() {
+  document.getElementById("hardResetModal").classList.add("hidden");
+  document.getElementById("hardResetPasswordInput").value = "";
+}
+
+function executeHardResetWithPassword() {
+  if (!currentUser || currentUser.role !== "admin") {
+    return alert("Akses ditolak! Hanya Administrator yang dapat melakukan Hard Reset.");
+  }
+  const enteredPass = document.getElementById("hardResetPasswordInput").value.trim();
+  if (!enteredPass) {
+    return alert("Masukkan password login Admin Anda!");
+  }
+  if (enteredPass !== currentUser.pass) {
+    return alert("Password Admin salah! Hard Reset dibatalkan.");
+  }
+
+  localStorage.removeItem(KEY);
+  if (isFirebaseConnected && fbDb) {
+    Promise.all([
+      fbDb.ref("pos_master").remove(),
+      fbDb.ref("pos_sales").remove(),
+      fbDb.ref("pos_logs").remove()
+    ]).finally(() => {
+      alert("Hard Reset selesai. Aplikasi akan dimuat ulang ke pengaturan awal.");
+      location.reload();
+    });
   } else {
-    alert("Data transaksi tidak ditemukan");
+    alert("Hard Reset selesai. Aplikasi akan dimuat ulang ke pengaturan awal.");
+    location.reload();
   }
 }
 
 function renderAll() { 
   renderCats(); renderProducts(); renderCart(); renderTables(); renderMenu(); renderInventory(); renderReports(); renderUsers(); renderActivityLogs();
-}
-
-function resetDemo() { 
-  adminGuard(() => {
-    if (confirm("Reset seluruh data sistem (lokal & Firebase) ke pengaturan awal?")) { 
-      localStorage.removeItem(KEY);
-      if (isFirebaseConnected && fbDb) {
-        Promise.all([
-          fbDb.ref("pos_master").remove(),
-          fbDb.ref("pos_sales").remove(),
-          fbDb.ref("pos_logs").remove()
-        ]).finally(() => location.reload());
-      } else {
-        location.reload();
-      }
-    } 
-  });
 }
 
 // Navigasi Tab (Desktop Sidebar & Mobile Bottom Nav)
