@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>POS Rumah Makan Samakita</title>
 <!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -12,125 +12,142 @@
 <!-- SheetJS (XLSX) dengan dukungan Freeze Panes & Multi-Sheet -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033;overflow-x:hidden}
 
 /* Modal Login Fullscreen */
-#loginOverlay{position:fixed;inset:0;background:#111827;z-index:999;display:flex;align-items:center;justify-content:center;}
-.login-card{background:#fff;width:360px;padding:30px;border-radius:16px;box-shadow:0 10px 25px rgba(0,0,0,0.3);text-align:center;}
-.login-card input{width:100%;padding:11px;margin:8px 0;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;}
-.login-card button{width:100%;padding:12px;background:#2563eb;color:#fff;border:0;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:10px;font-size:14px;}
+#loginOverlay{position:fixed;inset:0;background:#111827;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;}
+.login-card{background:#fff;width:100%;max-width:360px;padding:28px 24px;border-radius:16px;box-shadow:0 10px 25px rgba(0,0,0,0.3);text-align:center;}
+.login-card input{width:100%;padding:12px;margin:8px 0;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;}
+.login-card button{width:100%;padding:13px;background:#2563eb;color:#fff;border:0;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:10px;font-size:15px;}
 
-.sidebar{position:fixed;left:0;top:0;bottom:0;width:245px;background:#111827;color:#dbe3ef;padding:20px 14px;display:flex;flex-direction:column;z-index:10}
+/* Sidebar Desktop */
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:245px;background:#111827;color:#dbe3ef;padding:20px 14px;display:flex;flex-direction:column;z-index:30}
 .brand{display:flex;gap:12px;align-items:center;padding:0 10px 20px;border-bottom:1px solid #293448}
 .pig-anim{width:48px;height:48px;animation:pigBounce 1.5s infinite alternate ease-in-out;}
 @keyframes pigBounce{0%{transform:translateY(0) scale(1);}50%{transform:translateY(-4px) scale(1.05);}100%{transform:translateY(2px) scale(1);}}
 .brand b{display:block;font-size:17px;color:#fff;line-height:1.2}
 .brand small,.userbox small{display:block;color:#8793a7;margin-top:3px}
-.nav{width:100%;border:0;background:transparent;color:#aeb9c9;text-align:left;padding:12px 14px;border-radius:10px;margin:3px 0;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:10px}
-.nav:hover,.nav.active{background:#243047;color:white}
+.sidebar nav{display:flex;flex-direction:column}
+.nav{width:100%;border:0;background:transparent;color:#aeb9c9;text-align:left;padding:12px 14px;border-radius:10px;margin:3px 0;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:0.15s}
+.nav:hover,.nav.active{background:#243047;color:white;font-weight:600}
+.nav-icon{font-size:18px;line-height:1}
 .userbox{margin-top:auto;border-top:1px solid #293448;padding:14px 10px;display:flex;flex-direction:column;gap:10px;font-size:13px}
 .user-info{display:flex;align-items:center;justify-content:space-between;}
 .badge-role{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold;}
 .role-admin{background:#22c55e;color:#fff;}
 .role-cashier{background:#f59e0b;color:#fff;}
-.btn-auth{background:#dc2626;color:#fff;border:0;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:12px;width:100%;}
+.btn-auth{background:#dc2626;color:#fff;border:0;padding:9px 10px;border-radius:6px;cursor:pointer;font-size:12px;width:100%;font-weight:600}
+
+/* Mobile Top User Bar (Hidden on Desktop) */
+.mobile-topbar{display:none}
 
 .main{margin-left:245px;padding:25px 28px}
-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;flex-wrap:wrap;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px}
 h1{margin:0;font-size:24px}
 header p{margin:4px 0;color:#7b8799;font-size:13px}
 .header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.outline,.primary,.danger,.success{border:1px solid #d7deea;background:white;padding:9px 13px;border-radius:8px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.outline,.primary,.danger,.success{border:1px solid #d7deea;background:white;padding:9px 13px;border-radius:8px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:500;min-height:38px}
 .primary{background:#2563eb;color:white;border:0}
 .danger{background:#dc2626;color:white;border:0}
 .success{background:#16a34a;color:white;border:0}
-.select-paper{border:1px solid #d7deea;background:white;padding:9px 11px;border-radius:8px;font-size:13px;font-weight:600;color:#1e293b;cursor:pointer}
+.select-paper{border:1px solid #d7deea;background:white;padding:9px 11px;border-radius:8px;font-size:13px;font-weight:600;color:#1e293b;cursor:pointer;min-height:38px}
 .bt-badge{font-size:12px;padding:7px 11px;border-radius:8px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;display:inline-flex;align-items:center;gap:6px;font-weight:600}
 .bt-badge.connected{background:#dcfce7;color:#166534;border-color:#86efac}
 
 .pos-layout{display:grid;grid-template-columns:1fr 370px;gap:20px}
 .catalog,.cart,.panel{background:white;border:1px solid #e4e8ef;border-radius:13px}
 .catalog{padding:18px}
-.toolbar{display:flex;gap:12px;margin-bottom:17px}
-.toolbar input{flex:1;border:1px solid #d9e0ea;border-radius:8px;padding:10px 12px;}
-.chips{display:flex;gap:7px;overflow:auto}
-.chip{border:1px solid #d9e0ea;background:white;padding:8px 14px;border-radius:20px;cursor:pointer;white-space:nowrap;font-size:13px}
+.toolbar{display:flex;gap:12px;margin-bottom:17px;flex-wrap:wrap}
+.toolbar input{flex:1;min-width:200px;border:1px solid #d9e0ea;border-radius:8px;padding:11px 12px;font-size:14px}
+.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{border:1px solid #d9e0ea;background:white;padding:8px 14px;border-radius:20px;cursor:pointer;white-space:nowrap;font-size:13px;font-weight:500}
 .chip.active{background:#2563eb;color:#fff;border-color:#2563eb}
 .product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
-.product{border:1px solid #e3e7ee;border-radius:11px;padding:14px;cursor:pointer;}
+.product{border:1px solid #e3e7ee;border-radius:11px;padding:14px;cursor:pointer;transition:transform 0.1s,border-color 0.15s;user-select:none}
 .product:hover{border-color:#2563eb;box-shadow:0 5px 16px #dce4f2}
+.product:active{transform:scale(0.97);background:#eff6ff;border-color:#2563eb}
 .emoji{font-size:32px}
 .product h3{margin:8px 0 4px;font-size:15px}
 .product small{color:#8994a5}
 .price{margin-top:8px;font-weight:700;color:#2563eb}
+
 .cart{padding:18px;min-height:620px;display:flex;flex-direction:column}
 .cart-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #edf0f5;padding-bottom:13px}
 .cart h2{margin:0;font-size:18px}
 .cart-head span{font-size:12px;color:#7b8799}
 .table-select{margin:15px 0}
 .table-select label{display:block;font-size:12px;color:#697587;margin-bottom:5px}
-.table-select select{width:100%;border:1px solid #d9e0ea;border-radius:8px;padding:10px;}
+.table-select select{width:100%;border:1px solid #d9e0ea;border-radius:8px;padding:11px;font-size:14px;background:#fff}
 .cart-items{flex:1;overflow:auto}
 .empty{text-align:center;color:#99a3b2;padding:40px 10px}
 .cart-row{padding:12px 0;border-bottom:1px solid #edf0f5}
 .cart-row .top{display:flex;justify-content:space-between;font-weight:600;font-size:14px}
-.qty{display:flex;align-items:center;gap:8px;margin-top:7px}
-.qty button{width:25px;height:25px;border:1px solid #dbe1ea;background:#fff;border-radius:6px;cursor:pointer}
-.qty span{min-width:18px;text-align:center}
+.qty{display:flex;align-items:center;gap:10px;margin-top:8px}
+.qty button{width:32px;height:32px;border:1px solid #dbe1ea;background:#f8fafc;border-radius:8px;cursor:pointer;font-size:16px;font-weight:700}
+.qty span{min-width:22px;text-align:center;font-weight:600}
 .note{margin:10px 0}
-.note input{width:100%;border:1px solid #d9e0ea;border-radius:8px;padding:10px;}
+.note input{width:100%;border:1px solid #d9e0ea;border-radius:8px;padding:11px;font-size:14px}
 .totals{border-top:1px solid #e7ebf1;padding-top:12px}
 .totals div{display:flex;justify-content:space-between;padding:4px 0;font-size:13px}
 .grand{font-size:18px!important;margin-top:6px}
-.pay{width:100%;border:0;background:#16a34a;color:white;padding:12px;border-radius:9px;font-weight:700;cursor:pointer;margin-top:10px}
-.clear{width:100%;border:0;background:#f1f3f7;padding:9px;border-radius:9px;cursor:pointer;margin-top:7px}
+.pay{width:100%;border:0;background:#16a34a;color:white;padding:13px;border-radius:9px;font-weight:700;cursor:pointer;margin-top:10px;font-size:15px}
+.clear{width:100%;border:0;background:#f1f3f7;padding:11px;border-radius:9px;cursor:pointer;margin-top:7px;font-size:14px}
 .hidden{display:none!important}
+
 .section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
-.section-head h2{margin:0}
+.section-head h2{margin:0;font-size:20px}
 .table-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px}
 .table-card{background:white;border:1px solid #e3e7ee;border-radius:12px;padding:18px}
 .table-card.free{border-left:5px solid #22c55e}
 .table-card.busy{border-left:5px solid #f59e0b}
 .status{font-size:12px;color:#687588}
 .actions{margin-top:12px}
-.actions button{padding:7px 9px;border:1px solid #dce2ea;background:white;border-radius:7px;cursor:pointer}
+.actions button{padding:9px 12px;border:1px solid #dce2ea;background:white;border-radius:7px;cursor:pointer;font-size:13px;width:100%}
+
 .data-table{width:100%;border-collapse:collapse;background:white;border:1px solid #e3e7ee;border-radius:12px;overflow:hidden}
-.data-table th,.data-table td{padding:11px 13px;text-align:left;border-bottom:1px solid #edf0f5;font-size:13px}
+.data-table th,.data-table td{padding:11px 13px;text-align:left;border-bottom:1px solid #edf0f5;font-size:13px;white-space:nowrap}
 .data-table th{background:#f8fafc;color:#475569;font-weight:700;position:sticky;top:0;z-index:2}
-.data-table .btn-group{display:flex;gap:5px}
-.table-scroll{max-height:420px;overflow:auto;border:1px solid #e3e7ee;border-radius:12px}
+.data-table .btn-group{display:flex;gap:6px}
+.data-table .btn-group button{padding:7px 10px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;font-size:12px}
+.table-scroll{max-height:420px;overflow:auto;border:1px solid #e3e7ee;border-radius:12px;-webkit-overflow-scrolling:touch}
+
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:20px}
-.stat{background:white;border:1px solid #e3e7ee;border-radius:12px;padding:18px}
-.stat small{color:#7b8799}
-.stat b{display:block;font-size:22px;margin-top:8px}
+.stat{background:white;border:1px solid #e3e7ee;border-radius:12px;padding:16px}
+.stat small{color:#7b8799;font-size:12px}
+.stat b{display:block;font-size:20px;margin-top:6px}
 .panel{padding:18px;margin-bottom:20px;}
 
 /* Filter Laporan Keuangan Admin */
 .fin-filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:18px}
 .fin-filter-group{display:flex;flex-direction:column;gap:4px}
 .fin-filter-group label{font-size:11px;font-weight:600;color:#64748b}
-.fin-filter-group input,.fin-filter-group select{padding:8px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;background:#fff}
+.fin-filter-group input,.fin-filter-group select{padding:9px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:13px;background:#fff}
 .fin-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px}
 .badge-method{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:600;background:#eff6ff;color:#1d4ed8}
 
-.modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:99}
-.modal-card{background:white;width:430px;border-radius:15px;padding:25px;position:relative;max-height:92vh;overflow:auto}
-.x{position:absolute;right:16px;top:12px;border:0;background:none;font-size:25px;cursor:pointer}
+.modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:99;padding:14px}
+.modal-card{background:white;width:100%;max-width:430px;border-radius:15px;padding:22px;position:relative;max-height:92vh;overflow:auto}
+.x{position:absolute;right:14px;top:10px;border:0;background:none;font-size:28px;cursor:pointer;line-height:1;padding:4px}
 .pay-total{text-align:center;font-size:28px;font-weight:800;margin:10px 0}
 .qris-box{text-align:center;margin:12px 0;padding:10px;background:#f8fafc;border-radius:10px;border:1px dashed #0284c7}
 .qris-box img{width:170px;height:170px;border-radius:8px;margin-top:6px;object-fit:contain;}
 .pay-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:15px}
-.pay-methods button{padding:10px;border:1px solid #dce2ea;background:white;border-radius:8px;cursor:pointer;font-size:13px}
-.pay-methods button.selected{border-color:#2563eb;background:#eff6ff;font-weight:600}
-.modal-card input,.modal-card select{width:100%;margin:6px 0 12px;padding:10px;border:1px solid #d9e0ea;border-radius:8px;font-size:13px}
-.change{background:#f6f8fb;padding:12px;border-radius:8px;margin-bottom:12px}
+.pay-methods button{padding:11px 6px;border:1px solid #dce2ea;background:white;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500}
+.pay-methods button.selected{border-color:#2563eb;background:#eff6ff;font-weight:700;color:#1d4ed8}
+.modal-card input,.modal-card select{width:100%;margin:6px 0 12px;padding:11px;border:1px solid #d9e0ea;border-radius:8px;font-size:14px}
+.change{background:#f6f8fb;padding:12px;border-radius:8px;margin-bottom:12px;font-size:15px}
 .print-options-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px}
 .print-options-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 
-.qris-setting-card{display:flex;gap:20px;align-items:center;background:#fff;border:1px solid #e3e7ee;padding:15px;border-radius:12px;margin-bottom:20px;}
+.qris-setting-card{display:flex;gap:16px;align-items:center;background:#fff;border:1px solid #e3e7ee;padding:15px;border-radius:12px;margin-bottom:10px;flex-wrap:wrap}
 .qris-setting-card img{width:100px;height:100px;border-radius:8px;border:1px solid #ddd;object-fit:contain;}
 .no-qris-placeholder{width:100px;height:100px;border-radius:8px;border:1px dashed #ccc;display:flex;align-items:center;justify-content:center;font-size:11px;color:#999;text-align:center;padding:5px;}
+
+/* Floating Mobile Cart Bar (Hidden on Desktop) */
+.mobile-cart-fab{display:none}
 
 /* STYLING STRUK THERMAL (58mm & 80mm) */
 @media print {
@@ -169,13 +186,128 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 .receipt-qr-end img, .receipt-qr-end canvas { display: inline-block; margin: 4px auto; width: 96px; height: 96px; }
 .receipt-footer { text-align: center; margin-top: 6px; font-size: 10px; }
 
-@media(max-width:1000px){
-  .sidebar{width:75px}
-  .brand div,.nav span,.userbox div,.userbox button{display:none}
-  .main{margin-left:75px}
-  .pos-layout,.fin-grid-2{grid-template-columns:1fr}
-  .product-grid{grid-template-columns:repeat(2,1fr)}
-  .stats{grid-template-columns:repeat(2,1fr)}
+/* =========================================================
+   RESPONSIVE MOBILE & TABLET (LAYAR <= 900px)
+   ========================================================= */
+@media(max-width:900px){
+  /* Ubah Sidebar Kiri menjadi Bottom Navigation Bar */
+  .sidebar{
+    top:auto;
+    left:0;
+    right:0;
+    bottom:0;
+    width:100%;
+    height:64px;
+    flex-direction:row;
+    padding:4px 6px;
+    border-top:1px solid #293448;
+    box-shadow:0 -4px 16px rgba(0,0,0,0.18);
+  }
+  .brand, .userbox{display:none !important}
+  .sidebar nav{
+    flex-direction:row;
+    width:100%;
+    justify-content:space-around;
+    align-items:center;
+    gap:2px;
+  }
+  .nav{
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    padding:6px 4px;
+    margin:0;
+    gap:3px;
+    font-size:11px;
+    border-radius:8px;
+    flex:1;
+    height:54px;
+  }
+  .nav-icon{font-size:19px}
+  .nav span.nav-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:68px}
+
+  /* Tampilkan Mobile Top Bar untuk Brand & Logout */
+  .mobile-topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:#111827;
+    color:#fff;
+    padding:10px 14px;
+    position:sticky;
+    top:0;
+    z-index:25;
+    box-shadow:0 2px 8px rgba(0,0,0,0.15);
+  }
+  .mobile-topbar-brand{display:flex;align-items:center;gap:8px}
+  .mobile-topbar-brand b{font-size:15px}
+  .mobile-topbar-user{display:flex;align-items:center;gap:8px}
+  .mobile-logout-btn{background:#dc2626;color:#fff;border:0;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer}
+
+  /* Area Konten Utama */
+  .main{
+    margin-left:0;
+    padding:14px 12px 135px 12px;
+  }
+  header{margin-bottom:14px;gap:8px}
+  h1{font-size:20px}
+  .header-actions{width:100%;gap:6px}
+  .header-actions .bt-badge{font-size:11px;padding:6px 8px}
+  .header-actions .outline, .header-actions .select-paper{font-size:12px;padding:7px 9px;min-height:34px}
+
+  /* Layout POS Kasir */
+  .pos-layout{grid-template-columns:1fr;gap:14px}
+  .catalog,.cart,.panel{padding:13px}
+  .toolbar{flex-direction:column;gap:10px;margin-bottom:12px}
+  .toolbar input{width:100%}
+  .product-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .product{padding:11px}
+  .emoji{font-size:26px}
+  .product h3{font-size:14px;margin:6px 0 2px}
+  .price{font-size:14px;margin-top:6px}
+  .cart{min-height:auto}
+
+  /* Denah Meja & Laporan */
+  .table-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .table-card{padding:14px}
+  .stats{grid-template-columns:repeat(2,1fr);gap:10px}
+  .stat{padding:12px}
+  .stat b{font-size:16px}
+  .fin-grid-2{grid-template-columns:1fr;gap:12px}
+  .fin-filter-bar{padding:10px;gap:8px}
+  .fin-filter-group{flex:1 1 45%}
+  .fin-filter-group input, .fin-filter-group select{width:100%}
+
+  /* Tabel Horizontal Scrollable */
+  #menuTable, #inventoryTable, #paymentBreakdownTable{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+  /* Floating Cart Bar di atas Bottom Nav */
+  .mobile-cart-fab{
+    display:flex;
+    position:fixed;
+    left:12px;
+    right:12px;
+    bottom:72px;
+    background:#16a34a;
+    color:#fff;
+    padding:12px 16px;
+    border-radius:12px;
+    box-shadow:0 6px 20px rgba(22,163,74,0.4);
+    z-index:28;
+    align-items:center;
+    justify-content:space-between;
+    font-weight:700;
+    font-size:14px;
+    cursor:pointer;
+  }
+  .mobile-cart-fab.empty-fab{display:none}
+}
+
+@media(max-width:400px){
+  .product-grid{grid-template-columns:repeat(2,1fr);gap:8px}
+  .stats{grid-template-columns:1fr}
+  .print-options-grid{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -200,6 +332,21 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
     <div style="font-size:11px;color:#94a3b8;margin-top:15px;">
       Masukkan username dan password akun Anda untuk melanjutkan.
     </div>
+  </div>
+</div>
+
+<!-- HEADER KHUSUS MOBILE (MUNCUL DI LAYAR <= 900px) -->
+<div class="mobile-topbar">
+  <div class="mobile-topbar-brand">
+    <span style="font-size:22px;">🐷</span>
+    <div>
+      <b>RM Samakita</b>
+      <div style="font-size:10px;color:#94a3b8;" id="mobileUserLabel">Guest</div>
+    </div>
+  </div>
+  <div class="mobile-topbar-user">
+    <span id="mobileRoleBadge" class="badge-role role-cashier">KASIR</span>
+    <button class="mobile-logout-btn" onclick="logout()">Logout</button>
   </div>
 </div>
 
@@ -229,11 +376,11 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
     </div>
     
     <nav>
-      <button class="nav active" data-page="pos">🧾 <span>Kasir / POS</span></button>
-      <button class="nav" data-page="tables">🪑 <span>Status Meja</span></button>
-      <button class="nav" data-page="menu">🍜 <span>Master Menu</span></button>
-      <button class="nav" data-page="inventory">📦 <span>Inventori Stok</span></button>
-      <button class="nav" data-page="reports">📊 <span>Laporan Keuangan</span></button>
+      <button class="nav active" data-page="pos" data-title="Kasir / POS"><span class="nav-icon">🧾</span><span class="nav-label">Kasir</span></button>
+      <button class="nav" data-page="tables" data-title="Status Meja"><span class="nav-icon">🪑</span><span class="nav-label">Meja</span></button>
+      <button class="nav" data-page="menu" data-title="Master Menu"><span class="nav-icon">🍜</span><span class="nav-label">Menu</span></button>
+      <button class="nav" data-page="inventory" data-title="Inventori Stok"><span class="nav-icon">📦</span><span class="nav-label">Stok</span></button>
+      <button class="nav" data-page="reports" data-title="Laporan Keuangan"><span class="nav-icon">📊</span><span class="nav-label">Laporan</span></button>
     </nav>
     
     <div class="userbox">
@@ -257,10 +404,10 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
       <div class="header-actions">
         <span id="cloudStatusBadge" class="bt-badge">☁️ Firebase: Menghubungkan...</span>
         <span id="btStatusBadge" class="bt-badge">🖨️ Kabel / Browser</span>
-        <button class="outline" onclick="connectBluetoothPrinter()">🔵 Hubungkan Bluetooth</button>
+        <button class="outline" onclick="connectBluetoothPrinter()">🔵 Bluetooth</button>
         <select id="paperSizeHeader" class="select-paper" onchange="changePaperSize(this.value)" title="Ukuran Kertas Struk Thermal">
-          <option value="58">Kertas 58mm</option>
-          <option value="80">Kertas 80mm</option>
+          <option value="58">58mm</option>
+          <option value="80">80mm</option>
         </select>
         <button class="outline" onclick="testPrintThermal()">🧪 Tes Struk</button>
         <button class="outline" onclick="resetDemo()">↻ Reset</button>
@@ -277,7 +424,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
           </div>
           <div id="products" class="product-grid"></div>
         </div>
-        <aside class="cart">
+        <aside class="cart" id="cartSection">
           <div class="cart-head"><h2>Pesanan Meja</h2><span id="cartCount">0 item</span></div>
           <div class="table-select"><label>Pilih Meja</label><select id="tableSelect"></select></div>
           <div id="cartItems" class="cart-items"></div>
@@ -297,7 +444,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
     <section id="tables" class="page hidden">
       <div class="section-head">
         <h2>Status Denah Meja</h2>
-        <button class="primary" onclick="adminGuard(addTable)">+ Tambah Meja Baru</button>
+        <button class="primary" onclick="adminGuard(addTable)">+ Tambah Meja</button>
       </div>
       <div id="tableGrid" class="table-grid"></div>
     </section>
@@ -305,14 +452,14 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
     <!-- TAB MASTER MENU -->
     <section id="menu" class="page hidden">
       <div class="panel">
-        <h2>Pengaturan QRIS Toko & Printer Thermal</h2>
+        <h2 style="font-size:18px;margin-top:0;">Pengaturan QRIS Toko & Printer</h2>
         <div class="qris-setting-card">
           <div id="qrisPreviewContainer"></div>
-          <div>
+          <div style="flex:1;min-width:200px;">
             <b>Gambar QRIS GoPay Merchant / Rekening Toko</b>
             <p style="margin: 5px 0; font-size:12px; color:#666;">Unggah QRIS Toko agar pelanggan bisa scan saat memilih metode pembayaran QRIS.</p>
             <div id="qrisAdminControls">
-              <input type="file" id="qrisInput" accept="image/*" onchange="uploadQrisImage(event)">
+              <input type="file" id="qrisInput" accept="image/*" onchange="uploadQrisImage(event)" style="max-width:100%;">
               <button style="margin-top:8px;" class="danger" onclick="removeQrisImage()">Hapus Gambar QRIS</button>
             </div>
           </div>
@@ -321,7 +468,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
 
       <div class="section-head">
         <h2>Daftar Menu Makanan & Minuman</h2>
-        <button class="primary" onclick="adminGuard(addProduct)">+ Tambah Menu Baru</button>
+        <button class="primary" onclick="adminGuard(addProduct)">+ Tambah Menu</button>
       </div>
       <div id="menuTable"></div>
     </section>
@@ -340,13 +487,13 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
       <div class="panel" style="background:#f8fafc;border-left:5px solid #2563eb;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
-            <h2 style="margin:0;">Laporan Keuangan & Kontrol Administrator</h2>
-            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis pendapatan kotor, pajak restoran (PB1), rincian metode bayar, dan performa menu dengan ekspor Excel (.xlsx / .xls).</p>
+            <h2 style="margin:0;font-size:18px;">Laporan Keuangan & Kontrol Admin</h2>
+            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis omzet kotor, pajak PB1, metode bayar, dan ekspor Excel (.xlsx).</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="success" onclick="adminGuard(exportFinancialReportExcel)">📥 Download Excel (.xlsx / .xls)</button>
-            <button class="outline" onclick="adminGuard(editTaxSetting)">⚙️ Set Persen Pajak</button>
-            <button class="danger" onclick="adminGuard(resetDailyReports)">🗑️ Reset Laporan</button>
+            <button class="success" onclick="adminGuard(exportFinancialReportExcel)">📥 Download Excel</button>
+            <button class="outline" onclick="adminGuard(editTaxSetting)">⚙️ Set Pajak</button>
+            <button class="danger" onclick="adminGuard(resetDailyReports)">🗑️ Reset</button>
           </div>
         </div>
       </div>
@@ -360,7 +507,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
             <option value="today">Hari Ini</option>
             <option value="7d">7 Hari Terakhir</option>
             <option value="month">Bulan Ini</option>
-            <option value="custom">Rentang Tanggal Kustom</option>
+            <option value="custom">Rentang Tanggal</option>
           </select>
         </div>
         <div class="fin-filter-group">
@@ -372,7 +519,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
           <input type="date" id="finEndDate" onchange="document.getElementById('finPeriodPreset').value='custom';renderReports()">
         </div>
         <div class="fin-filter-group">
-          <label>Metode Pembayaran</label>
+          <label>Metode Bayar</label>
           <select id="finMethodFilter" onchange="renderReports()">
             <option value="ALL">Semua Metode</option>
             <option value="Tunai">Tunai</option>
@@ -381,7 +528,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
           </select>
         </div>
         <div class="fin-filter-group">
-          <button class="outline" onclick="resetFinancialFilters()">🔄 Reset Filter</button>
+          <button class="outline" onclick="resetFinancialFilters()" style="width:100%;">🔄 Reset</button>
         </div>
       </div>
 
@@ -391,11 +538,11 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
       <!-- RINGKASAN METODE BAYAR & MENU TERLARIS -->
       <div class="fin-grid-2">
         <div class="panel" style="margin-bottom:0;">
-          <h3 style="margin:0 0 12px;font-size:16px;">💳 Rekapitulasi per Metode Pembayaran</h3>
+          <h3 style="margin:0 0 12px;font-size:15px;">💳 Rekap per Metode Pembayaran</h3>
           <div id="paymentBreakdownTable"></div>
         </div>
         <div class="panel" style="margin-bottom:0;">
-          <h3 style="margin:0 0 12px;font-size:16px;">🏆 Kontribusi Pendapatan per Menu</h3>
+          <h3 style="margin:0 0 12px;font-size:15px;">🏆 Kontribusi per Menu</h3>
           <div class="table-scroll" style="max-height:240px;" id="itemRevenueTable"></div>
         </div>
       </div>
@@ -403,7 +550,7 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
       <!-- TABEL JURNAL TRANSAKSI PENJUALAN -->
       <div class="panel">
         <div class="section-head" style="margin-bottom:12px;">
-          <h3 style="margin:0;font-size:16px;">📒 Jurnal Rincian Transaksi Penjualan</h3>
+          <h3 style="margin:0;font-size:15px;">📒 Jurnal Rincian Transaksi</h3>
           <span id="filteredCountBadge" style="font-size:12px;color:#64748b;font-weight:600;">0 transaksi</span>
         </div>
         <div class="table-scroll" id="salesTable"></div>
@@ -412,16 +559,22 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
   </main>
 </div>
 
+<!-- TOMBOL KERANJANG MELAYANG KHUSUS MOBILE -->
+<div id="mobileCartFab" class="mobile-cart-fab empty-fab" onclick="scrollToCartMobile()">
+  <span id="fabItemText">🛒 0 Item</span>
+  <span id="fabTotalText">Rp0 → Lihat Pesanan</span>
+</div>
+
 <!-- MODAL PEMBAYARAN -->
 <div id="paymentModal" class="modal hidden">
  <div class="modal-card">
    <button class="x" onclick="closePayment()">×</button>
-   <h2>Pembayaran Kasir</h2>
+   <h2 style="margin-top:0;font-size:20px;">Pembayaran Kasir</h2>
    <div class="pay-total" id="payTotal">Rp0</div>
    
    <div class="pay-methods">
      <button onclick="selectMethod('Tunai',this)">💵 Tunai</button>
-     <button onclick="selectMethod('QRIS Gopay',this)">▣ QRIS GoPay</button>
+     <button onclick="selectMethod('QRIS Gopay',this)">▣ QRIS</button>
      <button onclick="selectMethod('Transfer',this)">🏦 Transfer</button>
    </div>
 
@@ -435,8 +588,8 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
    </div>
 
    <div id="cashInputBox">
-     <label>Nominal Pembayaran Diterima (Rp)</label>
-     <input id="paid" type="number" placeholder="0" oninput="calcChange()">
+     <label style="font-size:13px;font-weight:600;">Nominal Pembayaran Diterima (Rp)</label>
+     <input id="paid" type="number" inputmode="numeric" placeholder="0" oninput="calcChange()">
      <div class="change">Kembalian: <b id="change">Rp0</b></div>
    </div>
 
@@ -446,16 +599,16 @@ header p{margin:4px 0;color:#7b8799;font-size:13px}
      <div class="print-options-grid">
        <div>
          <label style="font-size:11px;color:#64748b;">Jalur Printer</label>
-         <select id="printChannelModal" onchange="onPrintChannelChange(this.value)" style="margin:3px 0 0;padding:7px;">
-           <option value="cable">Kabel USB / Browser Print</option>
-           <option value="bluetooth">Bluetooth Thermal (ESC/POS)</option>
+         <select id="printChannelModal" onchange="onPrintChannelChange(this.value)" style="margin:3px 0 0;padding:8px;">
+           <option value="cable">Kabel USB / Browser</option>
+           <option value="bluetooth">Bluetooth (ESC/POS)</option>
          </select>
        </div>
        <div>
          <label style="font-size:11px;color:#64748b;">Ukuran Kertas</label>
-         <select id="paperSizeModal" onchange="changePaperSize(this.value)" style="margin:3px 0 0;padding:7px;">
-           <option value="58">58mm (32 Karakter)</option>
-           <option value="80">80mm (48 Karakter)</option>
+         <select id="paperSizeModal" onchange="changePaperSize(this.value)" style="margin:3px 0 0;padding:8px;">
+           <option value="58">58mm (32 Kar)</option>
+           <option value="80">80mm (48 Kar)</option>
          </select>
        </div>
      </div>
@@ -548,7 +701,6 @@ const rp = n => new Intl.NumberFormat("id-ID", { style: "currency", currency: "I
 function save(skipCloud = false) {
   localStorage.setItem(KEY, JSON.stringify(db));
   if (!skipCloud && isFirebaseConnected && fbDb) {
-    // Simpan master data (menu, meja, pajak, QRIS) terpisah dari transaksi sales
     fbDb.ref("pos_master").set({
       users: db.users || DEFAULT_DB.users,
       taxPercent: db.taxPercent !== undefined ? db.taxPercent : 10,
@@ -571,11 +723,10 @@ if (isFirebaseConnected && fbDb) {
       badge.textContent = "☁️ Cloud: Online";
     } else {
       badge.className = "bt-badge";
-      badge.textContent = "☁️ Cloud: Offline (Lokal)";
+      badge.textContent = "☁️ Cloud: Offline";
     }
   });
 
-  // Listener Master Data (Menu, Meja, Pajak, QRIS)
   fbDb.ref("pos_master").on("value", (snap) => {
     const master = snap.val();
     if (master) {
@@ -590,12 +741,10 @@ if (isFirebaseConnected && fbDb) {
       syncPrintControlsUI();
       renderAll();
     } else {
-      // Inisialisasi data awal ke cloud saat database masih kosong
       save(false);
     }
   });
 
-  // Listener Transaksi Penjualan Terpisah (Anti Timpa Multi-Kasir)
   fbDb.ref("pos_sales").on("value", (snap) => {
     const salesObj = snap.val();
     if (salesObj) {
@@ -642,7 +791,7 @@ function syncPrintControlsUI() {
   if (badge) {
     if (btDevice && btDevice.gatt && btDevice.gatt.connected) {
       badge.className = "bt-badge connected";
-      badge.textContent = "🔵 BT: " + (btDevice.name || "Thermal Printer");
+      badge.textContent = "🔵 BT: " + (btDevice.name || "Thermal");
     } else {
       badge.className = "bt-badge";
       badge.textContent = "🖨️ Kabel / Browser";
@@ -653,7 +802,7 @@ function syncPrintControlsUI() {
 // Koneksi Web Bluetooth untuk Printer Thermal ESC/POS
 async function connectBluetoothPrinter() {
   if (!navigator.bluetooth) {
-    alert("Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome / Edge di Android atau Desktop, atau pilih cetak lewat Kabel USB.");
+    alert("Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome di Android/Desktop, atau pilih cetak lewat Kabel USB.");
     return;
   }
   try {
@@ -734,6 +883,15 @@ function updateUserUI() {
   const badge = document.getElementById("roleBadge");
   badge.textContent = currentUser.role.toUpperCase();
   badge.className = currentUser.role === "admin" ? "badge-role role-admin" : "badge-role role-cashier";
+
+  // Sync ke Mobile Top Bar
+  const mUser = document.getElementById("mobileUserLabel");
+  const mBadge = document.getElementById("mobileRoleBadge");
+  if (mUser) mUser.textContent = currentUser.name;
+  if (mBadge) {
+    mBadge.textContent = currentUser.role.toUpperCase();
+    mBadge.className = currentUser.role === "admin" ? "badge-role role-admin" : "badge-role role-cashier";
+  }
 }
 
 function adminGuard(callback) {
@@ -806,6 +964,29 @@ function renderCats() {
   `).join("");
 }
 
+function updateMobileCartFab() {
+  const fab = document.getElementById("mobileCartFab");
+  if (!fab) return;
+  const totalQty = db.cart.reduce((s, x) => s + x.qty, 0);
+  const posPage = document.getElementById("pos");
+  const isPosActive = posPage && !posPage.classList.contains("hidden");
+
+  if (totalQty > 0 && isPosActive) {
+    fab.classList.remove("empty-fab");
+    document.getElementById("fabItemText").textContent = `🛒 ${totalQty} Item`;
+    document.getElementById("fabTotalText").textContent = `${rp(getCartTotal())} → Bayar`;
+  } else {
+    fab.classList.add("empty-fab");
+  }
+}
+
+function scrollToCartMobile() {
+  const cartEl = document.getElementById("cartSection");
+  if (cartEl) {
+    cartEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
 function renderCart() {
   let subtotal = getCartSubtotal();
   let tax = getCartTax();
@@ -826,6 +1007,7 @@ function renderCart() {
   document.getElementById("labelTaxCart").textContent = `Pajak (${taxRate}%)`;
   document.getElementById("tax").textContent = rp(tax);
   document.getElementById("total").textContent = rp(subtotal + tax);
+  updateMobileCartFab();
 }
 
 function addCart(id) {
@@ -856,7 +1038,7 @@ function populateTables() {
 function renderTables() {
   document.getElementById("tableGrid").innerHTML = db.tables.map(t => `
     <div class="table-card ${t.status === "Kosong" ? "free" : "busy"}">
-      <h3>Meja ${String(t.id).padStart(2, "0")}</h3>
+      <h3 style="margin:0 0 6px;">Meja ${String(t.id).padStart(2, "0")}</h3>
       <div class="status">● ${t.status}</div>
       <div class="actions"><button onclick="toggleTable(${t.id})">${t.status === "Kosong" ? "Tandai Terisi" : "Kosongkan"}</button></div>
     </div>
@@ -904,7 +1086,7 @@ function renderInventory() {
         <tr>
           <td>${p.name}</td><td>${p.cat}</td><td><b>${p.stock}</b></td>
           <td>${p.stock <= 10 ? "⚠️ Rendah" : "✓ Aman"}</td>
-          <td><button onclick="adminGuard(() => editStock(${p.id}))">Set Stok</button></td>
+          <td><button class="outline" style="min-height:30px;padding:4px 10px;" onclick="adminGuard(() => editStock(${p.id}))">Set Stok</button></td>
         </tr>
       `).join("")}
     </table>`;
@@ -1064,7 +1246,7 @@ function renderReports() {
   `;
 
   const countBadge = document.getElementById("filteredCountBadge");
-  if (countBadge) countBadge.textContent = `${stats.count} transaksi ditampilkan (${stats.totalItems} item)`;
+  if (countBadge) countBadge.textContent = `${stats.count} transaksi (${stats.totalItems} item)`;
 
   document.getElementById("salesTable").innerHTML = `
     <table class="data-table">
@@ -1091,7 +1273,7 @@ function renderReports() {
               <td>${new Date(s.time).toLocaleString("id-ID")}</td>
               <td>Meja ${String(s.table).padStart(2, "0")}</td>
               <td>${s.kasir || "-"}</td>
-              <td style="max-width:210px;"><small>${itemsSummary}</small></td>
+              <td><small>${itemsSummary}</small></td>
               <td><span class="badge-method">${s.method}</span></td>
               <td>${rp(s.subtotal !== undefined ? s.subtotal : s.total)}</td>
               <td>${rp(s.tax || 0)}</td>
@@ -1128,7 +1310,7 @@ function exportFinancialReportExcel() {
 
   const wb = XLSX.utils.book_new();
 
-  // SHEET 1: JURNAL TRANSAKSI (Freeze Baris Header ke-4)
+  // SHEET 1: JURNAL TRANSAKSI
   const jurnalRows = [
     ["LAPORAN KEUANGAN PENJUALAN - RUMAH MAKAN SAMAKITA"],
     [`Periode Filter: ${periodLabel} | Diekspor: ${new Date().toLocaleString("id-ID")}`],
@@ -1158,7 +1340,6 @@ function exportFinancialReportExcel() {
     ]);
   });
 
-  // Baris Total Akhir Jurnal
   jurnalRows.push([
     "", "TOTAL KESELURUHAN", "", "", "", `${stats.count} Transaksi (${stats.totalItems} Item)`, "",
     stats.netSubtotal, stats.totalTax, stats.grossTotal, "", "", ""
@@ -1170,12 +1351,11 @@ function exportFinancialReportExcel() {
     { wch: 36 }, { wch: 15 }, { wch: 16 }, { wch: 16 }, { wch: 18 },
     { wch: 16 }, { wch: 16 }, { wch: 22 }
   ];
-  // Freeze Panes: Bekukan baris 1-4 (judul & header tabel) dan kolom No & No. Struk
   wsJurnal["!freeze"] = { xSplit: 2, ySplit: 4, topLeftCell: "C5", activePane: "bottomRight", state: "frozen" };
   wsJurnal["!views"] = [{ state: "frozen", xSplit: 2, ySplit: 4, topLeftCell: "C5", activeCell: "C5" }];
   XLSX.utils.book_append_sheet(wb, wsJurnal, "Jurnal Penjualan");
 
-  // SHEET 2: RINGKASAN KEUANGAN & METODE BAYAR (Freeze Baris Header ke-4)
+  // SHEET 2: RINGKASAN KEUANGAN & METODE BAYAR
   const summaryRows = [
     ["RINGKASAN KEUANGAN & METODE PEMBAYARAN - RM SAMAKITA"],
     [`Periode: ${periodLabel}`],
@@ -1197,7 +1377,7 @@ function exportFinancialReportExcel() {
   wsSummary["!views"] = [{ state: "frozen", xSplit: 1, ySplit: 4, topLeftCell: "B5", activeCell: "B5" }];
   XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan Keuangan");
 
-  // SHEET 3: PENJUALAN PER MENU (Freeze Baris Header ke-4)
+  // SHEET 3: PENJUALAN PER MENU
   const itemSheetRows = [
     ["REKAPITULASI PENDAPATAN PER ITEM MENU - RM SAMAKITA"],
     [`Periode: ${periodLabel}`],
@@ -1221,7 +1401,6 @@ function exportFinancialReportExcel() {
   XLSX.writeFile(wb, `Laporan_Keuangan_Samakita_${fileDate}.xlsx`);
 }
 
-// Fallback jika CDN SheetJS tidak termuat (offline mode) tetap menghasilkan .xls dengan Freeze Panes XML Excel
 function exportFinancialReportFallbackXls(filteredSales, stats, periodLabel) {
   let rowsHtml = filteredSales.map((s, idx) => {
     const sub = Number(s.subtotal !== undefined ? s.subtotal : s.total);
@@ -1372,7 +1551,6 @@ async function completePayment() {
   };
 
   db.sales.push(saleData);
-  // Simpan pembaruan stok ke pos_master dan transaksi baru ke node pos_sales/{id} secara terpisah
   save(false);
   if (isFirebaseConnected && fbDb) {
     fbDb.ref("pos_sales/" + saleData.id).set(saleData).catch(err => console.error("Firebase push sale error:", err));
@@ -1385,13 +1563,11 @@ async function completePayment() {
   closePayment(); renderAll();
 }
 
-// Payload QR di akhir struk (Verifikasi Struk & Ringkasan Transaksi)
 function buildReceiptQrPayload(sale) {
   const tgl = new Date(sale.time).toLocaleString("id-ID");
   return `RM SAMAKITA|${sale.id}|Meja:${String(sale.table).padStart(2,'0')}|Total:${sale.total}|${sale.method}|${tgl}`;
 }
 
-// Generate DataURL QR Code untuk HTML Print
 function generateQrDataUrl(text) {
   return new Promise((resolve) => {
     const holder = document.getElementById("qr-hidden-generator");
@@ -1418,7 +1594,6 @@ function generateQrDataUrl(text) {
   });
 }
 
-// Format kolom kiri-kanan untuk ESC/POS Bluetooth
 function formatEscPosLine(left, right, width) {
   left = String(left);
   right = String(right);
@@ -1429,7 +1604,6 @@ function formatEscPosLine(left, right, width) {
   return left + " ".repeat(spaces) + right + "\n";
 }
 
-// Cetak Langsung via Bluetooth Thermal (ESC/POS + Native QR Code)
 async function printViaBluetoothEscPos(sale) {
   if (!btCharacteristic) {
     await connectBluetoothPrinter();
@@ -1447,17 +1621,14 @@ async function printViaBluetoothEscPos(sale) {
   const pushBytes = (arr) => chunks.push(new Uint8Array(arr));
   const pushText = (str) => chunks.push(encoder.encode(str));
 
-  // Init & Align Center
   pushBytes([0x1B, 0x40]);
   pushBytes([0x1B, 0x61, 0x01]);
-  // Bold + Double Height Header
   pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]);
   pushText("RUMAH MAKAN SAMAKITA\n");
   pushBytes([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]);
   pushText("Jl. Kuliner No. 88\n");
   pushText(lineEq);
 
-  // Align Left Meta Info
   pushBytes([0x1B, 0x61, 0x00]);
   pushText(formatEscPosLine("No Struk", sale.id, cols));
   pushText(formatEscPosLine("Tanggal", new Date(sale.time).toLocaleString("id-ID"), cols));
@@ -1465,7 +1636,6 @@ async function printViaBluetoothEscPos(sale) {
   pushText(formatEscPosLine("Pembayaran", sale.method, cols));
   pushText(lineDash);
 
-  // Daftar Item
   for (const item of sale.items) {
     pushText(item.name + "\n");
     pushText(formatEscPosLine(`  ${item.qty} x ${rp(item.price)}`, rp(item.qty * item.price), cols));
@@ -1475,7 +1645,6 @@ async function printViaBluetoothEscPos(sale) {
   }
   pushText(lineDash);
 
-  // Rincian Pembayaran
   pushText(formatEscPosLine("Subtotal", rp(sale.subtotal), cols));
   pushText(formatEscPosLine(`Pajak (${taxRate}%)`, rp(sale.tax), cols));
   pushBytes([0x1B, 0x45, 0x01]);
@@ -1485,33 +1654,25 @@ async function printViaBluetoothEscPos(sale) {
   pushText(formatEscPosLine("Kembalian", rp(sale.change), cols));
   pushText(lineEq);
 
-  // QR Code Native ESC/POS di Akhir Struk
   const qrPayload = buildReceiptQrPayload(sale);
   const qrBytes = encoder.encode(qrPayload);
   const storeLen = qrBytes.length + 3;
   const pL = storeLen & 0xFF;
   const pH = (storeLen >> 8) & 0xFF;
 
-  pushBytes([0x1B, 0x61, 0x01]); // Center
+  pushBytes([0x1B, 0x61, 0x01]);
   pushText("Scan Kode QR Transaksi:\n");
-  // Model 2
   pushBytes([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]);
-  // Module size (5 untuk 58mm, 6 untuk 80mm)
   pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, size === "80" ? 0x06 : 0x05]);
-  // Error correction M
   pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31]);
-  // Store data
   pushBytes([0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30]);
   chunks.push(qrBytes);
-  // Print QR
   pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]);
 
   pushText("\nTerima Kasih Atas Kunjungan Anda!\n");
   pushText("Simpan struk ini sebagai bukti bayar\n\n\n\n");
-  // Cut Paper (jika didukung printer)
   pushBytes([0x1D, 0x56, 0x42, 0x00]);
 
-  // Gabungkan & kirim bertahap per 100 byte agar aman di semua modul BLE
   const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
   const payload = new Uint8Array(totalLen);
   let offset = 0;
@@ -1533,7 +1694,6 @@ async function printViaBluetoothEscPos(sale) {
   return true;
 }
 
-// Cetak Struk Thermal (Otomatis pilih Bluetooth ESC/POS atau Kabel USB / Browser Print)
 async function printThermalReceipt(sale) {
   const channel = db.printChannel || "cable";
   const size = db.paperSize || "58";
@@ -1548,7 +1708,6 @@ async function printThermalReceipt(sale) {
     }
   }
 
-  // Jalur Kabel USB / Network / Browser Print dengan @page dinamis
   const container = document.getElementById("receipt-print");
   container.className = size === "80" ? "paper-80" : "paper-58";
 
@@ -1662,7 +1821,7 @@ function resetDemo() {
   });
 }
 
-// Navigasi Tab
+// Navigasi Tab (Desktop Sidebar & Mobile Bottom Nav)
 document.querySelectorAll(".nav").forEach(b => {
   b.onclick = () => {
     const targetPage = b.dataset.page;
@@ -1670,7 +1829,9 @@ document.querySelectorAll(".nav").forEach(b => {
     b.classList.add("active");
     document.querySelectorAll(".page").forEach(x => x.classList.add("hidden"));
     document.getElementById(targetPage).classList.remove("hidden");
-    document.getElementById("pageTitle").textContent = b.innerText.trim();
+    document.getElementById("pageTitle").textContent = b.dataset.title || b.innerText.trim();
+    updateMobileCartFab();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 });
 
