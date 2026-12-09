@@ -7,8 +7,9 @@
 <!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<!-- QR Code Generator Library -->
+<!-- QR Code Generator & Decoder Library (QRIS Dinamis) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;scroll-behavior:smooth}
@@ -208,8 +209,11 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
 .modal-card{background:white;width:100%;max-width:430px;border-radius:15px;padding:22px;position:relative;max-height:92vh;overflow:auto}
 .x{position:absolute;right:14px;top:10px;border:0;background:none;font-size:28px;cursor:pointer;line-height:1;padding:4px}
 .pay-total{text-align:center;font-size:28px;font-weight:800;margin:10px 0}
-.qris-box{text-align:center;margin:12px 0;padding:10px;background:#f8fafc;border-radius:10px;border:1px dashed #0284c7}
-.qris-box img{width:170px;height:170px;border-radius:8px;margin-top:6px;object-fit:contain;}
+.qris-box{text-align:center;margin:12px 0;padding:12px;background:#f8fafc;border-radius:10px;border:1px dashed #0284c7}
+.qris-box img{width:185px;height:185px;border-radius:8px;margin-top:8px;object-fit:contain;background:#fff;padding:6px;border:1px solid #e2e8f0;}
+.qris-dyn-badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;margin-top:4px}
+.qris-dyn-on{background:#dcfce7;color:#166534;border:1px solid #86efac}
+.qris-dyn-off{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
 .pay-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:15px}
 .pay-methods button{padding:11px 6px;border:1px solid #dce2ea;background:white;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500}
 .pay-methods button.selected{border-color:#2563eb;background:#eff6ff;font-weight:700;color:#1d4ed8}
@@ -218,9 +222,9 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
 .print-options-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px}
 .print-options-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 
-.qris-setting-card{display:flex;gap:16px;align-items:center;background:#fff;border:1px solid #e3e7ee;padding:15px;border-radius:12px;margin-bottom:10px;flex-wrap:wrap}
-.qris-setting-card img{width:100px;height:100px;border-radius:8px;border:1px solid #ddd;object-fit:contain;}
-.no-qris-placeholder{width:100px;height:100px;border-radius:8px;border:1px dashed #ccc;display:flex;align-items:center;justify-content:center;font-size:11px;color:#999;text-align:center;padding:5px;}
+.qris-setting-card{display:flex;gap:16px;align-items:flex-start;background:#fff;border:1px solid #e3e7ee;padding:15px;border-radius:12px;margin-bottom:10px;flex-wrap:wrap}
+.qris-setting-card img{width:110px;height:110px;border-radius:8px;border:1px solid #ddd;object-fit:contain;}
+.no-qris-placeholder{width:110px;height:110px;border-radius:8px;border:1px dashed #ccc;display:flex;align-items:center;justify-content:center;font-size:11px;color:#999;text-align:center;padding:5px;}
 
 /* Floating Mobile Cart Bar (Hidden on Desktop) */
 .mobile-cart-fab{display:none}
@@ -257,7 +261,7 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
 .receipt-total-row { font-size: 13px; font-weight: 800; }
 .receipt-note { font-size: 10.5px; font-style: italic; margin: 4px 0; }
 .receipt-qris { text-align: center; margin: 6px 0; }
-.receipt-qris img { width: 125px; height: 125px; object-fit: contain; }
+.receipt-qris img { width: 135px; height: 135px; object-fit: contain; }
 .receipt-qr-end { text-align: center; margin-top: 8px; }
 .receipt-qr-end img, .receipt-qr-end canvas { display: inline-block; margin: 4px auto; width: 96px; height: 96px; }
 .receipt-footer { text-align: center; margin-top: 6px; font-size: 10px; }
@@ -543,15 +547,25 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
     <!-- TAB MASTER MENU -->
     <section id="menu" class="page hidden">
       <div class="panel">
-        <h2 style="font-size:18px;margin-top:0;">Pengaturan QRIS Pembayaran Toko</h2>
+        <h2 style="font-size:18px;margin-top:0;">Pengaturan QRIS Pembayaran Toko (Otomatis Dinamis)</h2>
         <div class="qris-setting-card">
           <div id="qrisPreviewContainer"></div>
-          <div style="flex:1;min-width:0;">
+          <div style="flex:1;min-width:220px;">
             <b>Gambar QRIS GoPay Merchant / Rekening Toko</b>
-            <p style="margin: 5px 0; font-size:12px; color:#666;">Unggah QRIS Toko agar pelanggan bisa scan saat memilih metode pembayaran QRIS.</p>
+            <p style="margin: 5px 0; font-size:12px; color:#666;">
+              Unggah gambar QRIS asli dari GoPay Merchant. Sistem akan otomatis membaca kode QRIS-nya sehingga setiap transaksi menampilkan <b>QRIS Dinamis dengan nominal tagihan pas</b>.
+            </p>
+            <div id="qrisDynamicStatusBadge" style="margin-bottom:8px;"></div>
             <div id="qrisAdminControls">
               <input type="file" id="qrisInput" accept="image/*" onchange="uploadQrisImage(event)" style="max-width:100%;">
-              <button style="margin-top:8px;" class="danger" onclick="removeQrisImage()">Hapus Gambar QRIS</button>
+              <div style="margin-top:8px;">
+                <label style="font-size:11px;font-weight:600;color:#475569;display:block;margin-bottom:4px;">String QRIS Mentah (Terisi otomatis saat unggah gambar, atau tempel manual):</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <input type="text" id="qrisPayloadManualInput" placeholder="00020101021126..." style="flex:1;min-width:180px;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:12px;font-family:monospace;">
+                  <button class="primary" onclick="saveManualQrisPayload()" style="min-height:34px;padding:6px 11px;font-size:12px;">Simpan Kode</button>
+                </div>
+              </div>
+              <button style="margin-top:8px;" class="danger" onclick="removeQrisImage()">Hapus Gambar & Kode QRIS</button>
             </div>
           </div>
         </div>
@@ -788,10 +802,11 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
 
    <div id="qrisDisplay" class="qris-box hidden">
      <b style="color:#008d36;">GoPay Merchant / QRIS Toko</b><br>
-     <small id="qrisStatusNote">Minta pelanggan scan & masukkan nominal tagihan pas</small><br>
+     <span id="qrisModeBadgeModal" class="qris-dyn-badge qris-dyn-on">⚡ QRIS Dinamis (Nominal Otomatis)</span><br>
+     <small id="qrisStatusNote" style="display:block;margin-top:4px;">Scan QR di bawah — nominal tagihan sudah otomatis terkunci</small>
      <img id="qrisImg" src="" alt="QRIS Code" class="hidden">
      <div id="noQrisNoticeModal" class="hidden" style="color:#dc2626;font-size:12px;margin-top:8px;">
-       ⚠️ Gambar QRIS belum diunggah Admin.
+       ⚠️ Gambar/Kode QRIS belum diunggah Admin.
      </div>
    </div>
 
@@ -955,6 +970,7 @@ const DEFAULT_DB = {
   paperSize: "58",
   printChannel: "rawbt",
   qrisImage: null,
+  qrisPayload: "",
   products: [
     { id: 1, name: "Rica RW", cat: "Makanan", price: 35000, stock: 40, emoji: "🍖", image: null },
     { id: 2, name: "B2 Kecap", cat: "Makanan", price: 38000, stock: 35, emoji: "🍲", image: null },
@@ -975,6 +991,7 @@ const DEFAULT_DB = {
 
 let db = JSON.parse(localStorage.getItem(KEY) || "null") || JSON.parse(JSON.stringify(DEFAULT_DB));
 if (!Array.isArray(db.logs)) db.logs = [];
+if (typeof db.qrisPayload !== "string") db.qrisPayload = "";
 
 if (db && Array.isArray(db.users)) {
   const adminAcc = db.users.find(u => u.user === "admin");
@@ -1002,6 +1019,145 @@ let btCharacteristic = null;
 const rp = n => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
 
 // ==========================================
+// KONVERSI QRIS STATIS -> QRIS DINAMIS (EMVCo MPM + CRC-16)
+// ==========================================
+function computeCrc16Ccitt(str) {
+  let crc = 0xFFFF;
+  for (let i = 0; i < str.length; i++) {
+    crc ^= str.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) {
+      if ((crc & 0x8000) !== 0) {
+        crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
+      } else {
+        crc = (crc << 1) & 0xFFFF;
+      }
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+function parseEmvTlv(payload) {
+  const tags = [];
+  let idx = 0;
+  while (idx + 4 <= payload.length) {
+    const tag = payload.slice(idx, idx + 2);
+    const len = parseInt(payload.slice(idx + 2, idx + 4), 10);
+    if (isNaN(len) || idx + 4 + len > payload.length) return null;
+    const val = payload.slice(idx + 4, idx + 4 + len);
+    tags.push({ tag, val });
+    idx += 4 + len;
+  }
+  return idx === payload.length ? tags : null;
+}
+
+function buildDynamicQrisString(basePayload, amount) {
+  const clean = String(basePayload || "").trim();
+  const numAmount = Math.round(Number(amount || 0));
+  if (!clean || !clean.startsWith("000201") || numAmount <= 0) return clean;
+
+  const tags = parseEmvTlv(clean);
+  if (!tags || !tags.length) return clean;
+
+  const amountStr = String(numAmount);
+  const amountTag = {
+    tag: "54",
+    val: amountStr
+  };
+
+  const outTags = [];
+  let amountInserted = false;
+
+  for (const item of tags) {
+    if (item.tag === "63") continue; // CRC dihitung ulang di akhir
+    if (item.tag === "54") continue; // Hapus nominal lama jika ada
+
+    if (item.tag === "01") {
+      // 11 = Statis, 12 = Dinamis
+      outTags.push({ tag: "01", val: "12" });
+      continue;
+    }
+
+    // Sisipkan Tag 54 tepat sebelum Tag 58 (Country Code) agar sesuai standar BI
+    if (!amountInserted && (item.tag === "58" || parseInt(item.tag, 10) > 54)) {
+      outTags.push(amountTag);
+      amountInserted = true;
+    }
+    outTags.push(item);
+  }
+
+  if (!amountInserted) {
+    outTags.push(amountTag);
+  }
+
+  let bodyWithoutCrc = outTags
+    .map(t => `${t.tag}${String(t.val.length).padStart(2, "0")}${t.val}`)
+    .join("");
+  bodyWithoutCrc += "6304";
+  const crc = computeCrc16Ccitt(bodyWithoutCrc);
+  return bodyWithoutCrc + crc;
+}
+
+function decodeQrFromImageSource(srcUrl) {
+  return new Promise((resolve) => {
+    if (typeof jsQR === "undefined") return resolve("");
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        const maxDim = 900;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+          else { w = Math.round((w * maxDim) / h); h = maxDim; }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const code = jsQR(imgData.data, w, h, { inversionAttempts: "attemptBoth" });
+        resolve(code && code.data ? String(code.data).trim() : "");
+      } catch (e) {
+        console.warn("jsQR decode error:", e);
+        resolve("");
+      }
+    };
+    img.onerror = () => resolve("");
+    img.src = srcUrl;
+  });
+}
+
+function generateCustomQrDataUrl(text, sizePx = 220) {
+  return new Promise((resolve) => {
+    const holder = document.getElementById("qr-hidden-generator");
+    holder.innerHTML = "";
+    if (typeof QRCode !== "undefined" && text) {
+      new QRCode(holder, {
+        text: text,
+        width: sizePx,
+        height: sizePx,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+      setTimeout(() => {
+        const canvas = holder.querySelector("canvas");
+        const img = holder.querySelector("img");
+        if (canvas) resolve(canvas.toDataURL("image/png"));
+        else if (img && img.src) resolve(img.src);
+        else resolve("");
+      }, 70);
+    } else {
+      resolve("");
+    }
+  });
+}
+
+// ==========================================
 // SISTEM NOTIFIKASI SUARA & BANNER QRIS MASUK (MACRODROID)
 // ==========================================
 function playChimeAndSpeak(spokenText) {
@@ -1010,7 +1166,7 @@ function playChimeAndSpeak(spokenText) {
     if (AudioCtx) {
       const ctx = new AudioCtx();
       if (ctx.state === "suspended") ctx.resume();
-      const notes = [880, 1174.66, 1567.98]; // Nada A5 - D6 - G6 (lonceng kasir)
+      const notes = [880, 1174.66, 1567.98];
       notes.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -1059,7 +1215,6 @@ function showQrisLiveBanner(title, message) {
   titleEl.textContent = title;
   bodyEl.textContent = message;
 
-  // Tampilkan tombol cepat Cetak Struk jika modal pembayaran QRIS sedang terbuka
   const payModalOpen = !document.getElementById("paymentModal").classList.contains("hidden");
   if (payModalOpen && method.includes("QRIS") && db.cart.length > 0) {
     confirmBtn.classList.remove("hidden");
@@ -1096,7 +1251,6 @@ function handleIncomingQrisWebhook(data) {
   lastSeenQrisSig = sig;
   localStorage.setItem(QRIS_SEEN_KEY, sig);
 
-  // Ekstrak nominal Rp jika ada pada teks notifikasi GoPay Merchant
   const amountMatch = rawText.match(/Rp\s?[\d.,]+/i);
   const spokenAmount = amountMatch ? amountMatch[0].replace(/\./g, "") : "";
   const speechMsg = spokenAmount
@@ -1126,6 +1280,7 @@ function save(skipCloud = false) {
       paperSize: db.paperSize || "58",
       printChannel: db.printChannel || "rawbt",
       qrisImage: db.qrisImage || null,
+      qrisPayload: db.qrisPayload || "",
       products: db.products || [],
       tables: db.tables || []
     }).catch(err => console.error("Firebase save master error:", err));
@@ -1238,6 +1393,7 @@ if (isFirebaseConnected && fbDb) {
       db.paperSize = master.paperSize || "58";
       db.printChannel = master.printChannel || "rawbt";
       db.qrisImage = master.qrisImage || null;
+      db.qrisPayload = typeof master.qrisPayload === "string" ? master.qrisPayload : (db.qrisPayload || "");
       db.products = Array.isArray(master.products) ? master.products : [];
       db.tables = Array.isArray(master.tables) ? master.tables : [];
       save(true);
@@ -1792,6 +1948,21 @@ function renderMenu() {
     previewContainer.innerHTML = `<img id="currentQrisPreview" src="${db.qrisImage}" alt="QRIS Toko">`;
   } else {
     previewContainer.innerHTML = `<div class="no-qris-placeholder">Belum Ada Gambar QRIS</div>`;
+  }
+
+  const dynStatusEl = document.getElementById("qrisDynamicStatusBadge");
+  const manualInp = document.getElementById("qrisPayloadManualInput");
+  if (manualInp && document.activeElement !== manualInp) {
+    manualInp.value = db.qrisPayload || "";
+  }
+  if (dynStatusEl) {
+    if (db.qrisPayload && db.qrisPayload.startsWith("000201")) {
+      dynStatusEl.innerHTML = `<span class="qris-dyn-badge qris-dyn-on">✓ QRIS Dinamis Siap (Nominal otomatis sesuai struk)</span>`;
+    } else if (db.qrisImage) {
+      dynStatusEl.innerHTML = `<span class="qris-dyn-badge qris-dyn-off">⚠️ Mode Statis (Unggah ulang gambar QRIS tajam atau tempel teks QRIS agar dinamis)</span>`;
+    } else {
+      dynStatusEl.innerHTML = `<span class="qris-dyn-badge qris-dyn-off">Belum ada kode QRIS tersimpan</span>`;
+    }
   }
 
   document.getElementById("menuTable").innerHTML = `
@@ -2601,12 +2772,34 @@ function uploadQrisImage(event) {
     const file = event.target.files[0];
     if (file) {
       try {
-        const compressed = await compressImageFile(file, 360, 0.8);
+        // Baca file asli resolusi penuh untuk ekstraksi payload QRIS dengan akurasi maksimal
+        const rawDataUrl = await new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = e => res(e.target.result);
+          r.onerror = rej;
+          r.readAsDataURL(file);
+        });
+        const extractedPayload = await decodeQrFromImageSource(rawDataUrl);
+        const compressed = await compressImageFile(file, 420, 0.85);
+
         db.qrisImage = compressed;
+        if (extractedPayload && extractedPayload.startsWith("000201")) {
+          db.qrisPayload = extractedPayload;
+        }
         save();
-        recordActivityLog("MASTER", "Unggah QRIS Toko", "Memperbarui gambar QRIS pembayaran toko");
+        recordActivityLog(
+          "MASTER",
+          "Unggah QRIS Toko",
+          extractedPayload
+            ? "Memperbarui gambar & payload QRIS Dinamis GoPay Merchant"
+            : "Memperbarui gambar QRIS Toko (statis)"
+        );
         renderMenu();
-        alert("Gambar QRIS Berhasil Diunggah!");
+        if (extractedPayload && extractedPayload.startsWith("000201")) {
+          alert("Gambar QRIS berhasil diunggah & Mode QRIS Dinamis aktif otomatis!");
+        } else {
+          alert("Gambar QRIS diunggah, namun kode QR mentah tidak terbaca otomatis. Anda tetap bisa menempelkan string QRIS secara manual di kolom bawah agar mode dinamis aktif.");
+        }
       } catch (err) {
         alert("Gagal memproses gambar QRIS: " + err.message);
       }
@@ -2614,12 +2807,33 @@ function uploadQrisImage(event) {
   });
 }
 
+function saveManualQrisPayload() {
+  adminGuard(() => {
+    const val = (document.getElementById("qrisPayloadManualInput")?.value || "").trim();
+    if (!val) {
+      db.qrisPayload = "";
+      save();
+      renderMenu();
+      return alert("String QRIS dikosongkan.");
+    }
+    if (!val.startsWith("000201")) {
+      return alert("Format string QRIS tidak valid (harus diawali 000201...).");
+    }
+    db.qrisPayload = val;
+    save();
+    recordActivityLog("MASTER", "Simpan Kode QRIS Dinamis", "Memperbarui string payload QRIS Dinamis GoPay Merchant");
+    renderMenu();
+    alert("Kode QRIS Dinamis berhasil disimpan & aktif!");
+  });
+}
+
 function removeQrisImage() {
   adminGuard(() => {
-    if(confirm("Hapus gambar QRIS Toko?")) {
+    if(confirm("Hapus gambar dan kode QRIS Toko?")) {
       db.qrisImage = null;
+      db.qrisPayload = "";
       save();
-      recordActivityLog("HAPUS", "Hapus QRIS Toko", "Menghapus gambar QRIS pembayaran toko");
+      recordActivityLog("HAPUS", "Hapus QRIS Toko", "Menghapus gambar & kode QRIS pembayaran toko");
       renderMenu();
     }
   });
@@ -2637,7 +2851,7 @@ function openPayment() {
 
 function closePayment() { document.getElementById("paymentModal").classList.add("hidden"); }
 
-function selectMethod(m, el) {
+async function selectMethod(m, el) {
   method = m;
   document.querySelectorAll(".pay-methods button").forEach(x => x.classList.remove("selected"));
   if (el) el.classList.add("selected");
@@ -2645,14 +2859,46 @@ function selectMethod(m, el) {
   const qrisBox = document.getElementById("qrisDisplay"), cashBox = document.getElementById("cashInputBox");
   const qrisImg = document.getElementById("qrisImg");
   const noQrisNotice = document.getElementById("noQrisNoticeModal");
+  const modeBadge = document.getElementById("qrisModeBadgeModal");
+  const statusNote = document.getElementById("qrisStatusNote");
 
   if (m.includes("QRIS")) {
     qrisBox.classList.remove("hidden"); cashBox.classList.add("hidden");
+    const totalAmount = getCartTotal();
+
+    // Jika payload QRIS tersedia, generate QRIS Dinamis dengan nominal tagihan pas
+    if (db.qrisPayload && db.qrisPayload.startsWith("000201")) {
+      const dynamicStr = buildDynamicQrisString(db.qrisPayload, totalAmount);
+      const dynQrUrl = await generateCustomQrDataUrl(dynamicStr, 230);
+      if (dynQrUrl) {
+        qrisImg.src = dynQrUrl;
+        qrisImg.classList.remove("hidden");
+        noQrisNotice.classList.add("hidden");
+        if (modeBadge) {
+          modeBadge.className = "qris-dyn-badge qris-dyn-on";
+          modeBadge.textContent = `⚡ QRIS Dinamis: ${rp(totalAmount)}`;
+        }
+        if (statusNote) {
+          statusNote.textContent = "Scan QR di bawah — nominal tagihan sudah otomatis terkunci pas";
+        }
+        document.getElementById("paid").value = totalAmount;
+        return;
+      }
+    }
+
+    // Fallback ke gambar QRIS statis jika payload belum diekstrak
     if (db.qrisImage) {
       qrisImg.src = db.qrisImage;
       qrisImg.classList.remove("hidden");
       noQrisNotice.classList.add("hidden");
-      document.getElementById("paid").value = getCartTotal();
+      if (modeBadge) {
+        modeBadge.className = "qris-dyn-badge qris-dyn-off";
+        modeBadge.textContent = "QRIS Statis (Input nominal manual)";
+      }
+      if (statusNote) {
+        statusNote.textContent = "Minta pelanggan scan & masukkan nominal tagihan pas";
+      }
+      document.getElementById("paid").value = totalAmount;
     } else {
       qrisImg.classList.add("hidden");
       noQrisNotice.classList.remove("hidden");
@@ -2672,7 +2918,9 @@ function calcChange() {
 async function completePayment() {
   let total = getCartTotal(), paid = +document.getElementById("paid").value || 0;
   if (method === "Tunai" && paid < total) return alert("Nominal pembayaran kurang");
-  if (method.includes("QRIS") && !db.qrisImage) return alert("QRIS belum diunggah!");
+  if (method.includes("QRIS") && !db.qrisImage && !(db.qrisPayload && db.qrisPayload.startsWith("000201"))) {
+    return alert("QRIS belum diunggah!");
+  }
 
   let id = "TRX-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
   let orderNote = document.getElementById("orderNote") ? document.getElementById("orderNote").value.trim() : "";
@@ -2681,6 +2929,9 @@ async function completePayment() {
   const tableNum = +document.getElementById("tableSelect").value;
   const itemsList = db.cart.map(x => ({ id: x.id, name: x.name, qty: x.qty, price: x.price }));
   const itemsText = itemsList.map(i => `${i.name} x${i.qty}`).join(", ");
+  const dynamicQrisText = (method.includes("QRIS") && db.qrisPayload && db.qrisPayload.startsWith("000201"))
+    ? buildDynamicQrisString(db.qrisPayload, total)
+    : "";
 
   const saleData = {
     id, time: new Date().toISOString(), table: tableNum,
@@ -2689,6 +2940,7 @@ async function completePayment() {
     kasir: currentUser ? currentUser.name : "Kasir",
     kasirUser: currentUser ? currentUser.user : "kasir",
     note: orderNote,
+    dynamicQris: dynamicQrisText,
     items: itemsList
   };
 
@@ -2717,29 +2969,7 @@ function buildReceiptQrPayload(sale) {
 }
 
 function generateQrDataUrl(text) {
-  return new Promise((resolve) => {
-    const holder = document.getElementById("qr-hidden-generator");
-    holder.innerHTML = "";
-    if (typeof QRCode !== "undefined") {
-      new QRCode(holder, {
-        text: text,
-        width: 120,
-        height: 120,
-        colorDark: "#000000",
-        colorLight: "#ffffff",
-        correctLevel: QRCode.CorrectLevel.M
-      });
-      setTimeout(() => {
-        const canvas = holder.querySelector("canvas");
-        const img = holder.querySelector("img");
-        if (canvas) resolve(canvas.toDataURL("image/png"));
-        else if (img && img.src) resolve(img.src);
-        else resolve("");
-      }, 60);
-    } else {
-      resolve("");
-    }
-  });
+  return generateCustomQrDataUrl(text, 120);
 }
 
 function formatEscPosLine(left, right, width) {
@@ -2797,16 +3027,20 @@ function buildEscPosBinaryPayload(sale) {
   pushText(formatEscPosLine("Kembalian", rp(sale.change), cols));
   pushText(lineEq);
 
-  const qrPayload = buildReceiptQrPayload(sale);
+  // Jika metode QRIS dan payload dinamis tersedia, cetak QRIS dinamis sesuai total tagihan
+  const dynQris = sale.dynamicQris || ((sale.method.includes("QRIS") && db.qrisPayload && db.qrisPayload.startsWith("000201"))
+    ? buildDynamicQrisString(db.qrisPayload, sale.total)
+    : "");
+  const qrPayload = dynQris || buildReceiptQrPayload(sale);
   const qrBytes = encoder.encode(qrPayload);
   const storeLen = qrBytes.length + 3;
   const pL = storeLen & 0xFF;
   const pH = (storeLen >> 8) & 0xFF;
 
   pushBytes([0x1B, 0x61, 0x01]);
-  pushText("Scan Kode QR Transaksi:\n");
+  pushText(dynQris ? `Scan QRIS Bayar (${rp(sale.total)}):\n` : "Scan Kode QR Transaksi:\n");
   pushBytes([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]);
-  pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, size === "80" ? 0x06 : 0x05]);
+  pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, size === "80" ? 0x05 : 0x04]);
   pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31]);
   pushBytes([0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30]);
   chunks.push(qrBytes);
@@ -2895,6 +3129,16 @@ async function printThermalReceipt(sale) {
   const qrPayload = buildReceiptQrPayload(sale);
   const endQrDataUrl = await generateQrDataUrl(qrPayload);
 
+  // Gunakan QRIS Dinamis sesuai nominal total tagihan jika tersedia
+  let qrisPrintImgSrc = db.qrisImage || "";
+  const dynQris = sale.dynamicQris || ((sale.method.includes("QRIS") && db.qrisPayload && db.qrisPayload.startsWith("000201"))
+    ? buildDynamicQrisString(db.qrisPayload, sale.total)
+    : "");
+  if (sale.method.includes("QRIS") && dynQris) {
+    const dynUrl = await generateCustomQrDataUrl(dynQris, 180);
+    if (dynUrl) qrisPrintImgSrc = dynUrl;
+  }
+
   container.innerHTML = `
     <div class="receipt-header">
       <h3>RUMAH MAKAN SAMAKITA</h3>
@@ -2926,10 +3170,10 @@ async function printThermalReceipt(sale) {
       <tr><td>Kembalian</td><td class="num">${rp(sale.change)}</td></tr>
     </table>
     <div class="receipt-divider-double"></div>
-    ${(sale.method.includes("QRIS") && db.qrisImage) ? `
+    ${(sale.method.includes("QRIS") && qrisPrintImgSrc) ? `
       <div class="receipt-qris">
-        <div><b>Scan QRIS Pembayaran:</b></div>
-        <img src="${db.qrisImage}" alt="QRIS Toko">
+        <div><b>${dynQris ? `Scan QRIS Bayar (${rp(sale.total)}):` : "Scan QRIS Pembayaran:"}</b></div>
+        <img src="${qrisPrintImgSrc}" alt="QRIS Toko">
       </div>
       <div class="receipt-divider"></div>
     ` : ""}
