@@ -20,6 +20,39 @@ body{font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
 .login-card input{width:100%;padding:12px;margin:8px 0;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;}
 .login-card button{width:100%;padding:13px;background:#2563eb;color:#fff;border:0;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:10px;font-size:15px;}
 
+/* Banner Notifikasi QRIS Masuk Realtime (MacroDroid -> Firebase) */
+#qrisLiveBanner{
+  position:fixed;
+  top:14px;
+  left:50%;
+  transform:translateX(-50%);
+  width:calc(100% - 24px);
+  max-width:520px;
+  background:linear-gradient(135deg,#15803d,#16a34a);
+  color:#fff;
+  border:2px solid #bbf7d0;
+  border-radius:14px;
+  padding:14px 16px;
+  box-shadow:0 14px 35px rgba(22,101,52,0.45);
+  z-index:1050;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  animation:qrisPopIn 0.3s ease-out;
+}
+@keyframes qrisPopIn{
+  0%{opacity:0;transform:translate(-50%,-20px) scale(0.95);}
+  100%{opacity:1;transform:translate(-50%,0) scale(1);}
+}
+.qris-banner-content{min-width:0;flex:1}
+.qris-banner-content b{display:block;font-size:15px;letter-spacing:0.2px}
+.qris-banner-content p{margin:3px 0 0;font-size:12.5px;color:#ecfdf5;line-height:1.35;word-break:break-word}
+.qris-banner-actions{display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+.qris-banner-btn{border:0;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.qris-banner-btn.confirm{background:#fff;color:#15803d}
+.qris-banner-btn.close{background:rgba(255,255,255,0.2);color:#fff}
+
 /* Sidebar Desktop */
 .sidebar{position:fixed;left:0;top:0;bottom:0;width:245px;background:#111827;color:#dbe3ef;padding:20px 14px;display:flex;flex-direction:column;z-index:30}
 .brand{display:flex;gap:12px;align-items:center;padding:0 10px 20px;border-bottom:1px solid #293448}
@@ -42,14 +75,17 @@ body{font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
 .mobile-topbar{display:none}
 
 .main{margin-left:245px;padding:25px 28px;max-width:calc(100vw - 245px)}
-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px;width:100%}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px;width:100%;flex-wrap:wrap}
 h1{margin:0;font-size:24px}
 header p{margin:4px 0 0;color:#7b8799;font-size:13px}
+.header-right-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 /* Status Online/Offline Ringkas */
 .net-pill{font-size:12px;padding:6px 12px;border-radius:999px;background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap;flex-shrink:0}
 .net-pill.online{background:#dcfce7;color:#166534;border-color:#86efac}
 .net-pill.offline{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
+.sound-test-btn{font-size:11.5px;padding:6px 10px;border-radius:999px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;cursor:pointer;font-weight:700;white-space:nowrap}
+.sound-test-btn:active{transform:scale(0.96)}
 
 .outline,.primary,.danger,.success{border:1px solid #d7deea;background:white;padding:9px 13px;border-radius:8px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:500;min-height:38px}
 .primary{background:#2563eb;color:white;border:0}
@@ -361,6 +397,18 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
 </head>
 <body>
 
+<!-- BANNER NOTIFIKASI QRIS GOPAY MASUK REALTIME (DARI MACRODROID HP ADMIN) -->
+<div id="qrisLiveBanner" class="hidden">
+  <div class="qris-banner-content">
+    <b id="qrisBannerTitle">💰 Pembayaran QRIS Diterima!</b>
+    <p id="qrisBannerBody">Notifikasi masuk dari GoPay Merchant</p>
+  </div>
+  <div class="qris-banner-actions">
+    <button id="qrisBannerConfirmBtn" class="qris-banner-btn confirm hidden" onclick="confirmFromLiveBanner()">✓ Cetak Struk</button>
+    <button class="qris-banner-btn close" onclick="dismissQrisBanner()">Tutup</button>
+  </div>
+</div>
+
 <!-- MODAL OVERLAY LOGIN MULTI-USER -->
 <div id="loginOverlay">
   <div class="login-card">
@@ -451,7 +499,10 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
         <h1 id="pageTitle">Kasir / POS</h1>
         <p id="clock"></p>
       </div>
-      <span id="cloudStatusBadge" class="net-pill">● Menghubungkan</span>
+      <div class="header-right-tools">
+        <button class="sound-test-btn" onclick="testQrisNotifSound()" title="Aktifkan & tes suara notifikasi QRIS">🔔 Tes Suara</button>
+        <span id="cloudStatusBadge" class="net-pill">● Menghubungkan</span>
+      </div>
     </header>
 
     <!-- TAB POS -->
@@ -939,11 +990,122 @@ let candlePeriod = "week";
 let pendingNewProductImage = null;
 let pendingReprintSaleId = null;
 
+// State Notifikasi QRIS Realtime (MacroDroid -> Firebase)
+const QRIS_SEEN_KEY = "samakita_last_qris_notif_sig";
+let lastSeenQrisSig = localStorage.getItem(QRIS_SEEN_KEY) || "";
+let qrisBannerTimer = null;
+
 // State Bluetooth Printer (Web Bluetooth ESC/POS)
 let btDevice = null;
 let btCharacteristic = null;
 
 const rp = n => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
+
+// ==========================================
+// SISTEM NOTIFIKASI SUARA & BANNER QRIS MASUK (MACRODROID)
+// ==========================================
+function playChimeAndSpeak(spokenText) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") ctx.resume();
+      const notes = [880, 1174.66, 1567.98]; // Nada A5 - D6 - G6 (lonceng kasir)
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.14);
+        gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.32, ctx.currentTime + idx * 0.14 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.14);
+        osc.stop(ctx.currentTime + idx * 0.14 + 0.48);
+      });
+    }
+  } catch (e) {
+    console.warn("AudioContext chime error:", e);
+  }
+
+  try {
+    if ("speechSynthesis" in window && spokenText) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(spokenText);
+      utter.lang = "id-ID";
+      utter.rate = 0.98;
+      utter.pitch = 1.05;
+      utter.volume = 1.0;
+      setTimeout(() => window.speechSynthesis.speak(utter), 420);
+    }
+  } catch (e) {
+    console.warn("SpeechSynthesis error:", e);
+  }
+}
+
+function testQrisNotifSound() {
+  showQrisLiveBanner("🔔 Tes Suara Notifikasi Aktif", "Perangkat kasir/dapur siap menerima notifikasi QRIS GoPay secara realtime.");
+  playChimeAndSpeak("Tes suara notifikasi pembayaran QRIS Rumah Makan Samakita aktif.");
+}
+
+function showQrisLiveBanner(title, message) {
+  const banner = document.getElementById("qrisLiveBanner");
+  const titleEl = document.getElementById("qrisBannerTitle");
+  const bodyEl = document.getElementById("qrisBannerBody");
+  const confirmBtn = document.getElementById("qrisBannerConfirmBtn");
+  if (!banner) return;
+
+  titleEl.textContent = title;
+  bodyEl.textContent = message;
+
+  // Tampilkan tombol cepat Cetak Struk jika modal pembayaran QRIS sedang terbuka
+  const payModalOpen = !document.getElementById("paymentModal").classList.contains("hidden");
+  if (payModalOpen && method.includes("QRIS") && db.cart.length > 0) {
+    confirmBtn.classList.remove("hidden");
+  } else {
+    confirmBtn.classList.add("hidden");
+  }
+
+  banner.classList.remove("hidden");
+  if (qrisBannerTimer) clearTimeout(qrisBannerTimer);
+  qrisBannerTimer = setTimeout(() => {
+    banner.classList.add("hidden");
+  }, 22000);
+}
+
+function dismissQrisBanner() {
+  const banner = document.getElementById("qrisLiveBanner");
+  if (banner) banner.classList.add("hidden");
+}
+
+function confirmFromLiveBanner() {
+  dismissQrisBanner();
+  completePayment();
+}
+
+function handleIncomingQrisWebhook(data) {
+  if (!data || typeof data !== "object") return;
+  const rawTitle = String(data.title || "Pembayaran QRIS Diterima").trim();
+  const rawText = String(data.text || data.message || "").trim();
+  const rawTime = String(data.ts || data.time || "").trim();
+  if (!rawText && !rawTitle) return;
+
+  const sig = `${rawTitle}|${rawText}|${rawTime}`;
+  if (sig === lastSeenQrisSig) return;
+  lastSeenQrisSig = sig;
+  localStorage.setItem(QRIS_SEEN_KEY, sig);
+
+  // Ekstrak nominal Rp jika ada pada teks notifikasi GoPay Merchant
+  const amountMatch = rawText.match(/Rp\s?[\d.,]+/i);
+  const spokenAmount = amountMatch ? amountMatch[0].replace(/\./g, "") : "";
+  const speechMsg = spokenAmount
+    ? `Pembayaran QRIS diterima sebesar ${spokenAmount}`
+    : `Pembayaran QRIS GoPay diterima. ${rawText}`;
+
+  showQrisLiveBanner(`💰 ${rawTitle}`, rawText || "Dana masuk ke rekening GoPay Merchant.");
+  playChimeAndSpeak(speechMsg);
+}
 
 // Format Tanggal ddmmyy (contoh: 081226)
 function formatDateDDMMYY(dateInput) {
@@ -1049,6 +1211,23 @@ window.addEventListener("offline", () => updateOnlineBadge(false));
 if (isFirebaseConnected && fbDb) {
   fbDb.ref(".info/connected").on("value", (snap) => {
     updateOnlineBadge(snap.val() === true);
+  });
+
+  // Listener Realtime Notifikasi QRIS GoPay dari MacroDroid HP Admin
+  let isInitialNotifSnap = true;
+  fbDb.ref("pos_qris_notif").on("value", (snap) => {
+    const val = snap.val();
+    if (!val) return;
+    if (isInitialNotifSnap) {
+      isInitialNotifSnap = false;
+      const initSig = `${val.title || "Pembayaran QRIS Diterima"}|${val.text || val.message || ""}|${val.ts || val.time || ""}`;
+      if (!lastSeenQrisSig) {
+        lastSeenQrisSig = initSig;
+        localStorage.setItem(QRIS_SEEN_KEY, initSig);
+      }
+      return;
+    }
+    handleIncomingQrisWebhook(val);
   });
 
   fbDb.ref("pos_master").on("value", (snap) => {
@@ -1797,7 +1976,7 @@ function setCandlePeriod(period, btnEl) {
 function getCandlePeriodBounds(period) {
   const now = new Date();
   if (period === "week") {
-    const day = now.getDay(); // 0 = Minggu
+    const day = now.getDay();
     const diffToMonday = day === 0 ? 6 : day - 1;
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMonday, 0, 0, 0, 0);
     return { startTs: start.getTime(), label: "Minggu Ini", rangeText: `${formatDateDDMMYY(start)} s/d ${formatDateDDMMYY(now)}` };
@@ -1829,7 +2008,6 @@ function renderMenuAnalytics() {
     return new Date(s.time).getTime() >= bounds.startTs;
   });
 
-  // Gabungkan semua master menu + item historis agar menu yang 0 terjual tetap terlihat
   const statsMap = {};
   (db.products || []).forEach(p => {
     statsMap[p.name] = { name: p.name, cat: p.cat, qty: 0, revenue: 0 };
@@ -2114,7 +2292,7 @@ function renderReports() {
     </table>`;
 }
 
-// Helper Auto-Fit Lebar Kolom Sesuai Isi (Proporsional & Tidak Terlalu Lebar)
+// Helper Auto-Fit Lebar Kolom Sesuai Isi
 function computeAutoFitColWidths(headers, dataRows, minW = 7, maxW = 34) {
   return headers.map((h, colIdx) => {
     let longest = String(h || "").length;
@@ -2335,7 +2513,6 @@ function exportFinancialReportExcel() {
 </body>
 </html>`;
 
-  // MHTML Multipart Workbook untuk memisahkan 3 Sheet ke Tab Worksheet Excel yang berbeda
   const boundary = "----=_NextPart_SAMAKITA_XLS_3SHEETS";
   const mhtmlWorkbook = [
     "MIME-Version: 1.0",
@@ -2823,7 +3000,8 @@ function executeHardResetWithPassword() {
     Promise.all([
       fbDb.ref("pos_master").remove(),
       fbDb.ref("pos_sales").remove(),
-      fbDb.ref("pos_logs").remove()
+      fbDb.ref("pos_logs").remove(),
+      fbDb.ref("pos_qris_notif").remove()
     ]).finally(() => {
       alert("Hard Reset selesai. Aplikasi akan dimuat ulang ke pengaturan awal.");
       location.reload();
