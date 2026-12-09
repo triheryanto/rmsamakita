@@ -222,6 +222,30 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
 .print-options-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px}
 .print-options-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 
+/* Styling Kotak Preview Struk Thermal Sebelum Cetak */
+.preview-paper-stage{
+  background:#e2e8f0;
+  padding:16px 10px;
+  border-radius:10px;
+  display:flex;
+  justify-content:center;
+  overflow-x:auto;
+  margin:10px 0 14px;
+}
+.receipt-preview-sheet{
+  background:#ffffff;
+  color:#000000;
+  font-family:'Courier New',Courier,monospace;
+  padding:12px 10px;
+  box-shadow:0 6px 18px rgba(0,0,0,0.18);
+  border-top:3px dashed #94a3b8;
+  border-bottom:3px dashed #94a3b8;
+  line-height:1.35;
+  flex-shrink:0;
+}
+.receipt-preview-sheet.paper-58{width:235px;font-size:11px}
+.receipt-preview-sheet.paper-80{width:315px;font-size:12px}
+
 .qris-setting-card{display:flex;gap:16px;align-items:flex-start;background:#fff;border:1px solid #e3e7ee;padding:15px;border-radius:12px;margin-bottom:10px;flex-wrap:wrap}
 .qris-setting-card img{width:110px;height:110px;border-radius:8px;border:1px solid #ddd;object-fit:contain;}
 .no-qris-placeholder{width:110px;height:110px;border-radius:8px;border:1px dashed #ccc;display:flex;align-items:center;justify-content:center;font-size:11px;color:#999;text-align:center;padding:5px;}
@@ -629,10 +653,10 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
             <h2 style="margin:0;font-size:18px;">Laporan Keuangan & Riwayat Transaksi</h2>
-            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis omzet kotor, pajak PB1, filter per kasir/metode bayar, dan ekspor Excel 3 Sheet (.xls).</p>
+            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Analisis omzet kotor, pajak PB1, filter per kasir/metode bayar, dan ekspor Excel 4 Sheet (.xls) beserta grafik.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="success" onclick="adminGuard(exportFinancialReportExcel)">📥 Download Excel (3 Sheet)</button>
+            <button class="success" onclick="adminGuard(exportFinancialReportExcel)">📥 Download Excel (4 Sheet + Grafik)</button>
             <button class="outline" onclick="adminGuard(editTaxSetting)">⚙️ Set Pajak</button>
             <button class="danger" onclick="adminGuard(resetDailyReports)">🗑️ Reset Laporan</button>
           </div>
@@ -841,8 +865,29 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
      </div>
    </div>
 
-   <button class="pay" onclick="completePayment()">✓ Selesaikan & Cetak Struk</button>
+   <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-top:10px;">
+     <button class="outline" style="min-height:46px;font-weight:700;" onclick="openReceiptPreview('cart')">👁️ Preview Struk</button>
+     <button class="pay" style="margin-top:0;" onclick="completePayment()">✓ Selesaikan & Cetak</button>
+   </div>
  </div>
+</div>
+
+<!-- MODAL PREVIEW STRUK THERMAL SEBELUM CETAK -->
+<div id="receiptPreviewModal" class="modal hidden" style="z-index:120;">
+  <div class="modal-card" style="max-width:440px;">
+    <button class="x" onclick="closeReceiptPreview()">×</button>
+    <h2 style="margin-top:0;font-size:19px;">👁️ Preview Struk Thermal</h2>
+    <p id="previewPaperInfo" style="font-size:12px;color:#64748b;margin:2px 0 0;">Ukuran Kertas: 58mm</p>
+
+    <div class="preview-paper-stage">
+      <div id="receiptPreviewBody" class="receipt-preview-sheet paper-58"></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:8px;">
+      <button class="outline" onclick="closeReceiptPreview()">Tutup Preview</button>
+      <button id="previewActionPrintBtn" class="pay" style="margin-top:0;" onclick="confirmActionFromPreview()">🖨️ Cetak Sekarang</button>
+    </div>
+  </div>
 </div>
 
 <!-- MODAL CETAK ULANG STRUK (DENGAN OPSI KERTAS & PRINTER) -->
@@ -873,7 +918,10 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
       </div>
     </div>
 
-    <button class="primary" style="width:100%;padding:12px;font-weight:700;" onclick="confirmReprintNow()">🖨️ Cetak Struk Sekarang</button>
+    <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:8px;">
+      <button class="outline" style="font-weight:700;" onclick="openReceiptPreview('reprint')">👁️ Preview Struk</button>
+      <button class="primary" style="width:100%;padding:12px;font-weight:700;" onclick="confirmReprintNow()">🖨️ Cetak Sekarang</button>
+    </div>
   </div>
 </div>
 
@@ -1006,6 +1054,7 @@ let cat = "Semua", method = "Tunai";
 let candlePeriod = "week";
 let pendingNewProductImage = null;
 let pendingReprintSaleId = null;
+let previewSourceContext = "cart";
 
 // State Notifikasi QRIS Realtime (MacroDroid -> Firebase)
 const QRIS_SEEN_KEY = "samakita_last_qris_notif_sig";
@@ -1068,16 +1117,14 @@ function buildDynamicQrisString(basePayload, amount) {
   let amountInserted = false;
 
   for (const item of tags) {
-    if (item.tag === "63") continue; // CRC dihitung ulang di akhir
-    if (item.tag === "54") continue; // Hapus nominal lama jika ada
+    if (item.tag === "63") continue;
+    if (item.tag === "54") continue;
 
     if (item.tag === "01") {
-      // 11 = Statis, 12 = Dinamis
       outTags.push({ tag: "01", val: "12" });
       continue;
     }
 
-    // Sisipkan Tag 54 tepat sebelum Tag 58 (Country Code) agar sesuai standar BI
     if (!amountInserted && (item.tag === "58" || parseInt(item.tag, 10) > 54)) {
       outTags.push(amountTag);
       amountInserted = true;
@@ -2246,7 +2293,7 @@ function renderMenuAnalytics() {
 }
 
 // ==========================================
-// LAPORAN KEUANGAN ADMIN & EKSPOR EXCEL 3 SHEET BERWARNA
+// LAPORAN KEUANGAN ADMIN & EKSPOR EXCEL 4 SHEET BERWARNA + GRAFIK
 // ==========================================
 function toLocalDateInputStr(dateObj) {
   const y = dateObj.getFullYear();
@@ -2484,7 +2531,7 @@ function escapeHtmlExcel(str) {
     .replace(/"/g, "&quot;");
 }
 
-// Export Excel 3 Sheet Berpisah (XML Spreadsheet Multipart) dengan Tema Warna Nyaman, Format ddmmyy, & Freeze Panes s/d Kasir
+// Export Excel 4 Sheet Berpisah (XML Spreadsheet Multipart) + Grafik Analisa Penjualan di Sheet 4
 function exportFinancialReportExcel() {
   const filteredSales = getFilteredFinancialSales();
   if (!filteredSales.length) {
@@ -2684,7 +2731,89 @@ function exportFinancialReportExcel() {
 </body>
 </html>`;
 
-  const boundary = "----=_NextPart_SAMAKITA_XLS_3SHEETS";
+  // SHEET 4: GRAFIK ANALISA PENJUALAN (VISUAL BAR CHART WARNA-WARNI PER MENU)
+  const chartMap = {};
+  (db.products || []).forEach(p => {
+    chartMap[p.name] = { name: p.name, cat: p.cat, qty: 0, revenue: 0 };
+  });
+  for (const it of stats.itemRows) {
+    if (!chartMap[it.name]) chartMap[it.name] = { name: it.name, cat: "Menu", qty: 0, revenue: 0 };
+    chartMap[it.name].qty = it.qty;
+    chartMap[it.name].revenue = it.revenue;
+  }
+  const chartRows = Object.values(chartMap).sort((a, b) => b.qty - a.qty || b.revenue - a.revenue);
+  const maxChartQty = chartRows.length ? Math.max(...chartRows.map(r => r.qty), 1) : 1;
+  const avgChartQty = chartRows.length ? (chartRows.reduce((s, r) => s + r.qty, 0) / chartRows.length) : 0;
+
+  const chartBarMaxChars = 28;
+  const chartRowsHtml = chartRows.map((r, idx) => {
+    const ratio = r.qty / maxChartQty;
+    const filledBlocks = r.qty === 0 ? 1 : Math.max(2, Math.round(ratio * chartBarMaxChars));
+    const barBlocks = "█".repeat(filledBlocks);
+    let barColor = "#dc2626"; // Kurang laku / 0
+    let statusLabel = "Kurang Laku";
+    if (r.qty > 0 && r.qty >= avgChartQty) {
+      barColor = "#16a34a"; // Laris tinggi
+      statusLabel = "Laris Tinggi";
+    } else if (r.qty > 0) {
+      barColor = "#d97706"; // Sedang
+      statusLabel = "Sedang";
+    }
+    const sharePct = stats.totalItems > 0 ? ((r.qty / stats.totalItems) * 100).toFixed(1) + "%" : "0.0%";
+    const bg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+
+    return `<tr style="background:${bg};">
+      <td style="text-align:center;font-weight:bold;">#${idx + 1}</td>
+      <td style="font-weight:bold;color:#0f172a;">${escapeHtmlExcel(r.name)}</td>
+      <td style="text-align:center;color:#475569;">${escapeHtmlExcel(r.cat)}</td>
+      <td style="text-align:center;font-weight:bold;">${r.qty}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${r.revenue}</td>
+      <td style="text-align:center;">${sharePct}</td>
+      <td style="text-align:center;font-weight:bold;color:${barColor};">${statusLabel}</td>
+      <td style="font-family:Consolas, 'Courier New', monospace;color:${barColor};font-size:11pt;letter-spacing:-1px;">${barBlocks}</td>
+    </tr>`;
+  }).join("");
+
+  const sheet4Html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8">
+<style>
+  table { border-collapse: collapse; font-family: Calibri, Arial, sans-serif; font-size: 10.5pt; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 8px; vertical-align: middle; }
+  .title-banner { background: #ecfdf5; color: #166534; font-size: 12pt; font-weight: bold; text-align: left; border: 1px solid #86efac; }
+  .sub-banner { background: #f8fafc; color: #475569; font-size: 9.5pt; text-align: left; border: 1px solid #cbd5e1; }
+  .tbl-head th { background: #166534; color: #ffffff; font-weight: bold; text-align: center; border: 1px solid #166534; }
+</style>
+</head>
+<body>
+  <table>
+    <col width="45"><col width="160"><col width="95"><col width="75"><col width="120"><col width="80"><col width="105"><col width="240">
+    <tr><td colspan="8" class="title-banner">GRAFIK ANALISA PENJUALAN PER MENU - RM SAMAKITA</td></tr>
+    <tr><td colspan="8" class="sub-banner">Periode: ${escapeHtmlExcel(periodLabel)} | Rata-rata Penjualan: ${avgChartQty.toFixed(1)} Porsi/Menu | Hijau: Di atas rata-rata, Kuning: Di bawah rata-rata, Merah: 0 Terjual</td></tr>
+    <tr><td colspan="8" style="border:none;height:6px;"></td></tr>
+    <tr class="tbl-head">
+      <th>Rank</th>
+      <th>Nama Menu</th>
+      <th>Kategori</th>
+      <th>Porsi</th>
+      <th>Omzet (Rp)</th>
+      <th>Porsi (%)</th>
+      <th>Status</th>
+      <th>Grafik Batang Performa</th>
+    </tr>
+    ${chartRowsHtml}
+    <tr style="background:#dcfce7;font-weight:bold;color:#166534;border-top:2px solid #166534;border-bottom:3px double #166534;">
+      <td colspan="3" style="text-align:center;">TOTAL KESELURUHAN</td>
+      <td style="text-align:center;">${stats.totalItems}</td>
+      <td style="text-align:right;mso-number-format:'#,##0';">${stats.netSubtotal}</td>
+      <td style="text-align:center;">100.0%</td>
+      <td colspan="2"></td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const boundary = "----=_NextPart_SAMAKITA_XLS_4SHEETS";
   const mhtmlWorkbook = [
     "MIME-Version: 1.0",
     `Content-Type: multipart/related; boundary="${boundary}"`,
@@ -2734,6 +2863,17 @@ function exportFinancialReportExcel() {
     "        <x:ActivePane>2</x:ActivePane>",
     "      </x:WorksheetOptions>",
     "    </x:ExcelWorksheet>",
+    "    <x:ExcelWorksheet>",
+    "      <x:Name>Grafik Analisa Penjualan</x:Name>",
+    "      <x:WorksheetSource HRef=\"file:///C:/samakita/sheet004.htm\"/>",
+    "      <x:WorksheetOptions>",
+    "        <x:FreezePanes/>",
+    "        <x:FrozenNoSplit/>",
+    "        <x:SplitHorizontal>4</x:SplitHorizontal>",
+    "        <x:TopRowBottomPane>4</x:TopRowBottomPane>",
+    "        <x:ActivePane>2</x:ActivePane>",
+    "      </x:WorksheetOptions>",
+    "    </x:ExcelWorksheet>",
     "  </x:ExcelWorksheets>",
     "</x:ExcelWorkbook>",
     "</xml><![endif]-->",
@@ -2757,6 +2897,12 @@ function exportFinancialReportExcel() {
     "",
     sheet3Html,
     "",
+    `--${boundary}`,
+    "Content-Location: file:///C:/samakita/sheet004.htm",
+    "Content-Type: text/html; charset=\"utf-8\"",
+    "",
+    sheet4Html,
+    "",
     `--${boundary}--`
   ].join("\r\n");
 
@@ -2772,7 +2918,6 @@ function uploadQrisImage(event) {
     const file = event.target.files[0];
     if (file) {
       try {
-        // Baca file asli resolusi penuh untuk ekstraksi payload QRIS dengan akurasi maksimal
         const rawDataUrl = await new Promise((res, rej) => {
           const r = new FileReader();
           r.onload = e => res(e.target.result);
@@ -2866,7 +3011,6 @@ async function selectMethod(m, el) {
     qrisBox.classList.remove("hidden"); cashBox.classList.add("hidden");
     const totalAmount = getCartTotal();
 
-    // Jika payload QRIS tersedia, generate QRIS Dinamis dengan nominal tagihan pas
     if (db.qrisPayload && db.qrisPayload.startsWith("000201")) {
       const dynamicStr = buildDynamicQrisString(db.qrisPayload, totalAmount);
       const dynQrUrl = await generateCustomQrDataUrl(dynamicStr, 230);
@@ -2886,7 +3030,6 @@ async function selectMethod(m, el) {
       }
     }
 
-    // Fallback ke gambar QRIS statis jika payload belum diekstrak
     if (db.qrisImage) {
       qrisImg.src = db.qrisImage;
       qrisImg.classList.remove("hidden");
@@ -2972,6 +3115,135 @@ function generateQrDataUrl(text) {
   return generateCustomQrDataUrl(text, 120);
 }
 
+// ==========================================
+// RENDER HTML STRUK THERMAL (UNTUK PREVIEW & PRINT BROWSER)
+// ==========================================
+async function buildReceiptHtmlMarkup(sale) {
+  const taxRate = db.taxPercent !== undefined ? db.taxPercent : 10;
+  const qrPayload = buildReceiptQrPayload(sale);
+  const endQrDataUrl = await generateQrDataUrl(qrPayload);
+
+  let qrisPrintImgSrc = db.qrisImage || "";
+  const dynQris = sale.dynamicQris || ((sale.method.includes("QRIS") && db.qrisPayload && db.qrisPayload.startsWith("000201"))
+    ? buildDynamicQrisString(db.qrisPayload, sale.total)
+    : "");
+  if (sale.method.includes("QRIS") && dynQris) {
+    const dynUrl = await generateCustomQrDataUrl(dynQris, 180);
+    if (dynUrl) qrisPrintImgSrc = dynUrl;
+  }
+
+  return `
+    <div class="receipt-header">
+      <h3>RUMAH MAKAN SAMAKITA</h3>
+      <div class="sub">Jl. Kuliner No. 88</div>
+      <div class="sub">Telp: 0812-3456-7890</div>
+    </div>
+    <div class="receipt-divider-double"></div>
+    <div class="receipt-meta">
+      <div class="receipt-meta-row"><span>No:</span><b>${sale.id}</b></div>
+      <div class="receipt-meta-row"><span>Tgl:</span><span>${new Date(sale.time).toLocaleString("id-ID")}</span></div>
+      <div class="receipt-meta-row"><span>Meja:</span><span>Meja ${String(sale.table).padStart(2,'0')}</span></div>
+      <div class="receipt-meta-row"><span>Kasir:</span><span>${sale.kasir}</span></div>
+      <div class="receipt-meta-row"><span>Bayar:</span><b>${sale.method}</b></div>
+    </div>
+    <div class="receipt-divider"></div>
+    <table class="receipt-table">
+      ${sale.items.map(i => `
+        <tr><td colspan="2" class="item-name">${i.name}</td></tr>
+        <tr><td>${i.qty} x ${rp(i.price)}</td><td class="num">${rp(i.qty * i.price)}</td></tr>
+      `).join("")}
+    </table>
+    ${sale.note ? `<div class="receipt-note">Catatan: ${sale.note}</div>` : ""}
+    <div class="receipt-divider"></div>
+    <table class="receipt-table">
+      <tr><td>Subtotal</td><td class="num">${rp(sale.subtotal)}</td></tr>
+      <tr><td>Pajak (${taxRate}%)</td><td class="num">${rp(sale.tax)}</td></tr>
+      <tr class="receipt-total-row"><td>TOTAL</td><td class="num">${rp(sale.total)}</td></tr>
+      <tr><td>Dibayar</td><td class="num">${rp(sale.paid)}</td></tr>
+      <tr><td>Kembalian</td><td class="num">${rp(sale.change)}</td></tr>
+    </table>
+    <div class="receipt-divider-double"></div>
+    ${(sale.method.includes("QRIS") && qrisPrintImgSrc) ? `
+      <div class="receipt-qris">
+        <div><b>${dynQris ? `Scan QRIS Bayar (${rp(sale.total)}):` : "Scan QRIS Pembayaran:"}</b></div>
+        <img src="${qrisPrintImgSrc}" alt="QRIS Toko">
+      </div>
+      <div class="receipt-divider"></div>
+    ` : ""}
+    <div class="receipt-qr-end">
+      <div style="font-size:10px;font-weight:700;">KODE QR STRUK TRANSAKSI</div>
+      ${endQrDataUrl ? `<img src="${endQrDataUrl}" alt="QR Struk">` : ""}
+      <div style="font-size:9px;color:#333;">${sale.id}</div>
+    </div>
+    <div class="receipt-footer">
+      <div>Terima Kasih Atas Kunjungan Anda!</div>
+      <div>~ Selamat Menikmati ~</div>
+    </div>
+  `;
+}
+
+async function openReceiptPreview(sourceContext) {
+  previewSourceContext = sourceContext;
+  const size = db.paperSize || "58";
+  let targetSale = null;
+
+  if (sourceContext === "reprint") {
+    targetSale = db.sales.find(s => s.id === pendingReprintSaleId);
+    if (!targetSale) return alert("Data transaksi tidak ditemukan.");
+  } else {
+    if (!db.cart.length) return alert("Pesanan masih kosong.");
+    const total = getCartTotal();
+    const paidInput = +document.getElementById("paid").value || 0;
+    const effectivePaid = method === "Tunai" ? (paidInput > 0 ? paidInput : total) : total;
+    const effectiveChange = method === "Tunai" ? Math.max(0, effectivePaid - total) : 0;
+    const tableNum = +document.getElementById("tableSelect").value;
+    const orderNote = document.getElementById("orderNote") ? document.getElementById("orderNote").value.trim() : "";
+    const dynQris = (method.includes("QRIS") && db.qrisPayload && db.qrisPayload.startsWith("000201"))
+      ? buildDynamicQrisString(db.qrisPayload, total)
+      : "";
+
+    targetSale = {
+      id: "PREVIEW-" + formatDateDDMMYY(new Date()),
+      time: new Date().toISOString(),
+      table: tableNum,
+      method,
+      subtotal: getCartSubtotal(),
+      tax: getCartTax(),
+      total,
+      paid: effectivePaid,
+      change: effectiveChange,
+      kasir: currentUser ? currentUser.name : "Kasir",
+      note: orderNote,
+      dynamicQris: dynQris,
+      items: db.cart.map(x => ({ id: x.id, name: x.name, qty: x.qty, price: x.price }))
+    };
+  }
+
+  const sheetEl = document.getElementById("receiptPreviewBody");
+  const infoEl = document.getElementById("previewPaperInfo");
+  const actionBtn = document.getElementById("previewActionPrintBtn");
+
+  sheetEl.className = `receipt-preview-sheet ${size === "80" ? "paper-80" : "paper-58"}`;
+  infoEl.textContent = `Ukuran Kertas: ${size}mm (${size === "80" ? "48 Karakter" : "32 Karakter"}) · Jalur: ${(db.printChannel || "rawbt").toUpperCase()}`;
+  actionBtn.textContent = sourceContext === "reprint" ? "🖨️ Cetak Ulang Sekarang" : "✓ Selesaikan & Cetak";
+
+  sheetEl.innerHTML = await buildReceiptHtmlMarkup(targetSale);
+  document.getElementById("receiptPreviewModal").classList.remove("hidden");
+}
+
+function closeReceiptPreview() {
+  document.getElementById("receiptPreviewModal").classList.add("hidden");
+}
+
+async function confirmActionFromPreview() {
+  closeReceiptPreview();
+  if (previewSourceContext === "reprint") {
+    await confirmReprintNow();
+  } else {
+    await completePayment();
+  }
+}
+
 function formatEscPosLine(left, right, width) {
   left = String(left);
   right = String(right);
@@ -3027,7 +3299,6 @@ function buildEscPosBinaryPayload(sale) {
   pushText(formatEscPosLine("Kembalian", rp(sale.change), cols));
   pushText(lineEq);
 
-  // Jika metode QRIS dan payload dinamis tersedia, cetak QRIS dinamis sesuai total tagihan
   const dynQris = sale.dynamicQris || ((sale.method.includes("QRIS") && db.qrisPayload && db.qrisPayload.startsWith("000201"))
     ? buildDynamicQrisString(db.qrisPayload, sale.total)
     : "");
@@ -3125,69 +3396,7 @@ async function printThermalReceipt(sale) {
   }
   dynamicPageStyle.textContent = `@media print { @page { size: ${size}mm auto; margin: 0; } }`;
 
-  let taxRate = db.taxPercent !== undefined ? db.taxPercent : 10;
-  const qrPayload = buildReceiptQrPayload(sale);
-  const endQrDataUrl = await generateQrDataUrl(qrPayload);
-
-  // Gunakan QRIS Dinamis sesuai nominal total tagihan jika tersedia
-  let qrisPrintImgSrc = db.qrisImage || "";
-  const dynQris = sale.dynamicQris || ((sale.method.includes("QRIS") && db.qrisPayload && db.qrisPayload.startsWith("000201"))
-    ? buildDynamicQrisString(db.qrisPayload, sale.total)
-    : "");
-  if (sale.method.includes("QRIS") && dynQris) {
-    const dynUrl = await generateCustomQrDataUrl(dynQris, 180);
-    if (dynUrl) qrisPrintImgSrc = dynUrl;
-  }
-
-  container.innerHTML = `
-    <div class="receipt-header">
-      <h3>RUMAH MAKAN SAMAKITA</h3>
-      <div class="sub">Jl. Kuliner No. 88</div>
-      <div class="sub">Telp: 0812-3456-7890</div>
-    </div>
-    <div class="receipt-divider-double"></div>
-    <div class="receipt-meta">
-      <div class="receipt-meta-row"><span>No:</span><b>${sale.id}</b></div>
-      <div class="receipt-meta-row"><span>Tgl:</span><span>${new Date(sale.time).toLocaleString("id-ID")}</span></div>
-      <div class="receipt-meta-row"><span>Meja:</span><span>Meja ${String(sale.table).padStart(2,'0')}</span></div>
-      <div class="receipt-meta-row"><span>Kasir:</span><span>${sale.kasir}</span></div>
-      <div class="receipt-meta-row"><span>Bayar:</span><b>${sale.method}</b></div>
-    </div>
-    <div class="receipt-divider"></div>
-    <table class="receipt-table">
-      ${sale.items.map(i => `
-        <tr><td colspan="2" class="item-name">${i.name}</td></tr>
-        <tr><td>${i.qty} x ${rp(i.price)}</td><td class="num">${rp(i.qty * i.price)}</td></tr>
-      `).join("")}
-    </table>
-    ${sale.note ? `<div class="receipt-note">Catatan: ${sale.note}</div>` : ""}
-    <div class="receipt-divider"></div>
-    <table class="receipt-table">
-      <tr><td>Subtotal</td><td class="num">${rp(sale.subtotal)}</td></tr>
-      <tr><td>Pajak (${taxRate}%)</td><td class="num">${rp(sale.tax)}</td></tr>
-      <tr class="receipt-total-row"><td>TOTAL</td><td class="num">${rp(sale.total)}</td></tr>
-      <tr><td>Dibayar</td><td class="num">${rp(sale.paid)}</td></tr>
-      <tr><td>Kembalian</td><td class="num">${rp(sale.change)}</td></tr>
-    </table>
-    <div class="receipt-divider-double"></div>
-    ${(sale.method.includes("QRIS") && qrisPrintImgSrc) ? `
-      <div class="receipt-qris">
-        <div><b>${dynQris ? `Scan QRIS Bayar (${rp(sale.total)}):` : "Scan QRIS Pembayaran:"}</b></div>
-        <img src="${qrisPrintImgSrc}" alt="QRIS Toko">
-      </div>
-      <div class="receipt-divider"></div>
-    ` : ""}
-    <div class="receipt-qr-end">
-      <div style="font-size:10px;font-weight:700;">KODE QR STRUK TRANSAKSI</div>
-      ${endQrDataUrl ? `<img src="${endQrDataUrl}" alt="QR Struk">` : ""}
-      <div style="font-size:9px;color:#333;">${sale.id}</div>
-    </div>
-    <div class="receipt-footer">
-      <div>Terima Kasih Atas Kunjungan Anda!</div>
-      <div>~ Selamat Menikmati ~</div>
-    </div>
-  `;
-
+  container.innerHTML = await buildReceiptHtmlMarkup(sale);
   setTimeout(() => window.print(), 250);
 }
 
