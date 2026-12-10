@@ -1,54 +1,1327 @@
-{
-  "rules": {
-    "superadmins": {
-      "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && root.child('superadmins').child(auth.uid).val() === true"
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CloudPOS Resto — Multi-Tenant SaaS & QR Table Order</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>">
+
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <!-- QR Generator & Decoder -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --border: #e2e8f0;
+      --sidebar: #0f172a;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .hidden { display: none !important; }
+
+    button {
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 14px;
+      min-height: 38px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    button:hover { background: #f8fafc; }
+    button:active { transform: scale(0.98); }
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    button.primary:hover { background: var(--primary-dark); }
+    button.success {
+      background: var(--success);
+      color: #fff;
+      border-color: var(--success);
+    }
+    button.danger {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+    button.outline {
+      background: transparent;
+      border: 1px solid var(--border);
+    }
+
+    input, select, textarea {
+      font-family: inherit;
+      font-size: 14px;
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      margin-bottom: 16px;
+    }
+    .card h2, .card h3 { margin-top: 0; }
+
+    .badge-role {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .role-admin { background: #dcfce7; color: #166534; }
+    .role-cashier { background: #dbeafe; color: #1e40af; }
+    .badge-role.danger { background: #fee2e2; color: #991b1b; }
+
+    .net-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .net-pill.online { background: #dcfce7; color: #166534; }
+    .net-pill.offline { background: #fee2e2; color: #991b1b; }
+
+    /* LOGIN OVERLAY */
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    .login-box {
+      background: #fff;
+      width: 100%;
+      max-width: 410px;
+      border-radius: 18px;
+      padding: 26px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
+    }
+    .login-box h1 { margin: 0 0 6px; font-size: 22px; }
+    .login-box p { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+    .field { margin-bottom: 13px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 5px; color: #334155; }
+    .error-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    /* LAYOUT UTAMA TENANT */
+    .mobile-topbar {
+      display: none;
+      background: var(--sidebar);
+      color: #fff;
+      padding: 10px 14px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 90;
+    }
+    .app-shell {
+      display: grid;
+      grid-template-columns: 250px 1fr;
+      min-height: 100vh;
+    }
+    .sidebar {
+      background: var(--sidebar);
+      color: #f8fafc;
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .brand-box {
+      padding: 10px 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 12px;
+    }
+    .brand-box h2 { margin: 0; font-size: 17px; color: #fff; }
+    .brand-box small { color: #94a3b8; font-size: 12px; }
+
+    .nav-list { display: flex; flex-direction: column; gap: 5px; }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13.5px;
+    }
+    .nav:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .nav.active { background: var(--primary); color: #fff; }
+    .nav-badge {
+      background: #ef4444;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 12px;
+      margin-top: 16px;
+      font-size: 12.5px;
+    }
+    .main-area { padding: 18px 22px; max-width: 1440px; width: 100%; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .topbar h1 { margin: 0; font-size: 21px; }
+
+    /* LIVE BANNER NOTIFIKASI */
+    .live-banner {
+      background: linear-gradient(90deg, #065f46, #059669);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 8px 20px rgba(5, 150, 105, 0.25);
+    }
+    .live-banner.banner-order { background: linear-gradient(90deg, #1e3a8a, #2563eb); }
+    .live-banner.banner-transfer { background: linear-gradient(90deg, #7c2d12, #d97706); }
+
+    /* POS GRID & PRODUK */
+    .pos-layout {
+      display: grid;
+      grid-template-columns: 1fr 370px;
+      gap: 16px;
+      align-items: start;
+    }
+    .chips {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 8px 0 12px;
+    }
+    .chip {
+      white-space: nowrap;
+      border-radius: 999px;
+      padding: 6px 14px;
+      min-height: 34px;
+      font-size: 13px;
+      background: #fff;
+    }
+    .chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .products-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+    }
+    .product {
+      position: relative;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 12px;
+      cursor: pointer;
+      transition: 0.15s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .product:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .product.sold-out { opacity: 0.58; background: #f8fafc; }
+    .sold-out-ribbon {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: #dc2626;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .product-thumb {
+      width: 100%;
+      height: 92px;
+      object-fit: cover;
+      border-radius: 9px;
+      margin-bottom: 8px;
+    }
+    .product .emoji { font-size: 32px; margin-bottom: 6px; }
+    .product h3 { margin: 0 0 3px; font-size: 14px; }
+    .product small { color: var(--muted); font-size: 11.5px; }
+    .product .price { font-weight: 800; color: var(--primary); margin-top: 6px; font-size: 14px; }
+
+    /* KERANJANG KASIR */
+    .cart-panel { position: sticky; top: 16px; }
+    .cart-items { max-height: 320px; overflow-y: auto; margin: 10px 0; }
+    .cart-row {
+      border-bottom: 1px dashed var(--border);
+      padding: 8px 0;
+    }
+    .cart-row .top {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+    .cart-row .qty {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 5px;
+    }
+    .cart-row .qty button {
+      padding: 2px 9px;
+      min-height: 28px;
+      font-size: 14px;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13.5px;
+      margin: 5px 0;
+    }
+    .summary-row.total {
+      font-size: 17px;
+      font-weight: 800;
+      border-top: 2px solid var(--border);
+      padding-top: 8px;
+      margin-top: 8px;
+      color: var(--primary);
+    }
+    .empty { text-align: center; color: #94a3b8; padding: 24px 10px; font-size: 13.5px; }
+
+    /* DENAH MEJA & PESANAN QR */
+    .table-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 14px;
+    }
+    .table-card {
+      background: #fff;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .table-card.free { border-color: #a7f3d0; }
+    .table-card.busy { border-color: #fde68a; background: #fffbeb; }
+    .table-card.has-order { border-color: #3b82f6; background: #eff6ff; }
+    .table-card-head { display: flex; justify-content: space-between; align-items: center; }
+    .table-order-box {
+      background: #fff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 9px;
+      font-size: 12.5px;
+    }
+    .table-order-box ul { margin: 4px 0; padding-left: 18px; }
+    .table-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn-load-pos { background: #2563eb; color: #fff; border-color: #2563eb; width: 100%; }
+
+    /* TABEL DATA & STATISTIK */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 14px;
+    }
+    .stat small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+    .stat b { font-size: 18px; }
+
+    .table-responsive { width: 100%; overflow-x: auto; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table th, .data-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 9px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .data-table th { background: #f8fafc; font-weight: 700; color: #334155; }
+    .btn-group { display: flex; gap: 5px; flex-wrap: nowrap; }
+    .menu-mini-img { width: 32px; height: 32px; border-radius: 6px; object-fit: cover; vertical-align: middle; margin-right: 6px; }
+
+    .badge-method {
+      background: #eff6ff;
+      color: #1d4ed8;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .log-badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .log-trx { background: #dcfce7; color: #166534; }
+    .log-auth { background: #dbeafe; color: #1e40af; }
+    .log-edit { background: #fef3c7; color: #92400e; }
+    .log-del { background: #fee2e2; color: #991b1b; }
+
+    /* CANDLE CHART */
+    .candle-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 120px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .candle-menu-info b { display: block; font-size: 13px; }
+    .candle-menu-info small { color: var(--muted); font-size: 11.5px; }
+    .candle-track {
+      position: relative;
+      height: 18px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .candle-body { height: 100%; border-radius: 999px; }
+    .candle-bull { background: #10b981; }
+    .candle-mid { background: #3b82f6; }
+    .candle-bear { background: #cbd5e1; }
+    .candle-avg-marker {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 2px;
+      background: #dc2626;
+      z-index: 2;
+    }
+    .candle-val { text-align: right; }
+    .candle-val b { display: block; font-size: 13px; }
+    .candle-val small { color: var(--muted); font-size: 11px; }
+
+    /* QRIS & MODAL */
+    .qris-dyn-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      margin: 6px 0;
+    }
+    .qris-dyn-on { background: #dcfce7; color: #166534; }
+    .qris-dyn-off { background: #fef3c7; color: #92400e; }
+    .no-qris-placeholder {
+      width: 160px; height: 160px;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 12px;
+      padding: 10px;
+    }
+    #currentQrisPreview { width: 160px; height: 160px; object-fit: contain; border-radius: 10px; border: 1px solid var(--border); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 9990;
+    }
+    .modal-card {
+      background: #fff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+    }
+    .pay-methods {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .pay-methods button.selected {
+      background: #eff6ff;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* TICKET QR MEJA */
+    .table-qr-ticket {
+      border: 2px dashed #94a3b8;
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+      background: #fff;
+    }
+    .table-qr-ticket h4 { margin: 0 0 2px; font-size: 15px; }
+    .table-qr-ticket .t-addr { font-size: 11px; color: #64748b; margin-bottom: 6px; }
+    .table-qr-ticket .t-badge {
+      display: inline-block;
+      background: #0f172a;
+      color: #fff;
+      font-weight: 800;
+      padding: 3px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .table-qr-ticket img { width: 165px; height: 165px; display: block; margin: 0 auto 8px; }
+    .table-qr-ticket .t-foot { font-size: 11.5px; font-weight: 700; color: #1d4ed8; }
+
+    /* CUSTOMER SELF-ORDER VIEW */
+    .cust-shell { max-width: 680px; margin: 0 auto; padding: 14px 14px 90px; }
+    .cust-header {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: #fff;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .cust-table-pill {
+      display: inline-block;
+      background: #fbbf24;
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .cust-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .cust-item-card {
+      position: relative;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cust-item-card.out { opacity: 0.6; }
+    .cust-item-card img { width: 100%; height: 105px; object-fit: cover; border-radius: 10px; margin-bottom: 7px; }
+    .cust-item-emoji { font-size: 36px; text-align: center; padding: 14px 0; }
+    .cust-item-card h3 { margin: 0 0 2px; font-size: 14px; }
+    .c-price { font-weight: 800; color: var(--primary); margin: 6px 0 8px; }
+    .btn-add-cust { width: 100%; background: var(--primary); color: #fff; border-color: var(--primary); }
+    .cust-qty-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #eff6ff;
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .cust-qty-stepper button { min-height: 30px; padding: 2px 11px; }
+    .cust-floating-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 28px);
+      max-width: 650px;
+      background: #059669;
+      color: #fff;
+      padding: 13px 18px;
+      border-radius: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(5, 150, 105, 0.35);
+      cursor: pointer;
+      z-index: 950;
+    }
+
+    /* MOBILE CART FAB */
+    .mobile-cart-fab {
+      display: none;
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      background: var(--primary);
+      color: #fff;
+      padding: 13px 16px;
+      border-radius: 14px;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.35);
+      z-index: 85;
+      cursor: pointer;
+    }
+    .mobile-cart-fab.empty-fab { display: none !important; }
+
+    /* PREVIEW & PRINT THERMAL */
+    .receipt-preview-sheet {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      margin: 0 auto;
+      padding: 12px;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 12px;
+      color: #000;
+    }
+    .receipt-preview-sheet.paper-58 { width: 240px; }
+    .receipt-preview-sheet.paper-80 { width: 320px; }
+    .receipt-header { text-align: center; }
+    .receipt-header h3 { margin: 0 0 3px; font-size: 14px; }
+    .receipt-header .sub { font-size: 11px; }
+    .receipt-divider { border-top: 1px dashed #000; margin: 6px 0; }
+    .receipt-divider-double { border-top: 2px double #000; margin: 6px 0; }
+    .receipt-meta-row { display: flex; justify-content: space-between; font-size: 11px; }
+    .receipt-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .receipt-table td.num { text-align: right; }
+    .receipt-total-row td { font-weight: bold; font-size: 13px; padding-top: 4px; }
+    .receipt-qris { text-align: center; margin: 6px 0; }
+    .receipt-qris img { width: 140px; height: 140px; }
+    .receipt-footer { text-align: center; font-size: 11px; margin-top: 6px; }
+
+    #receipt-print, #qr-batch-print-area { display: none; }
+
+    @media print {
+      body * { visibility: hidden; }
+      .active-print-target, .active-print-target * { visibility: visible; }
+      .active-print-target {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
       }
-    },
-    "user_profiles": {
-      ".read": "auth != null && root.child('superadmins').child(auth.uid).val() === true",
-      "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('superadmins').child(auth.uid).val() === true)",
-        ".write": "auth != null && (root.child('superadmins').child(auth.uid).val() === true || (root.child('user_profiles').child(auth.uid).child('role').val() === 'admin' && newData.child('tenantId').val() === root.child('user_profiles').child(auth.uid).child('tenantId').val()))"
-      }
-    },
-    "billing_vouchers": {
-      ".read": "auth != null && root.child('superadmins').child(auth.uid).val() === true",
-      "$code": {
-        ".read": "auth != null",
-        ".write": "auth != null && (root.child('superadmins').child(auth.uid).val() === true || (!data.child('used').exists() || data.child('used').val() === false))"
-      }
-    },
-    "tenants": {
-      ".read": "auth != null && root.child('superadmins').child(auth.uid).val() === true",
-      "$tenantId": {
-        ".read": "auth != null && (root.child('superadmins').child(auth.uid).val() === true || root.child('user_profiles').child(auth.uid).child('tenantId').val() === $tenantId)",
-        ".write": "auth != null && (root.child('superadmins').child(auth.uid).val() === true || (root.child('user_profiles').child(auth.uid).child('tenantId').val() === $tenantId && root.child('user_profiles').child(auth.uid).child('role').val() === 'admin'))",
-        "public_menu": {
-          ".read": true,
-          ".write": "auth != null && root.child('user_profiles').child(auth.uid).child('tenantId').val() === $tenantId"
-        },
-        "table_orders": {
-          ".read": true,
-          ".write": true
-        },
-        "sales": {
-          ".read": "auth != null && root.child('user_profiles').child(auth.uid).child('tenantId').val() === $tenantId",
-          ".write": "auth != null && root.child('user_profiles').child(auth.uid).child('tenantId').val() === $tenantId"
-        },
-        "logs": {
-          ".read": "auth != null && root.child('user_profiles').child(auth.uid).child('tenantId').val() === $tenantId",
-          ".write": "auth != null && root.child('user_profiles').child(auth.uid).child('tenantId').val() === $tenantId"
-        },
-        "notifs": {
-          ".read": "auth != null && root.child('user_profiles').child(auth.uid).child('tenantId').val() === $tenantId",
-          ".write": "auth != null && root.child('user_profiles').child(auth.uid).child('tenantId').val() === $tenantId"
-        }
+      .qr-cards-print-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+        padding: 10px;
       }
     }
-  }
-}
+
+    @media (max-width: 900px) {
+      .mobile-topbar { display: flex; }
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static;
+        height: auto;
+        padding: 10px 12px;
+      }
+      .nav-list {
+        flex-direction: row;
+        overflow-x: auto;
+        padding-bottom: 4px;
+      }
+      .nav { white-space: nowrap; width: auto; }
+      .pos-layout { grid-template-columns: 1fr; }
+      .cart-panel { position: static; }
+      .mobile-cart-fab { display: flex; }
+      .candle-row { grid-template-columns: 130px 1fr 90px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- OVERLAY LOGIN FIREBASE SERVER-SIDE -->
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-box">
+      <h1>🍽️ CloudPOS Resto</h1>
+      <p>Sistem Kasir Multi-Restoran, QR Meja Mandiri &amp; Billing SaaS</p>
+      <div id="loginErrorBox" class="error-box hidden"></div>
+      <div class="field">
+        <label>Email Akun (Superadmin / Admin Resto / Kasir)</label>
+        <input type="email" id="loginEmail" placeholder="contoh: admin@restoran.com" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="loginPass" placeholder="Masukkan password..." autocomplete="current-password" onkeydown="if(event.key==='Enter') processLogin()" />
+      </div>
+      <button id="btnLoginSubmit" class="primary" style="width:100%;min-height:42px;font-size:15px;" onclick="processLogin()">Masuk ke Sistem</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD SUPERADMIN SAAS (TENANT & VOUCHER BILLING) -->
+  <div id="superadminView" class="hidden" style="max-width:1280px;margin:0 auto;padding:18px;">
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:#0f172a;color:#fff;">
+      <div>
+        <h1 style="margin:0;font-size:20px;">👑 Superadmin SaaS Control Panel</h1>
+        <small style="color:#94a3b8;">Login sebagai: <b id="saEmailLabel" style="color:#fff;">-</b></small>
+      </div>
+      <button class="danger" onclick="logout()">Keluar (Logout)</button>
+    </div>
+
+    <div id="saStatsCards" class="stats-grid"></div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+      <!-- Buat Restoran Tenant + Akun Admin -->
+      <div class="card">
+        <h3>🏪 Daftarkan Restoran Baru &amp; Akun Admin</h3>
+        <div class="field"><label>Nama Restoran</label><input type="text" id="saNewRestoName" placeholder="Contoh: RM Samakita" /></div>
+        <div class="field"><label>Alamat Lengkap</label><input type="text" id="saNewRestoAddr" placeholder="Jl. Raya Utama No. 12" /></div>
+        <div class="field"><label>No. Telepon / WA</label><input type="text" id="saNewRestoPhone" placeholder="0812xxxxxxxx" /></div>
+        <div class="field"><label>Email Login Admin Resto</label><input type="email" id="saNewAdminEmail" placeholder="admin@samakita.com" /></div>
+        <div class="field"><label>Password Awal (Min. 6 Karakter)</label><input type="password" id="saNewAdminPass" placeholder="Minimal 6 karakter" /></div>
+        <div class="field">
+          <label>Masa Aktif Awal (Hari)</label>
+          <select id="saNewInitialDays">
+            <option value="7">Trial 7 Hari</option>
+            <option value="30" selected>Paket 30 Hari (1 Bulan)</option>
+            <option value="90">Paket 90 Hari (3 Bulan)</option>
+            <option value="365">Paket 365 Hari (1 Tahun)</option>
+          </select>
+        </div>
+        <button id="btnSaCreateTenant" class="primary" style="width:100%;" onclick="saCreateTenantAndAdmin()">+ Buat Tenant &amp; Akun Admin Firebase</button>
+      </div>
+
+      <!-- Generator Voucher Billing -->
+      <div class="card">
+        <h3>🎟️ Generator Kode Voucher Billing</h3>
+        <div class="field">
+          <label>Durasi Perpanjangan Masa Aktif</label>
+          <select id="saVoucherDays">
+            <option value="30" selected>30 Hari (1 Bulan)</option>
+            <option value="90">90 Hari (3 Bulan)</option>
+            <option value="180">180 Hari (6 Bulan)</option>
+            <option value="365">365 Hari (1 Tahun)</option>
+          </select>
+        </div>
+        <div class="field"><label>Label Paket</label><input type="text" id="saVoucherLabel" placeholder="Contoh: Paket Pro 1 Bulan" /></div>
+        <div class="field"><label>Jumlah Kode yang Dibuat</label><input type="number" id="saVoucherQty" value="1" min="1" max="50" /></div>
+        <button class="success" style="width:100%;" onclick="saGenerateVouchers()">⚡ Generate Kode Voucher</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📋 Daftar Tenant Restoran Terdaftar</h3>
+      <div id="saTenantsTableWrap" class="table-responsive"></div>
+    </div>
+
+    <div class="card">
+      <h3>🎫 Daftar Kode Voucher Billing</h3>
+      <div id="saVouchersTableWrap" class="table-responsive"></div>
+    </div>
+  </div>
+
+  <!-- MODE PELANGGAN SELF-ORDER VIA SCAN QR MEJA -->
+  <div id="customerOrderView" class="hidden">
+    <div class="cust-shell">
+      <div class="cust-header">
+        <span id="custTableBadge" class="cust-table-pill">MEJA 01</span>
+        <h2 id="custRestoName" style="margin:0 0 4px;">Memuat Restoran...</h2>
+        <div id="custRestoAddress" style="font-size:12.5px;color:#cbd5e1;">-</div>
+        <div id="custRestoPhone" style="font-size:12px;color:#93c5fd;margin-top:2px;">-</div>
+      </div>
+
+      <div id="custStockAlertBanner" class="error-box hidden"></div>
+
+      <div class="card" style="padding:12px;">
+        <input type="search" id="custSearch" placeholder="🔍 Cari makanan atau minuman..." oninput="renderCustomerMenu()" />
+        <div id="custCats" class="chips"></div>
+        <div id="custProductGrid" class="cust-grid"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:15px;margin-bottom:8px;">🧾 Status Pesanan Meja Ini</h3>
+        <div id="custActiveOrdersList" style="font-size:13px;">Memuat status pesanan...</div>
+      </div>
+    </div>
+
+    <div id="custCartBar" class="cust-floating-bar hidden" onclick="openCustomerCartModal()">
+      <span id="custCartBarCount">🛒 0 Item</span>
+      <span id="custCartBarTotal">Estimasi Rp 0 → Lihat &amp; Pesan</span>
+    </div>
+  </div>
+
+  <!-- MODAL KERANJANG PELANGGAN SELF-ORDER -->
+  <div id="custCartModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;">🛒 Konfirmasi Pesanan</h3>
+        <button onclick="closeCustomerCartModal()">✕</button>
+      </div>
+      <small id="custModalSubtitle" style="color:var(--muted);">Pesanan untuk Meja</small>
+      <div id="custCartItemsList" style="margin:12px 0;max-height:240px;overflow-y:auto;"></div>
+      <div class="summary-row"><span>Subtotal</span><span id="custEstSubtotal">Rp 0</span></div>
+      <div class="summary-row"><span id="custEstTaxLabel">Estimasi Pajak</span><span id="custEstTax">Rp 0</span></div>
+      <div class="summary-row total"><span>Estimasi Total</span><span id="custEstTotal">Rp 0</span></div>
+      <div class="field" style="margin-top:12px;">
+        <label>Nama Pemesan (Opsional)</label>
+        <input type="text" id="custCustomerName" placeholder="Contoh: Budi" />
+      </div>
+      <div class="field">
+        <label>Catatan Dapur (Opsional)</label>
+        <input type="text" id="custOrderNote" placeholder="Contoh: Tidak pedas, es sedikit" />
+      </div>
+      <button id="btnSubmitCustOrder" class="success" style="width:100%;min-height:44px;font-size:15px;" onclick="submitCustomerTableOrder()">🚀 Kirim Pesanan ke Kasir</button>
+    </div>
+  </div>
+
+  <!-- MODAL BLOKIR MASA AKTIF HABIS (EXPIRED BILLING) -->
+  <div id="subscriptionExpiredModal" class="modal-backdrop hidden" style="z-index:9995;">
+    <div class="modal-card" style="text-align:center;">
+      <div style="font-size:42px;margin-bottom:8px;">⏳</div>
+      <h2 style="margin:0 0 8px;color:#dc2626;">Masa Aktif Langganan Habis</h2>
+      <p id="expiredTenantInfoText" style="font-size:13.5px;color:#475569;margin-bottom:16px;"></p>
+      <div class="field" style="text-align:left;">
+        <label>Masukkan Kode Voucher Perpanjangan</label>
+        <input type="text" id="expiredVoucherCodeInput" placeholder="Contoh: POS-30D-XXXXXX" style="text-transform:uppercase;font-weight:700;" />
+      </div>
+      <button class="primary" style="width:100%;margin-bottom:8px;" onclick="redeemTenantVoucher('expiredVoucherCodeInput')">🔓 Aktivasi Voucher Sekarang</button>
+      <button class="outline" style="width:100%;" onclick="logout()">Keluar Akun</button>
+    </div>
+  </div>
+
+  <!-- MOBILE TOPBAR -->
+  <div id="mobileTopbar" class="mobile-topbar hidden">
+    <div>
+      <strong id="mobileRestoTitle">CloudPOS Resto</strong><br>
+      <small id="mobileUserLabel">User</small> <span id="mobileRoleBadge" class="badge-role role-cashier">KASIR</span>
+    </div>
+    <span id="cloudStatusBadge" class="net-pill online">● Online</span>
+  </div>
+
+  <!-- WORKSPACE UTAMA TENANT RESTORAN -->
+  <div id="app" class="app-shell hidden">
+    <aside class="sidebar">
+      <div>
+        <div class="brand-box">
+          <h2 id="sidebarRestoName">CloudPOS Resto</h2>
+          <small id="sidebarRestoSub">POS &amp; Billing System</small>
+        </div>
+        <div class="nav-list">
+          <button class="nav active" data-page="pos" data-title="Kasir &amp; Pemesanan">🧾 Kasir POS</button>
+          <button class="nav" data-page="tables" data-title="Denah Meja &amp; QR Order">
+            <span>🪑 Meja &amp; QR Order</span>
+            <span id="navTableOrderBadge" class="nav-badge hidden">0</span>
+          </button>
+          <button class="nav" data-page="menu" data-title="Menu, Stok &amp; QRIS">🍛 Menu &amp; Stok</button>
+          <button class="nav" data-page="analytics" data-title="Analisa Penjualan Menu">📊 Analisa Menu</button>
+          <button class="nav" data-page="reports" data-title="Laporan Keuangan &amp; Excel">💰 Laporan Keuangan</button>
+          <button class="nav" data-page="users" data-title="Manajemen Kasir">👥 Akun Kasir</button>
+          <button class="nav" data-page="logs" data-title="Log Aktivitas">📜 Log Aktivitas</button>
+          <button class="nav" data-page="settings" data-title="Profil Restoran &amp; Billing">⚙️ Profil &amp; Billing</button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div style="margin-bottom:8px;">
+          <strong id="activeUserLabel" style="color:#fff;">User</strong><br>
+          <span id="activeRoleLabel" style="color:#94a3b8;">Role</span>
+          <span id="roleBadge" class="badge-role role-admin">ADMIN</span>
+        </div>
+        <div style="margin-bottom:10px;color:#cbd5e1;">
+          Sisa Masa Aktif: <b id="sidebarSubDaysLeft" style="color:#34d399;">-</b>
+        </div>
+        <button class="danger" style="width:100%;" onclick="logout()">Keluar (Logout)</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <div class="topbar">
+        <h1 id="pageTitle">Kasir &amp; Pemesanan</h1>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="outline" onclick="testQrisNotifSound()">🔔 Tes Suara</button>
+          <small id="clock" style="color:var(--muted);"></small>
+        </div>
+      </div>
+
+      <!-- BANNER NOTIFIKASI REALTIME -->
+      <div id="qrisLiveBanner" class="live-banner hidden">
+        <div>
+          <strong id="qrisBannerTitle">Notifikasi</strong><br>
+          <small id="qrisBannerBody">-</small>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="qrisBannerConfirmBtn" class="hidden" onclick="confirmFromLiveBanner()">Lihat</button>
+          <button onclick="dismissQrisBanner()">✕</button>
+        </div>
+      </div>
+
+      <!-- HALAMAN 1: KASIR POS -->
+      <section id="pos" class="page">
+        <div class="pos-layout">
+          <div>
+            <div class="card" style="padding:12px;">
+              <input type="search" id="search" placeholder="🔍 Cari nama menu..." oninput="renderProducts()" />
+              <div id="cats" class="chips"></div>
+              <div id="products" class="products-grid"></div>
+            </div>
+          </div>
+
+          <div class="card cart-panel" id="posCartPanel">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h3 style="margin:0;">🛒 Pesanan Aktif</h3>
+              <span id="cartCount" class="badge-method">0 item</span>
+            </div>
+            <div class="field" style="margin-top:10px;">
+              <label>Pilih Meja</label>
+              <select id="tableSelect"></select>
+            </div>
+            <div id="cartItems" class="cart-items"></div>
+            <div class="field">
+              <input type="text" id="orderNote" placeholder="Catatan pesanan (opsional)..." />
+            </div>
+            <div class="summary-row"><span>Subtotal</span><span id="subtotal">Rp 0</span></div>
+            <div class="summary-row"><span id="labelTaxCart">Pajak (10%)</span><span id="tax">Rp 0</span></div>
+            <div class="summary-row total"><span>Total Tagihan</span><span id="total">Rp 0</span></div>
+            <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:12px;">
+              <button class="outline" onclick="clearCart()">Kosongkan</button>
+              <button class="primary" onclick="openPayment()">💳 Bayar &amp; Struk</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HALAMAN 2: MEJA & QR SELF-ORDER -->
+      <section id="tables" class="page hidden">
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h3 style="margin:0;">🪑 Manajemen Meja &amp; Pesanan QR Pelanggan</h3>
+            <small style="color:var(--muted);">Cetak QR untuk ditempel di tiap meja agar pelanggan bisa memesan langsung dari browser HP.</small>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="outline" onclick="openAllTablesQrModal()">🖨️ Cetak Semua QR Meja</button>
+            <button class="primary" onclick="addTable()">+ Tambah Meja</button>
+          </div>
+        </div>
+        <div id="tableGrid" class="table-grid"></div>
+      </section>
+
+      <!-- HALAMAN 3: MASTER MENU, STOK & QRIS -->
+      <section id="menu" class="page hidden">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+          <div class="card">
+            <h3>➕ Kelola Menu &amp; Stok</h3>
+            <p style="font-size:13px;color:var(--muted);">Tombol <b>Tandai Habis</b> langsung memperbarui menu di layar pelanggan meja secara realtime.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="primary" onclick="adminGuard(() => openAddProductModal())">+ Tambah Menu Baru</button>
+              <button class="outline" onclick="adminGuard(() => stockIn())">📦 Tambah Stok Masuk</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>📲 Pengaturan QRIS Pembayaran</h3>
+            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+              <div id="qrisPreviewContainer"></div>
+              <div style="flex:1;min-width:200px;">
+                <div id="qrisDynamicStatusBadge"></div>
+                <input type="file" accept="image/*" style="margin:6px 0;" onchange="uploadQrisImage(event)" />
+                <div style="display:flex;gap:6px;margin-top:6px;">
+                  <input type="text" id="qrisPayloadManualInput" placeholder="Atau tempel payload 000201..." />
+                  <button class="primary" onclick="saveManualQrisPayload()">Simpan</button>
+                  <button class="danger" onclick="removeQrisImage()">Hapus</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Daftar Menu Restoran</h3>
+          <div id="menuTable" class="table-responsive"></div>
+        </div>
+      </section>
+
+      <!-- HALAMAN 4: ANALISA PENJUALAN MENU -->
+      <section id="analytics" class="page hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <div>
+              <h3 id="candleChartHeading" style="margin:0;">Grafik Candle Penjualan Menu</h3>
+              <small id="candleRangeLabel" style="color:var(--muted);">-</small>
+            </div>
+            <div class="candle-period-bar" style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="chip active" onclick="setCandlePeriod('week', this)">Minggu Ini</button>
+              <button class="chip" onclick="setCandlePeriod('month', this)">Bulan Ini</button>
+              <button class="chip" onclick="setCandlePeriod('year', this)">Tahun Ini</button>
+              <button class="chip" onclick="setCandlePeriod('all', this)">Semua</button>
+            </div>
+          </div>
+          <div id="candleSummaryCards" class="stats-grid"></div>
+          <div id="menuCandleChart"></div>
+        </div>
+      </section>
+
+      <!-- HALAMAN 5: LAPORAN KEUANGAN & EKSPOR EXCEL -->
+      <section id="reports" class="page hidden">
+        <div class="card">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end;">
+            <div class="field" style="margin:0;">
+              <label>Periode Cepat</label>
+              <select id="finPeriodPreset" onchange="applyFinancialPreset(this.value)">
+                <option value="all">Semua Waktu</option>
+                <option value="today">Hari Ini</option>
+                <option value="7d">7 Hari Terakhir</option>
+                <option value="month">Bulan Ini</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;"><label>Dari Tanggal</label><input type="date" id="finStartDate" onchange="renderReports()" /></div>
+            <div class="field" style="margin:0;"><label>Sampai Tanggal</label><input type="date" id="finEndDate" onchange="renderReports()" /></div>
+            <div class="field" style="margin:0;"><label>Filter Kasir</label><select id="finCashierFilter" onchange="renderReports()"></select></div>
+            <div class="field" style="margin:0;">
+              <label>Metode Bayar</label>
+              <select id="finMethodFilter" onchange="renderReports()">
+                <option value="ALL">Semua Metode</option>
+                <option value="Tunai">Tunai</option>
+                <option value="QRIS">QRIS</option>
+                <option value="Transfer">Transfer</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="outline" onclick="resetFinancialFilters()">Reset</button>
+              <button class="success" onclick="exportFinancialReportExcel()">📥 Excel 4 Sheet</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="reportCards" class="stats-grid"></div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="card">
+            <h3>Ringkasan per Metode Pembayaran</h3>
+            <div id="paymentBreakdownTable" class="table-responsive"></div>
+          </div>
+          <div class="card">
+            <h3>Pendapatan per Menu</h3>
+            <div id="itemRevenueTable" class="table-responsive"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 style="margin:0;">Riwayat Transaksi</h3>
+              <small id="filteredCountBadge" style="color:var(--muted);">0 transaksi</small>
+            </div>
+            <button class="danger" onclick="adminGuard(() => resetDailyReports())">🗑️ Reset Laporan</button>
+          </div>
+          <div id="salesTable" class="table-responsive"></div>
+        </div>
+      </section>
+
+      <!-- HALAMAN 6: MANAJEMEN KASIR TENANT -->
+      <section id="users" class="page hidden">
+        <div id="addUserFormBox" class="card">
+          <h3>➕ Tambah Akun Kasir Baru (Firebase Authentication)</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end;">
+            <div class="field" style="margin:0;"><label>Nama Kasir</label><input type="text" id="newCashierName" placeholder="Nama lengkap kasir" /></div>
+            <div class="field" style="margin:0;"><label>Email Login Kasir</label><input type="email" id="newCashierEmail" placeholder="kasir1@restoran.com" /></div>
+            <div class="field" style="margin:0;"><label>Password (Min. 6 Karakter)</label><input type="password" id="newCashierPass" placeholder="Minimal 6 karakter" /></div>
+            <button id="btnCreateCashier" class="primary" onclick="addNewCashierFirebaseAuth()">+ Buat Akun Kasir</button>
+          </div>
+        </div>
+        <div id="userAdminNotice" class="error-box hidden">Hanya Administrator Restoran yang dapat menambahkan atau menonaktifkan akun kasir.</div>
+        <div class="card">
+          <h3>Daftar Staff &amp; Kasir Restoran</h3>
+          <div id="userTableWrap" class="table-responsive"></div>
+        </div>
+      </section>
+
+      <!-- HALAMAN 7: LOG AKTIVITAS -->
+      <section id="logs" class="page hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <select id="logTypeFilter" style="width:auto;" onchange="renderActivityLogs()">
+              <option value="ALL">Semua Kategori Log</option>
+              <option value="TRANSAKSI">Transaksi</option>
+              <option value="MEJA">Pesanan Meja</option>
+              <option value="MASTER">Master Data &amp; Profil</option>
+              <option value="AUTH">Login / Logout</option>
+              <option value="HAPUS">Penghapusan</option>
+            </select>
+            <button class="danger" onclick="adminGuard(() => clearActivityLogs())">Bersihkan Log</button>
+          </div>
+          <div id="activityLogTable" class="table-responsive"></div>
+        </div>
+      </section>
+
+      <!-- HALAMAN 8: PROFIL RESTORAN & BILLING VOUCHER -->
+      <section id="settings" class="page hidden">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
+          <div class="card">
+            <h3>🏪 Identitas &amp; Pajak Restoran (Struk &amp; QR Menu)</h3>
+            <div class="field"><label>Nama Restoran</label><input type="text" id="setRestoName" /></div>
+            <div class="field"><label>Alamat Restoran</label><input type="text" id="setRestoAddress" /></div>
+            <div class="field"><label>No. Telepon Restoran</label><input type="text" id="setRestoPhone" /></div>
+            <div class="field"><label>Pajak Restoran / PB1 (%)</label><input type="number" id="setRestoTax" min="0" max="100" /></div>
+            <button class="primary" style="width:100%;" onclick="adminGuard(() => saveRestoProfileSettings())">💾 Simpan Profil Restoran</button>
+          </div>
+
+          <div class="card">
+            <h3>🎟️ Status Langganan &amp; Redeem Kode Voucher</h3>
+            <p style="font-size:13px;">ID Tenant: <code id="settingsTenantIdText">-</code></p>
+            <p style="font-size:13px;">Status: <span id="settingsSubStatusBadge" class="badge-role role-admin">AKTIF</span></p>
+            <p style="font-size:13px;">Berlaku Hingga: <b id="settingsSubExpiryText">-</b></p>
+            <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+            <div class="field">
+              <label>Masukkan Kode Voucher Billing</label>
+              <input type="text" id="settingsVoucherCodeInput" placeholder="POS-30D-XXXXXX" style="text-transform:uppercase;font-weight:700;" />
+            </div>
+            <button class="success" style="width:100%;" onclick="redeemTenantVoucher('settingsVoucherCodeInput')">⚡ Perpanjang Masa Aktif</button>
+          </div>
+        </div>
+
+        <div id="adminHardResetSection" class="card" style="border-color:#fecaca;">
+          <h3 style="color:#dc2626;">⚠️ Reset Data Operasional Restoran</h3>
+          <p style="font-size:13px;color:#475569;">Menghapus seluruh riwayat transaksi, pesanan meja, dan log aktivitas untuk memulai pembukuan baru.</p>
+          <button class="danger" onclick="openHardResetModal()">Reset Data Operasional</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- FLOATING CART MOBILE -->
+  <div id="mobileCartFab" class="mobile-cart-fab empty-fab" onclick="document.getElementById('posCartPanel').scrollIntoView({behavior:'smooth'})">
+    <span id="fabItemText">🛒 0 Item</span>
+    <span id="fabTotalText">Rp 0 → Bayar</span>
+  </div>
+
+  <!-- MODAL PEMBAYARAN KASIR -->
+  <div id="paymentModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;">💳 Pembayaran Kasir</h3>
+        <button onclick="closePayment()">✕</button>
+      </div>
+      <div style="background:#eff6ff;padding:12px;border-radius:12px;text-align:center;margin:12px 0;">
+        <small>Total Tagihan</small>
+        <div id="payTotal" style="font-size:24px;font-weight:900;color:var(--primary);">Rp 0</div>
+      </div>
+
+      <label style="font-size:12.5px;font-weight:700;">Metode Pembayaran</label>
+      <div class="pay-methods">
+        <button class="selected" onclick="selectMethod('Tunai', this)">💵 Tunai</button>
+        <button onclick="selectMethod('QRIS', this)">📲 QRIS</button>
+        <button onclick="selectMethod('Transfer', this)">🏦 Transfer</button>
+      </div>
+
+      <div id="qrisDisplay" class="hidden" style="text-align:center;margin-bottom:12px;">
+        <div id="qrisModeBadgeModal"></div><br>
+        <img id="qrisImg" src="" alt="QRIS" style="width:210px;height:210px;border:1px solid var(--border);border-radius:10px;" />
+        <div id="noQrisNoticeModal" class="error-box hidden">QRIS belum diunggah di menu Master Menu &amp; QRIS.</div>
+      </div>
+
+      <div id="cashInputBox">
+        <div class="field">
+          <label>Uang Diterima (Rp)</label>
+          <input type="number" id="paid" placeholder="0" oninput="calcChange()" />
+        </div>
+        <div class="summary-row" style="font-weight:700;margin-bottom:10px;">
+          <span>Kembalian:</span>
+          <span id="change" style="color:var(--success);">Rp 0</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <div class="field" style="margin:0;">
+          <label>Ukuran Kertas Struk</label>
+          <select id="paperSizeModal" onchange="changePaperSize(this.value)">
+            <option value="58">58mm Thermal</option>
+            <option value="80">80mm Thermal</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Jalur Cetak</label>
+          <select id="printChannelModal" onchange="onPrintChannelChange(this.value)">
+            <option value="rawbt">RawBT Android</option>
+            <option value="bluetooth">Web Bluetooth</option>
+            <option value="browser">Browser / USB Print</option>
+          </select>
+        </div>
+      </div>
+      <small id="rawbtHintText" style="display:block;color:var(--muted);margin-bottom:10px;">Pastikan aplikasi RawBT aktif di latar belakang Android.</small>
+
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;">
+        <button class="outline" onclick="openReceiptPreview('cart')">👁️ Preview</button>
+        <button class="success" onclick="completePayment()">✅ Selesai &amp; Cetak</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CETAK ULANG STRUK -->
+  <div id="reprintModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;">🖨️ Cetak Ulang Struk</h3>
+        <button onclick="closeReprintModal()">✕</button>
+      </div>
+      <p id="reprintSaleInfo" style="font-size:13px;color:var(--muted);">-</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+        <div class="field" style="margin:0;">
+          <label>Kertas</label>
+          <select id="paperSizeReprint" onchange="changePaperSize(this.value)">
+            <option value="58">58mm</option>
+            <option value="80">80mm</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Jalur Cetak</label>
+          <select id="printChannelReprint" onchange="onPrintChannelChange(this.value)">
+            <option value="rawbt">RawBT Android</option>
+            <option value="bluetooth">Web Bluetooth</option>
+            <option value="browser">Browser / USB</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="outline" onclick="openReceiptPreview('reprint')">👁️ Preview</button>
+        <button class="primary" onclick="confirmReprintNow()">🖨️ Cetak Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PREVIEW STRUK -->
+  <div id="receiptPreviewModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;">👁️ Preview Struk Thermal</h3>
+        <button onclick="closeReceiptPreview()">✕</button>
+      </div>
+      <small id="previewPaperInfo" style="display:block;color:var(--muted);margin-bottom:10px;">-</small>
+      <div id="receiptPreviewBody" class="receipt-preview-sheet paper-58"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+        <button class="outline" onclick="closeReceiptPreview()">Tutup</button>
+        <button class="success" onclick="confirmActionFromPreview()">🖨️ Cetak Struk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH MENU BARU -->
+  <div id="addProductModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;">➕ Tambah Menu Baru</h3>
+        <button onclick="closeAddProductModal()">✕</button>
+      </div>
+      <div class="field" style="margin-top:10px;"><label>Nama Menu</label><input type="text" id="newProdName" placeholder="Contoh: Ayam Geprek" /></div>
+      <div class="field"><label>Kategori</label><input type="text" id="newProdCat" value="Makanan" placeholder="Makanan / Minuman / Pelengkap" /></div>
+      <div class="field"><label>Harga Jual (Rp)</label><input type="number" id="newProdPrice" placeholder="25000" /></div>
+      <div class="field"><label>Stok Awal</label><input type="number" id="newProdStock" value="30" /></div>
+      <div class="field">
+        <label>Foto Menu (Opsional)</label>
+        <input type="file" id="newProdImageFile" accept="image/*" onchange="previewNewProductImage(event)" />
+      </div>
+      <div id="newProdImgPreviewBox" class="hidden" style="margin-bottom:10px;text-align:center;">
+        <img id="newProdImgPreview" src="" style="width:110px;height:110px;object-fit:cover;border-radius:10px;" />
+      </div>
+      <button class="primary" style="width:100%;" onclick="saveNewProductFromModal()">💾 Simpan Menu</button>
+    </div>
+  </div>
+
+  <!-- MODAL QR CODE MEJA -->
+  <div id="tableQrModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:560px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 id="tableQrModalTitle" style="margin:0;">📱 QR Code Meja</h3>
+        <button onclick="closeTableQrModal()">✕</button>
+      </div>
+      <div id="tableQrCardsContainer" style="display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:14px;"></div>
+      <button class="primary" style="width:100%;" onclick="printTableQrBatch()">🖨️ Cetak Kartu QR Meja</button>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI HARD RESET -->
+  <div id="hardResetModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 style="color:#dc2626;margin-top:0;">⚠️ Konfirmasi Reset Data Operasional</h3>
+      <p style="font-size:13px;">Ketik kata <b>RESET</b> di bawah ini untuk menghapus seluruh riwayat transaksi, pesanan meja, dan log aktivitas restoran ini.</p>
+      <div class="field">
+        <input type="text" id="hardResetConfirmInput" placeholder="Ketik RESET" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="outline" onclick="closeHardResetModal()">Batal</button>
+        <button class="danger" onclick="executeTenantReset()">Ya, Reset Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AREA CETAK TERSEMBUNYI -->
+  <div id="receipt-print"></div>
+  <div id="qr-batch-print-area"></div>
+  <div id="qr-hidden-generator" style="display:none;"></div>
 <script>
 // =========================================================
 // KONFIGURASI FIREBASE & MULTI-TENANT STATE
