@@ -21,7 +21,7 @@ body{font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
 .login-card input{width:100%;padding:12px;margin:8px 0;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;}
 .login-card button{width:100%;padding:13px;background:#2563eb;color:#fff;border:0;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:10px;font-size:15px;}
 
-/* Banner Notifikasi QRIS Masuk Realtime (MacroDroid -> Firebase) */
+/* Banner Notifikasi Pembayaran Masuk & Transaksi Selesai Realtime */
 #qrisLiveBanner{
   position:fixed;
   top:14px;
@@ -42,6 +42,11 @@ body{font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
   gap:12px;
   animation:qrisPopIn 0.3s ease-out;
 }
+#qrisLiveBanner.banner-transfer{
+  background:linear-gradient(135deg,#0369a1,#0284c7);
+  border-color:#bae6fd;
+  box-shadow:0 14px 35px rgba(3,105,161,0.45);
+}
 @keyframes qrisPopIn{
   0%{opacity:0;transform:translate(-50%,-20px) scale(0.95);}
   100%{opacity:1;transform:translate(-50%,0) scale(1);}
@@ -52,6 +57,7 @@ body{font-family:Inter,Arial,sans-serif;background:#f5f7fb;color:#172033}
 .qris-banner-actions{display:flex;flex-direction:column;gap:6px;flex-shrink:0}
 .qris-banner-btn{border:0;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .qris-banner-btn.confirm{background:#fff;color:#15803d}
+#qrisLiveBanner.banner-transfer .qris-banner-btn.confirm{color:#0369a1}
 .qris-banner-btn.close{background:rgba(255,255,255,0.2);color:#fff}
 
 /* Sidebar Desktop */
@@ -286,8 +292,6 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
 .receipt-note { font-size: 10.5px; font-style: italic; margin: 4px 0; }
 .receipt-qris { text-align: center; margin: 6px 0; }
 .receipt-qris img { width: 135px; height: 135px; object-fit: contain; }
-.receipt-qr-end { text-align: center; margin-top: 8px; }
-.receipt-qr-end img, .receipt-qr-end canvas { display: inline-block; margin: 4px auto; width: 96px; height: 96px; }
 .receipt-footer { text-align: center; margin-top: 6px; font-size: 10px; }
 
 /* =========================================================
@@ -370,7 +374,7 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
   .emoji{font-size:26px}
   .product h3{font-size:13.5px;margin:6px 0 2px}
   .price{font-size:13.5px;padding-top:6px}
-  .cart{min-height:auto}
+  .cart{min-height:auto;padding-bottom:74px}
 
   .table-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .table-card{padding:12px}
@@ -413,6 +417,7 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
     font-size:13.5px;
     cursor:pointer;
   }
+  .mobile-cart-fab:active{transform:scale(0.98);background:#15803d}
   .mobile-cart-fab.empty-fab{display:none}
 }
 
@@ -425,11 +430,11 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
 </head>
 <body>
 
-<!-- BANNER NOTIFIKASI QRIS GOPAY MASUK REALTIME (DARI MACRODROID HP ADMIN) -->
+<!-- BANNER NOTIFIKASI PEMBAYARAN MASUK & TRANSAKSI SELESAI REALTIME -->
 <div id="qrisLiveBanner" class="hidden">
   <div class="qris-banner-content">
-    <b id="qrisBannerTitle">💰 Pembayaran QRIS Diterima!</b>
-    <p id="qrisBannerBody">Notifikasi masuk dari GoPay Merchant</p>
+    <b id="qrisBannerTitle">💰 Pembayaran Diterima!</b>
+    <p id="qrisBannerBody">Notifikasi masuk</p>
   </div>
   <div class="qris-banner-actions">
     <button id="qrisBannerConfirmBtn" class="qris-banner-btn confirm hidden" onclick="confirmFromLiveBanner()">✓ Cetak Struk</button>
@@ -528,7 +533,7 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
         <p id="clock"></p>
       </div>
       <div class="header-right-tools">
-        <button class="sound-test-btn" onclick="testQrisNotifSound()" title="Aktifkan & tes suara notifikasi QRIS">🔔 Tes Suara</button>
+        <button class="sound-test-btn" onclick="testQrisNotifSound()" title="Aktifkan & tes suara notifikasi pembayaran">🔔 Tes Suara</button>
         <span id="cloudStatusBadge" class="net-pill">● Menghubungkan</span>
       </div>
     </header>
@@ -805,10 +810,10 @@ header p{margin:4px 0 0;color:#7b8799;font-size:13px}
   </main>
 </div>
 
-<!-- TOMBOL KERANJANG MELAYANG KHUSUS MOBILE -->
-<div id="mobileCartFab" class="mobile-cart-fab empty-fab" onclick="scrollToCartMobile()">
+<!-- TOMBOL KERANJANG MELAYANG KHUSUS MOBILE (LANGSUNG BAYAR) -->
+<div id="mobileCartFab" class="mobile-cart-fab empty-fab" onclick="openPayment()">
   <span id="fabItemText">🛒 0 Item</span>
-  <span id="fabTotalText">Rp0 → Lihat Pesanan</span>
+  <span id="fabTotalText">Rp0 → Bayar</span>
 </div>
 
 <!-- MODAL PEMBAYARAN & PENGATURAN PRINT -->
@@ -1056,9 +1061,13 @@ let pendingNewProductImage = null;
 let pendingReprintSaleId = null;
 let previewSourceContext = "cart";
 
-// State Notifikasi QRIS Realtime (MacroDroid -> Firebase)
+// State Notifikasi Pembayaran Realtime (QRIS, Transfer Bank, & Transaksi Selesai)
 const QRIS_SEEN_KEY = "samakita_last_qris_notif_sig";
+const TRANSFER_SEEN_KEY = "samakita_last_transfer_notif_sig";
+const TRX_SEEN_KEY = "samakita_last_trx_notif_sig";
 let lastSeenQrisSig = localStorage.getItem(QRIS_SEEN_KEY) || "";
+let lastSeenTransferSig = localStorage.getItem(TRANSFER_SEEN_KEY) || "";
+let lastSeenTrxSig = localStorage.getItem(TRX_SEEN_KEY) || "";
 let qrisBannerTimer = null;
 
 // State Bluetooth Printer (Web Bluetooth ESC/POS)
@@ -1066,6 +1075,20 @@ let btDevice = null;
 let btCharacteristic = null;
 
 const rp = n => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
+
+function formatRupiahForSpeech(amount) {
+  const num = Math.round(Number(amount || 0));
+  if (isNaN(num) || num <= 0) return "";
+  return `${num} rupiah`;
+}
+
+function extractSpeechAmountFromText(text) {
+  const match = String(text || "").match(/(?:Rp|IDR)\s?([\d.,]+)/i);
+  if (!match) return "";
+  const cleanDigits = match[1].replace(/,\d{2}$/, "").replace(/[.,]/g, "");
+  const parsed = parseInt(cleanDigits, 10);
+  return !isNaN(parsed) && parsed > 0 ? `${parsed} rupiah` : "";
+}
 
 // ==========================================
 // KONVERSI QRIS STATIS -> QRIS DINAMIS (EMVCo MPM + CRC-16)
@@ -1205,7 +1228,7 @@ function generateCustomQrDataUrl(text, sizePx = 220) {
 }
 
 // ==========================================
-// SISTEM NOTIFIKASI SUARA & BANNER QRIS MASUK (MACRODROID)
+// SISTEM NOTIFIKASI SUARA & BANNER PEMBAYARAN (TUNAI / TRANSFER / QRIS)
 // ==========================================
 function playChimeAndSpeak(spokenText) {
   try {
@@ -1248,11 +1271,15 @@ function playChimeAndSpeak(spokenText) {
 }
 
 function testQrisNotifSound() {
-  showQrisLiveBanner("🔔 Tes Suara Notifikasi Aktif", "Perangkat kasir/dapur siap menerima notifikasi QRIS GoPay secara realtime.");
-  playChimeAndSpeak("Tes suara notifikasi pembayaran QRIS Rumah Makan Samakita aktif.");
+  showQrisLiveBanner(
+    "🔔 Tes Suara Notifikasi Aktif",
+    "Notifikasi suara & banner untuk Tunai, Transfer Bank, dan QRIS siap digunakan.",
+    "success"
+  );
+  playChimeAndSpeak("Tes suara notifikasi pembayaran Tunai, Transfer, dan QRIS Rumah Makan Samakita aktif.");
 }
 
-function showQrisLiveBanner(title, message) {
+function showQrisLiveBanner(title, message, variant = "qris") {
   const banner = document.getElementById("qrisLiveBanner");
   const titleEl = document.getElementById("qrisBannerTitle");
   const bodyEl = document.getElementById("qrisBannerBody");
@@ -1262,8 +1289,19 @@ function showQrisLiveBanner(title, message) {
   titleEl.textContent = title;
   bodyEl.textContent = message;
 
+  banner.classList.remove("banner-transfer");
+  if (variant === "transfer") {
+    banner.classList.add("banner-transfer");
+  }
+
   const payModalOpen = !document.getElementById("paymentModal").classList.contains("hidden");
-  if (payModalOpen && method.includes("QRIS") && db.cart.length > 0) {
+  const canQuickConfirm =
+    payModalOpen &&
+    db.cart.length > 0 &&
+    ((variant === "qris" && method.includes("QRIS")) ||
+     (variant === "transfer" && method === "Transfer"));
+
+  if (canQuickConfirm) {
     confirmBtn.classList.remove("hidden");
   } else {
     confirmBtn.classList.add("hidden");
@@ -1273,7 +1311,7 @@ function showQrisLiveBanner(title, message) {
   if (qrisBannerTimer) clearTimeout(qrisBannerTimer);
   qrisBannerTimer = setTimeout(() => {
     banner.classList.add("hidden");
-  }, 22000);
+  }, variant === "success" ? 9000 : 22000);
 }
 
 function dismissQrisBanner() {
@@ -1286,26 +1324,70 @@ function confirmFromLiveBanner() {
   completePayment();
 }
 
-function handleIncomingQrisWebhook(data) {
+function handleIncomingPaymentWebhook(data, channelType = "qris") {
   if (!data || typeof data !== "object") return;
-  const rawTitle = String(data.title || "Pembayaran QRIS Diterima").trim();
+  const isTransfer = channelType === "transfer";
+  const defaultTitle = isTransfer ? "Transfer Bank Diterima" : "Pembayaran QRIS Diterima";
+  const rawTitle = String(data.title || defaultTitle).trim();
   const rawText = String(data.text || data.message || "").trim();
   const rawTime = String(data.ts || data.time || "").trim();
   if (!rawText && !rawTitle) return;
 
   const sig = `${rawTitle}|${rawText}|${rawTime}`;
-  if (sig === lastSeenQrisSig) return;
-  lastSeenQrisSig = sig;
-  localStorage.setItem(QRIS_SEEN_KEY, sig);
+  if (isTransfer) {
+    if (sig === lastSeenTransferSig) return;
+    lastSeenTransferSig = sig;
+    localStorage.setItem(TRANSFER_SEEN_KEY, sig);
+  } else {
+    if (sig === lastSeenQrisSig) return;
+    lastSeenQrisSig = sig;
+    localStorage.setItem(QRIS_SEEN_KEY, sig);
+  }
 
-  const amountMatch = rawText.match(/Rp\s?[\d.,]+/i);
-  const spokenAmount = amountMatch ? amountMatch[0].replace(/\./g, "") : "";
-  const speechMsg = spokenAmount
-    ? `Pembayaran QRIS diterima sebesar ${spokenAmount}`
-    : `Pembayaran QRIS GoPay diterima. ${rawText}`;
+  const spokenAmount = extractSpeechAmountFromText(rawText);
+  const speechMsg = isTransfer
+    ? (spokenAmount ? `Transfer bank diterima sebesar ${spokenAmount}` : `Transfer bank diterima. ${rawText}`)
+    : (spokenAmount ? `Pembayaran QRIS diterima sebesar ${spokenAmount}` : `Pembayaran QRIS GoPay diterima. ${rawText}`);
 
-  showQrisLiveBanner(`💰 ${rawTitle}`, rawText || "Dana masuk ke rekening GoPay Merchant.");
+  const bannerIcon = isTransfer ? "🏦" : "💰";
+  const fallbackBody = isTransfer ? "Dana transfer masuk ke rekening toko." : "Dana masuk ke rekening GoPay Merchant.";
+
+  showQrisLiveBanner(`${bannerIcon} ${rawTitle}`, rawText || fallbackBody, channelType);
   playChimeAndSpeak(speechMsg);
+}
+
+function notifyCompletedTransaction(saleData, isRemote = false) {
+  if (!saleData || !saleData.id) return;
+  const sig = String(saleData.id);
+  if (sig === lastSeenTrxSig) return;
+  lastSeenTrxSig = sig;
+  localStorage.setItem(TRX_SEEN_KEY, sig);
+
+  const methodLabel = saleData.method || "Tunai";
+  const methodSpoken = methodLabel.includes("QRIS") ? "QRIS" : methodLabel;
+  const tableLabel = `Meja ${String(saleData.table || 1).padStart(2, "0")}`;
+  const changeNote = methodLabel === "Tunai" && Number(saleData.change || 0) > 0
+    ? ` · Kembali ${rp(saleData.change)}`
+    : "";
+
+  const bannerTitle = `✅ Pembayaran ${methodLabel} Berhasil!`;
+  const bannerBody = `${tableLabel} · Total ${rp(saleData.total)}${changeNote} (${saleData.kasir || "Kasir"})`;
+  const speechText = `Pembayaran ${methodSpoken} meja ${saleData.table} sebesar ${formatRupiahForSpeech(saleData.total)} berhasil.`;
+
+  showQrisLiveBanner(bannerTitle, bannerBody, "success");
+  playChimeAndSpeak(speechText);
+
+  if (!isRemote && isFirebaseConnected && fbDb) {
+    fbDb.ref("pos_last_trx_notif").set({
+      id: saleData.id,
+      table: saleData.table,
+      method: saleData.method,
+      total: saleData.total,
+      change: saleData.change || 0,
+      kasir: saleData.kasir || "Kasir",
+      ts: Date.now()
+    }).catch(err => console.warn("Firebase trx notif broadcast error:", err));
+  }
 }
 
 // Format Tanggal ddmmyy (contoh: 081226)
@@ -1429,7 +1511,40 @@ if (isFirebaseConnected && fbDb) {
       }
       return;
     }
-    handleIncomingQrisWebhook(val);
+    handleIncomingPaymentWebhook(val, "qris");
+  });
+
+  // Listener Realtime Notifikasi Transfer Bank dari MacroDroid HP Admin
+  let isInitialTransferSnap = true;
+  fbDb.ref("pos_transfer_notif").on("value", (snap) => {
+    const val = snap.val();
+    if (!val) return;
+    if (isInitialTransferSnap) {
+      isInitialTransferSnap = false;
+      const initSig = `${val.title || "Transfer Bank Diterima"}|${val.text || val.message || ""}|${val.ts || val.time || ""}`;
+      if (!lastSeenTransferSig) {
+        lastSeenTransferSig = initSig;
+        localStorage.setItem(TRANSFER_SEEN_KEY, initSig);
+      }
+      return;
+    }
+    handleIncomingPaymentWebhook(val, "transfer");
+  });
+
+  // Listener Realtime Siaran Transaksi Lunas Antar Perangkat (Kasir / Dapur)
+  let isInitialTrxNotifSnap = true;
+  fbDb.ref("pos_last_trx_notif").on("value", (snap) => {
+    const val = snap.val();
+    if (!val || !val.id) return;
+    if (isInitialTrxNotifSnap) {
+      isInitialTrxNotifSnap = false;
+      if (!lastSeenTrxSig) {
+        lastSeenTrxSig = String(val.id);
+        localStorage.setItem(TRX_SEEN_KEY, lastSeenTrxSig);
+      }
+      return;
+    }
+    notifyCompletedTransaction(val, true);
   });
 
   fbDb.ref("pos_master").on("value", (snap) => {
@@ -1903,13 +2018,6 @@ function updateMobileCartFab() {
     document.getElementById("fabTotalText").textContent = `${rp(getCartTotal())} → Bayar`;
   } else {
     fab.classList.add("empty-fab");
-  }
-}
-
-function scrollToCartMobile() {
-  const cartEl = document.getElementById("cartSection");
-  if (cartEl) {
-    cartEl.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
 
@@ -2750,13 +2858,13 @@ function exportFinancialReportExcel() {
     const ratio = r.qty / maxChartQty;
     const filledBlocks = r.qty === 0 ? 1 : Math.max(2, Math.round(ratio * chartBarMaxChars));
     const barBlocks = "█".repeat(filledBlocks);
-    let barColor = "#dc2626"; // Kurang laku / 0
+    let barColor = "#dc2626";
     let statusLabel = "Kurang Laku";
     if (r.qty > 0 && r.qty >= avgChartQty) {
-      barColor = "#16a34a"; // Laris tinggi
+      barColor = "#16a34a";
       statusLabel = "Laris Tinggi";
     } else if (r.qty > 0) {
-      barColor = "#d97706"; // Sedang
+      barColor = "#d97706";
       statusLabel = "Sedang";
     }
     const sharePct = stats.totalItems > 0 ? ((r.qty / stats.totalItems) * 100).toFixed(1) + "%" : "0.0%";
@@ -3099,6 +3207,9 @@ async function completePayment() {
     `Meja ${String(tableNum).padStart(2, "0")} | ${method} | Total ${rp(total)} (${itemsText})`
   );
 
+  // Tampilkan notifikasi banner & suara lunas untuk semua metode (Tunai, Transfer, QRIS)
+  notifyCompletedTransaction(saleData, false);
+
   await printThermalReceipt(saleData);
 
   db.cart = [];
@@ -3106,28 +3217,19 @@ async function completePayment() {
   closePayment(); renderAll();
 }
 
-function buildReceiptQrPayload(sale) {
-  const tgl = new Date(sale.time).toLocaleString("id-ID");
-  return `RM SAMAKITA|${sale.id}|Meja:${String(sale.table).padStart(2,'0')}|Total:${sale.total}|${sale.method}|${tgl}`;
-}
-
-function generateQrDataUrl(text) {
-  return generateCustomQrDataUrl(text, 120);
-}
-
 // ==========================================
 // RENDER HTML STRUK THERMAL (UNTUK PREVIEW & PRINT BROWSER)
+// QR HANYA MUNCUL SAAT PEMBAYARAN QRIS
 // ==========================================
 async function buildReceiptHtmlMarkup(sale) {
   const taxRate = db.taxPercent !== undefined ? db.taxPercent : 10;
-  const qrPayload = buildReceiptQrPayload(sale);
-  const endQrDataUrl = await generateQrDataUrl(qrPayload);
+  const isQrisMethod = sale.method && sale.method.includes("QRIS");
 
   let qrisPrintImgSrc = db.qrisImage || "";
-  const dynQris = sale.dynamicQris || ((sale.method.includes("QRIS") && db.qrisPayload && db.qrisPayload.startsWith("000201"))
+  const dynQris = sale.dynamicQris || ((isQrisMethod && db.qrisPayload && db.qrisPayload.startsWith("000201"))
     ? buildDynamicQrisString(db.qrisPayload, sale.total)
     : "");
-  if (sale.method.includes("QRIS") && dynQris) {
+  if (isQrisMethod && dynQris) {
     const dynUrl = await generateCustomQrDataUrl(dynQris, 180);
     if (dynUrl) qrisPrintImgSrc = dynUrl;
   }
@@ -3135,8 +3237,8 @@ async function buildReceiptHtmlMarkup(sale) {
   return `
     <div class="receipt-header">
       <h3>RUMAH MAKAN SAMAKITA</h3>
-      <div class="sub">Jl. Jend. A. Yani RT.12c No. 006 Kel. Nanga Bulik Lamandau</div>
-      <div class="sub">Telp: 0852-5778-0991</div>
+      <div class="sub">Jl. Kuliner No. 88</div>
+      <div class="sub">Telp: 0812-3456-7890</div>
     </div>
     <div class="receipt-divider-double"></div>
     <div class="receipt-meta">
@@ -3163,18 +3265,13 @@ async function buildReceiptHtmlMarkup(sale) {
       <tr><td>Kembalian</td><td class="num">${rp(sale.change)}</td></tr>
     </table>
     <div class="receipt-divider-double"></div>
-    ${(sale.method.includes("QRIS") && qrisPrintImgSrc) ? `
+    ${(isQrisMethod && qrisPrintImgSrc) ? `
       <div class="receipt-qris">
         <div><b>${dynQris ? `Scan QRIS Bayar (${rp(sale.total)}):` : "Scan QRIS Pembayaran:"}</b></div>
         <img src="${qrisPrintImgSrc}" alt="QRIS Toko">
       </div>
       <div class="receipt-divider"></div>
     ` : ""}
-    <div class="receipt-qr-end">
-      <div style="font-size:10px;font-weight:700;">KODE QR STRUK TRANSAKSI</div>
-      ${endQrDataUrl ? `<img src="${endQrDataUrl}" alt="QR Struk">` : ""}
-      <div style="font-size:9px;color:#333;">${sale.id}</div>
-    </div>
     <div class="receipt-footer">
       <div>Terima Kasih Atas Kunjungan Anda!</div>
       <div>~ Selamat Menikmati ~</div>
@@ -3271,7 +3368,7 @@ function buildEscPosBinaryPayload(sale) {
   pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]);
   pushText("RUMAH MAKAN SAMAKITA\n");
   pushBytes([0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]);
-  pushText("Jl. Jend. A. Yani RT.12c No. 006 Kel. Nanga Bulik Lamandau\n");
+  pushText("Jl. Kuliner No. 88\n");
   pushText(lineEq);
 
   pushBytes([0x1B, 0x61, 0x00]);
@@ -3299,25 +3396,31 @@ function buildEscPosBinaryPayload(sale) {
   pushText(formatEscPosLine("Kembalian", rp(sale.change), cols));
   pushText(lineEq);
 
-  const dynQris = sale.dynamicQris || ((sale.method.includes("QRIS") && db.qrisPayload && db.qrisPayload.startsWith("000201"))
+  // QR hanya dicetak pada ESC/POS jika pembayaran menggunakan QRIS
+  const isQrisMethod = sale.method && sale.method.includes("QRIS");
+  const dynQris = sale.dynamicQris || ((isQrisMethod && db.qrisPayload && db.qrisPayload.startsWith("000201"))
     ? buildDynamicQrisString(db.qrisPayload, sale.total)
     : "");
-  const qrPayload = dynQris || buildReceiptQrPayload(sale);
-  const qrBytes = encoder.encode(qrPayload);
-  const storeLen = qrBytes.length + 3;
-  const pL = storeLen & 0xFF;
-  const pH = (storeLen >> 8) & 0xFF;
 
   pushBytes([0x1B, 0x61, 0x01]);
-  pushText(dynQris ? `Scan QRIS Bayar (${rp(sale.total)}):\n` : "Scan Kode QR Transaksi:\n");
-  pushBytes([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]);
-  pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, size === "80" ? 0x05 : 0x04]);
-  pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31]);
-  pushBytes([0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30]);
-  chunks.push(qrBytes);
-  pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]);
 
-  pushText("\nTerima Kasih Atas Kunjungan Anda!\n");
+  if (isQrisMethod && dynQris) {
+    const qrBytes = encoder.encode(dynQris);
+    const storeLen = qrBytes.length + 3;
+    const pL = storeLen & 0xFF;
+    const pH = (storeLen >> 8) & 0xFF;
+
+    pushText(`Scan QRIS Bayar (${rp(sale.total)}):\n`);
+    pushBytes([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]);
+    pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, size === "80" ? 0x05 : 0x04]);
+    pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31]);
+    pushBytes([0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30]);
+    chunks.push(qrBytes);
+    pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]);
+    pushText("\n");
+  }
+
+  pushText("Terima Kasih Atas Kunjungan Anda!\n");
   pushText("Simpan struk ini sebagai bukti bayar\n\n\n\n");
   pushBytes([0x1D, 0x56, 0x42, 0x00]);
 
@@ -3454,7 +3557,9 @@ function executeHardResetWithPassword() {
       fbDb.ref("pos_master").remove(),
       fbDb.ref("pos_sales").remove(),
       fbDb.ref("pos_logs").remove(),
-      fbDb.ref("pos_qris_notif").remove()
+      fbDb.ref("pos_qris_notif").remove(),
+      fbDb.ref("pos_transfer_notif").remove(),
+      fbDb.ref("pos_last_trx_notif").remove()
     ]).finally(() => {
       alert("Hard Reset selesai. Aplikasi akan dimuat ulang ke pengaturan awal.");
       location.reload();
