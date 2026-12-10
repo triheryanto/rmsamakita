@@ -453,7 +453,7 @@
       border-radius: 999px;
       overflow: hidden;
     }
-    .candle-body { height: 100%; border-radius: 999px; }
+    .candle-body { height: 100%; border-radius: 999px; position: relative; z-index: 1; }
     .candle-bull { background: #10b981; }
     .candle-mid { background: #3b82f6; }
     .candle-bear { background: #cbd5e1; }
@@ -845,11 +845,13 @@
       <div style="font-size:42px;margin-bottom:8px;">⏳</div>
       <h2 style="margin:0 0 8px;color:#dc2626;">Masa Aktif Langganan Habis</h2>
       <p id="expiredTenantInfoText" style="font-size:13.5px;color:#475569;margin-bottom:16px;"></p>
-      <div class="field" style="text-align:left;">
-        <label>Masukkan Kode Voucher Perpanjangan</label>
-        <input type="text" id="expiredVoucherCodeInput" placeholder="Contoh: POS-30D-XXXXXX" style="text-transform:uppercase;font-weight:700;" />
+      <div id="expiredVoucherFormWrap">
+        <div class="field" style="text-align:left;">
+          <label>Masukkan Kode Voucher Perpanjangan</label>
+          <input type="text" id="expiredVoucherCodeInput" placeholder="Contoh: POS-30D-XXXXXX" style="text-transform:uppercase;font-weight:700;" />
+        </div>
+        <button class="primary" style="width:100%;margin-bottom:8px;" onclick="redeemTenantVoucher('expiredVoucherCodeInput')">🔓 Aktivasi Voucher Sekarang</button>
       </div>
-      <button class="primary" style="width:100%;margin-bottom:8px;" onclick="redeemTenantVoucher('expiredVoucherCodeInput')">🔓 Aktivasi Voucher Sekarang</button>
       <button class="outline" style="width:100%;" onclick="logout()">Keluar Akun</button>
     </div>
   </div>
@@ -964,7 +966,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="outline" onclick="openAllTablesQrModal()">🖨️ Cetak Semua QR Meja</button>
-            <button class="primary" onclick="addTable()">+ Tambah Meja</button>
+            <button class="primary" onclick="adminGuard(() => addTable())">+ Tambah Meja</button>
           </div>
         </div>
         <div id="tableGrid" class="table-grid"></div>
@@ -1135,19 +1137,21 @@
             <p style="font-size:13px;">ID Tenant: <code id="settingsTenantIdText">-</code></p>
             <p style="font-size:13px;">Status: <span id="settingsSubStatusBadge" class="badge-role role-admin">AKTIF</span></p>
             <p style="font-size:13px;">Berlaku Hingga: <b id="settingsSubExpiryText">-</b></p>
-            <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
-            <div class="field">
-              <label>Masukkan Kode Voucher Billing</label>
-              <input type="text" id="settingsVoucherCodeInput" placeholder="POS-30D-XXXXXX" style="text-transform:uppercase;font-weight:700;" />
+            <div id="settingsVoucherFormWrap">
+              <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+              <div class="field">
+                <label>Masukkan Kode Voucher Billing (Khusus Admin Resto)</label>
+                <input type="text" id="settingsVoucherCodeInput" placeholder="POS-30D-XXXXXX" style="text-transform:uppercase;font-weight:700;" />
+              </div>
+              <button class="success" style="width:100%;" onclick="adminGuard(() => redeemTenantVoucher('settingsVoucherCodeInput'))">⚡ Perpanjang Masa Aktif</button>
             </div>
-            <button class="success" style="width:100%;" onclick="redeemTenantVoucher('settingsVoucherCodeInput')">⚡ Perpanjang Masa Aktif</button>
           </div>
         </div>
 
         <div id="adminHardResetSection" class="card" style="border-color:#fecaca;">
           <h3 style="color:#dc2626;">⚠️ Reset Data Operasional Restoran</h3>
           <p style="font-size:13px;color:#475569;">Menghapus seluruh riwayat transaksi, pesanan meja, dan log aktivitas untuk memulai pembukuan baru.</p>
-          <button class="danger" onclick="openHardResetModal()">Reset Data Operasional</button>
+          <button class="danger" onclick="adminGuard(() => openHardResetModal())">Reset Data Operasional</button>
         </div>
       </section>
     </main>
@@ -1181,7 +1185,7 @@
       <div id="qrisDisplay" class="hidden" style="text-align:center;margin-bottom:12px;">
         <div id="qrisModeBadgeModal"></div><br>
         <img id="qrisImg" src="" alt="QRIS" style="width:210px;height:210px;border:1px solid var(--border);border-radius:10px;" />
-        <div id="noQrisNoticeModal" class="error-box hidden">QRIS belum diunggah di menu Master Menu &amp; QRIS.</div>
+        <div id="noQrisNoticeModal" class="error-box hidden">QRIS belum diunggah di menu Menu &amp; Stok.</div>
       </div>
 
       <div id="cashInputBox">
@@ -1324,115 +1328,73 @@
   <div id="qr-hidden-generator" style="display:none;"></div>
 <script>
 // =========================================================
-// KONFIGURASI FIREBASE & MULTI-TENANT STATE
+// KONFIGURASI FIREBASE (ISI SESUAI PROYEK FIREBASE ANDA)
 // =========================================================
 const firebaseConfig = {
-  apiKey: "AIzaSyATNupK8X9ga1oHNLc6ei2ZTpH_ZoqTrsw",
-  authDomain: "pos-rm-samakita-b2168.firebaseapp.com",
-  databaseURL: "https://pos-rm-samakita-b2168-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "pos-rm-samakita-b2168",
-  storageBucket: "pos-rm-samakita-b2168.firebasestorage.app",
-  messagingSenderId: "125084694871",
-  appId: "1:125084694871:web:62c6c395d58a496f096612"
+  apiKey: "ISI_API_KEY_FIREBASE_ANDA",
+  authDomain: "ISI_AUTH_DOMAIN_ANDA.firebaseapp.com",
+  databaseURL: "https://ISI_DATABASE_URL_ANDA-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ISI_PROJECT_ID_ANDA",
+  storageBucket: "ISI_STORAGE_BUCKET_ANDA.appspot.com",
+  messagingSenderId: "ISI_MESSAGING_SENDER_ID",
+  appId: "ISI_APP_ID"
 };
 
-let isFirebaseConnected = false;
+let fbApp = null;
 let fbAuth = null;
 let fbDb = null;
-let secondaryAuthApp = null;
+let secondaryApp = null;
 let secondaryAuth = null;
+let isFirebaseConnected = false;
 
-try {
-  if (!firebase.apps.length) {
-    firebase.initializeApp(firebaseConfig);
+const isPlaceholderConfig = !firebaseConfig.apiKey || firebaseConfig.apiKey.includes("ISI_API_KEY");
+
+if (!isPlaceholderConfig && typeof firebase !== "undefined") {
+  try {
+    fbApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+    fbAuth = firebase.auth();
+    fbDb = firebase.database();
+
+    // Secondary Auth instance agar Admin/Superadmin bisa membuat akun user baru tanpa ter-logout
+    secondaryApp = firebase.apps.find(a => a.name === "SecondaryAuthWorker")
+      || firebase.initializeApp(firebaseConfig, "SecondaryAuthWorker");
+    secondaryAuth = secondaryApp.auth();
+    isFirebaseConnected = true;
+  } catch (err) {
+    console.error("Firebase init error:", err);
   }
-  fbAuth = firebase.auth();
-  fbDb = firebase.database();
-
-  // Secondary App khusus untuk mendaftarkan user baru (Admin Resto / Kasir)
-  // tanpa memutus sesi login Superadmin atau Admin yang sedang aktif
-  const existingSec = firebase.apps.find(a => a.name === "SecondaryUserCreator");
-  secondaryAuthApp = existingSec || firebase.initializeApp(firebaseConfig, "SecondaryUserCreator");
-  secondaryAuth = secondaryAuthApp.auth();
-
-  isFirebaseConnected = true;
-} catch (e) {
-  console.error("Firebase init error:", e);
 }
 
-// Default Template Data untuk Tenant Restoran Baru
-function createDefaultTenantData(profileOverride = {}) {
-  return {
-    profile: {
-      name: profileOverride.name || "Restoran Baru",
-      address: profileOverride.address || "Alamat Restoran Belum Diatur",
-      phone: profileOverride.phone || "-",
-      taxPercent: profileOverride.taxPercent !== undefined ? Number(profileOverride.taxPercent) : 10
-    },
-    subscription: {
-      expiresAt: profileOverride.expiresAt || (Date.now() + 30 * 86400000),
-      planLabel: profileOverride.planLabel || "Paket Aktif"
-    },
-    paperSize: "58",
-    printChannel: "rawbt",
-    qrisImage: null,
-    qrisPayload: "",
-    products: [
-      { id: 1, name: "Nasi Goreng Spesial", cat: "Makanan", price: 25000, stock: 40, available: true, emoji: "🍛", image: null },
-      { id: 2, name: "Ayam Bakar Madu", cat: "Makanan", price: 32000, stock: 35, available: true, emoji: "🍗", image: null },
-      { id: 3, name: "Mie Goreng Jawa", cat: "Makanan", price: 22000, stock: 35, available: true, emoji: "🍜", image: null },
-      { id: 4, name: "Sambal Terasi", cat: "Pelengkap", price: 5000, stock: 100, available: true, emoji: "🌶️", image: null },
-      { id: 5, name: "Nasi Putih", cat: "Pelengkap", price: 5000, stock: 100, available: true, emoji: "🍚", image: null },
-      { id: 6, name: "Es Teh Manis", cat: "Minuman", price: 6000, stock: 100, available: true, emoji: "🧋", image: null },
-      { id: 7, name: "Es Jeruk Segar", cat: "Minuman", price: 8000, stock: 80, available: true, emoji: "🍊", image: null },
-      { id: 8, name: "Air Mineral", cat: "Minuman", price: 5000, stock: 120, available: true, emoji: "💧", image: null }
-    ],
-    tables: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, status: "Kosong" })),
-    staffUsers: [],
-    sales: [],
-    logs: [],
-    tableOrders: {},
-    cart: []
-  };
-}
+// =========================================================
+// STATE GLOBAL & PARAMETER URL QR MEJA
+// =========================================================
+const urlParams = new URLSearchParams(window.location.search);
+const qrTenantParam = (urlParams.get("tenant") || "").trim();
+const qrTableParam = (urlParams.get("table") || "").trim();
+const isCustomerSelfOrderMode = Boolean(qrTenantParam && qrTableParam);
 
-let currentUser = null; // { uid, email, name, role: 'superadmin'|'admin'|'cashier', tenantId }
+let currentUser = null;
 let currentTenantId = null;
-let db = createDefaultTenantData();
+let isSuperadminUser = false;
 let activeTenantListeners = [];
+let db = null;
 
 let cat = "Semua";
 let method = "Tunai";
-let candlePeriod = "week";
-let pendingNewProductImage = null;
 let pendingReprintSaleId = null;
 let previewSourceContext = "cart";
+let pendingNewProductImage = null;
+let candlePeriod = "week";
 
-// State Mode Pelanggan Self-Order (?tenant=...&table=...)
-const urlParams = new URLSearchParams(window.location.search);
-const custTenantId = (urlParams.get("tenant") || "").trim();
-const custTableNum = parseInt(urlParams.get("table") || "0", 10);
-const isCustomerSelfOrderMode = Boolean(custTenantId && custTableNum > 0);
+let saTenantsCache = {};
+let saVouchersCache = {};
 
-let custPublicData = {
-  profile: { name: "Memuat Restoran...", address: "", phone: "", taxPercent: 10 },
-  products: [],
-  tableStatus: "Kosong"
-};
-let custCart = [];
-let custSelectedCat = "Semua";
-let custPrevAvailabilityMap = {};
-
-// State Superadmin
-let saTenantsMap = {};
-let saVouchersMap = {};
-
-// Helper Format Rupiah & Tanggal
-const rp = n => new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0
-}).format(Number(n || 0));
+// =========================================================
+// UTILITAS UMUM, ISOLASI CACHE & HAK AKSES ADMIN
+// =========================================================
+function rp(n) {
+  return "Rp " + Math.round(Number(n || 0)).toLocaleString("id-ID");
+}
 
 function formatDateDDMMYY(dateInput) {
   const d = dateInput ? new Date(dateInput) : new Date();
@@ -1440,270 +1402,267 @@ function formatDateDDMMYY(dateInput) {
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const yy = String(d.getFullYear()).slice(-2);
-  return `${dd}${mm}${yy}`;
+  return `${dd}-${mm}-${yy}`;
 }
 
 function getTenantCacheKey(tenantId) {
   return `cloudpos_tenant_isolated_v1_${tenantId}`;
 }
 
-function purgeOtherTenantCaches(keepTenantId) {
+function purgeOtherTenantCaches(activeTenantId) {
   try {
-    const keysToRemove = [];
-    for (let i = 0; i < localStorage.length; i++) {
+    const prefix = "cloudpos_tenant_isolated_v1_";
+    const keepKey = getTenantCacheKey(activeTenantId);
+    for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
-      if (k && k.startsWith("cloudpos_tenant_isolated_v1_") && k !== getTenantCacheKey(keepTenantId)) {
-        keysToRemove.push(k);
+      if (k && k.startsWith(prefix) && k !== keepKey) {
+        localStorage.removeItem(k);
       }
     }
-    keysToRemove.forEach(k => localStorage.removeItem(k));
-  } catch (e) {
-    console.warn("Cache cleanup error:", e);
-  }
+  } catch (e) {}
 }
 
-function adminGuard(callback) {
-  if (currentUser && (currentUser.role === "admin" || currentUser.role === "superadmin")) {
-    callback();
-  } else {
-    alert("Akses ditolak! Fitur ini hanya dapat digunakan oleh Administrator Restoran.");
+function createDefaultTenantData(overrides = {}) {
+  const expIso = overrides.expiresAt || new Date(Date.now() + 30 * 86400000).toISOString();
+  return {
+    profile: {
+      name: overrides.name || "Restoran Baru",
+      address: overrides.address || "-",
+      phone: overrides.phone || "-",
+      taxPercent: overrides.taxPercent !== undefined ? Number(overrides.taxPercent) : 10
+    },
+    subscription: {
+      expiresAt: expIso,
+      planLabel: overrides.planLabel || "Paket 30 Hari",
+      suspended: false
+    },
+    paperSize: "58",
+    printChannel: "rawbt",
+    qrisImage: null,
+    qrisPayload: "",
+    products: [
+      { id: 101, name: "Nasi Goreng Spesial", cat: "Makanan", price: 22000, stock: 30, available: true, emoji: "🍛", image: null },
+      { id: 102, name: "Ayam Bakar Madu", cat: "Makanan", price: 28000, stock: 25, available: true, emoji: "🍗", image: null },
+      { id: 103, name: "Es Teh Manis", cat: "Minuman", price: 6000, stock: 50, available: true, emoji: "🧋", image: null },
+      { id: 104, name: "Kopi Susu Gula Aren", cat: "Minuman", price: 15000, stock: 40, available: true, emoji: "☕", image: null }
+    ],
+    tables: Array.from({ length: 8 }, (_, idx) => ({ id: idx + 1, status: "Kosong" })),
+    staffUsers: overrides.staffUsers || [],
+    sales: [],
+    logs: [],
+    tableOrders: {},
+    cart: []
+  };
+}
+
+function adminGuard(fn) {
+  if (!currentUser || currentUser.role !== "admin") {
+    return alert("⛔ Akses ditolak! Fitur ini hanya dapat dijalankan oleh Administrator Restoran.");
   }
+  if (typeof fn === "function") fn();
 }
 
 // =========================================================
-// MODE 1: BROWSER MENU PELANGGAN SELF-ORDER VIA SCAN QR MEJA
+// MODE 1: PELANGGAN SELF-ORDER VIA SCAN QR MEJA
 // =========================================================
+let custMenuData = {
+  profile: { name: "Restoran", address: "-", phone: "-", taxPercent: 10 },
+  products: []
+};
+let custCategory = "Semua";
+let custCart = [];
+
 function initCustomerSelfOrderMode() {
   document.getElementById("loginOverlay").classList.add("hidden");
   document.getElementById("app").classList.add("hidden");
-  document.getElementById("mobileTopbar").classList.add("hidden");
   document.getElementById("superadminView").classList.add("hidden");
+  document.getElementById("mobileTopbar").classList.add("hidden");
   document.getElementById("customerOrderView").classList.remove("hidden");
 
-  const tableLabel = `MEJA ${String(custTableNum).padStart(2, "0")}`;
+  const tableLabel = `MEJA ${String(qrTableParam).padStart(2, "0")}`;
   document.getElementById("custTableBadge").textContent = tableLabel;
-  document.getElementById("custModalSubtitle").textContent = `Pesanan untuk ${tableLabel}`;
+  document.getElementById("custModalSubtitle").textContent = `Pesanan langsung untuk ${tableLabel}`;
 
   if (!isFirebaseConnected || !fbDb) {
-    document.getElementById("custRestoName").textContent = "Koneksi Terputus";
-    document.getElementById("custRestoAddress").textContent = "Pastikan koneksi internet HP Anda aktif lalu muat ulang halaman.";
+    document.getElementById("custRestoName").textContent = "Koneksi Firebase Belum Dikonfigurasi";
     return;
   }
 
-  // Listener Realtime Menu & Info Resto (Terisolasi ke custTenantId)
-  fbDb.ref(`tenants/${custTenantId}/public_menu`).on("value", (snap) => {
-    const data = snap.val();
-    if (!data) {
+  // 1. Listener Realtime Katalog Menu & Status Habis dari Kasir/Admin
+  fbDb.ref(`tenants/${qrTenantParam}/public_menu`).on("value", (snap) => {
+    const val = snap.val();
+    if (!val) {
       document.getElementById("custRestoName").textContent = "Restoran Tidak Ditemukan";
-      document.getElementById("custRestoAddress").textContent = "QR Meja tidak valid atau restoran belum aktif.";
+      document.getElementById("custRestoAddress").textContent = "Pastikan QR Code meja sesuai dengan restoran aktif.";
       return;
     }
 
-    const prof = data.profile || {};
-    custPublicData.profile = {
-      name: prof.name || "Restoran",
-      address: prof.address || "-",
-      phone: prof.phone || "-",
-      taxPercent: prof.taxPercent !== undefined ? Number(prof.taxPercent) : 10
-    };
+    custMenuData.profile = val.profile || { name: "Restoran", address: "-", phone: "-", taxPercent: 10 };
+    custMenuData.products = Array.isArray(val.products)
+      ? val.products
+      : (val.products ? Object.values(val.products) : []);
 
-    const rawProducts = Array.isArray(data.products)
-      ? data.products
-      : (data.products ? Object.values(data.products) : []);
-    custPublicData.products = rawProducts;
+    document.title = `${custMenuData.profile.name} — Pesan Meja ${qrTableParam}`;
+    document.getElementById("custRestoName").textContent = custMenuData.profile.name || "Restoran";
+    document.getElementById("custRestoAddress").textContent = custMenuData.profile.address || "";
+    document.getElementById("custRestoPhone").textContent =
+      custMenuData.profile.phone && custMenuData.profile.phone !== "-" ? `Telp: ${custMenuData.profile.phone}` : "";
 
-    document.title = `Menu ${custPublicData.profile.name} — ${tableLabel}`;
-    document.getElementById("custRestoName").textContent = custPublicData.profile.name;
-    document.getElementById("custRestoAddress").textContent = custPublicData.profile.address;
-    document.getElementById("custRestoPhone").textContent = `Telp: ${custPublicData.profile.phone}`;
-
-    // Deteksi Perubahan Stok / Menu Kosong Realtime dari Kasir atau Admin
-    const newlySoldOutNames = [];
-    rawProducts.forEach(p => {
-      const isAvail = p.available !== false && Number(p.stock || 0) > 0;
-      const wasAvail = custPrevAvailabilityMap[p.id];
-      if (wasAvail === true && !isAvail) {
-        newlySoldOutNames.push(p.name);
-      }
-      custPrevAvailabilityMap[p.id] = isAvail;
-    });
-
-    // Hapus otomatis item dari keranjang pelanggan jika baru saja habis
-    const removedFromCart = [];
-    custCart = custCart.filter(cItem => {
-      const prod = rawProducts.find(p => p.id === cItem.id);
-      const isAvail = prod && prod.available !== false && Number(prod.stock || 0) > 0;
-      if (!isAvail) {
-        removedFromCart.push(cItem.name);
+    // Cek realtime jika item di keranjang pelanggan tiba-tiba ditandai HABIS oleh kasir/admin
+    const removedNames = [];
+    custCart = custCart.filter(item => {
+      const latestProd = custMenuData.products.find(p => String(p.id) === String(item.id));
+      const stillAvail = latestProd && latestProd.available !== false && Number(latestProd.stock || 0) > 0;
+      if (!stillAvail) {
+        removedNames.push(item.name);
         return false;
       }
-      if (cItem.qty > Number(prod.stock)) {
-        cItem.qty = Number(prod.stock);
+      if (item.qty > Number(latestProd.stock)) {
+        item.qty = Number(latestProd.stock);
       }
-      cItem.price = Number(prod.price);
+      item.price = Number(latestProd.price);
       return true;
     });
 
-    if (newlySoldOutNames.length || removedFromCart.length) {
-      const alertBanner = document.getElementById("custStockAlertBanner");
-      const msgNames = [...new Set([...newlySoldOutNames, ...removedFromCart])].join(", ");
-      alertBanner.innerHTML = `
-        <b>⚠️ Pemberitahuan Dapur / Kasir (Realtime):</b><br>
-        Menu <b>${msgNames}</b> baru saja <b>habis / tidak tersedia</b> dan telah disesuaikan pada daftar menu Anda.
-      `;
+    const alertBanner = document.getElementById("custStockAlertBanner");
+    if (removedNames.length > 0) {
+      alertBanner.textContent = `⚠️ Pemberitahuan Dapur: Menu (${removedNames.join(", ")}) baru saja habis dan otomatis dihapus dari keranjang Anda.`;
       alertBanner.classList.remove("hidden");
-      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
 
-    renderCustomerCats();
     renderCustomerMenu();
     updateCustomerCartUI();
   });
 
-  // Listener Realtime Status Pesanan yang Sudah Dikirim dari Meja Ini
-  fbDb.ref(`tenants/${custTenantId}/table_orders/${custTableNum}/orders`).on("value", (snap) => {
-    const ordersObj = snap.val();
-    const listEl = document.getElementById("custActiveOrdersList");
-    if (!ordersObj) {
-      listEl.innerHTML = `<span style="color:#94a3b8;">Belum ada pesanan terkirim dari meja ini.</span>`;
+  // 2. Listener Realtime Status Pesanan Meja Ini
+  fbDb.ref(`tenants/${qrTenantParam}/table_orders/${qrTableParam}/orders`).on("value", (snap) => {
+    const ordersObj = snap.val() || {};
+    const list = Object.values(ordersObj);
+    const wrap = document.getElementById("custActiveOrdersList");
+    if (!list.length) {
+      wrap.innerHTML = `<span style="color:#64748b;">Belum ada pesanan dikirim dari meja ini. Silakan pilih menu di atas.</span>`;
       return;
     }
-    const orders = Object.values(ordersObj).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    listEl.innerHTML = orders.map(o => `
-      <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px;background:#f8fafc;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-          <b>${o.customerName ? `Pemesan: ${o.customerName}` : `Pesanan #${o.id.slice(-4)}`}</b>
-          <span style="background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">${o.status || "Terkirim ke Kasir"}</span>
+    wrap.innerHTML = list.map(o => `
+      <div style="border-bottom:1px dashed #cbd5e1;padding:8px 0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b>${o.customerName || "Tamu Meja " + qrTableParam}</b>
+          <span class="badge-role ${o.status === "Menunggu Kasir" ? "role-cashier" : "role-admin"}">${o.status}</span>
         </div>
-        <div style="font-size:12px;color:#334155;">
-          ${(o.items || []).map(i => `${i.name} (${i.qty}x)`).join(", ")}
-        </div>
-        <div style="font-size:12px;font-weight:700;color:#0f172a;margin-top:4px;">
-          Estimasi Total: ${rp(o.total)}
-        </div>
+        <div style="color:#334155;margin-top:3px;">${(o.items || []).map(i => `${i.name} × ${i.qty}`).join(", ")}</div>
+        ${o.note ? `<small style="color:#b45309;">Catatan: ${o.note}</small><br>` : ""}
+        <small style="font-weight:700;color:#059669;">Estimasi Total: ${rp(o.total)}</small>
       </div>
     `).join("");
   });
 }
 
-function renderCustomerCats() {
-  const cats = ["Semua", ...new Set((custPublicData.products || []).map(p => p.cat || "Menu"))];
-  document.getElementById("custCats").innerHTML = cats.map(c => `
-    <button class="chip ${custSelectedCat === c ? "active" : ""}" onclick="custSelectedCat='${c}';renderCustomerCats();renderCustomerMenu()">${c}</button>
-  `).join("");
-}
-
 function renderCustomerMenu() {
+  const prods = custMenuData.products || [];
+  const cats = ["Semua", ...new Set(prods.map(p => p.cat || "Menu"))];
+
+  document.getElementById("custCats").innerHTML = cats.map(c => `
+    <button class="chip ${custCategory === c ? "active" : ""}" onclick="custCategory='${c}';renderCustomerMenu()">${c}</button>
+  `).join("");
+
   const q = (document.getElementById("custSearch")?.value || "").toLowerCase();
-  const list = (custPublicData.products || []).filter(p =>
-    (custSelectedCat === "Semua" || (p.cat || "Menu") === custSelectedCat) &&
-    p.name.toLowerCase().includes(q)
+  const filtered = prods.filter(p =>
+    (custCategory === "Semua" || p.cat === custCategory) &&
+    (p.name || "").toLowerCase().includes(q)
   );
 
-  const grid = document.getElementById("custProductGrid");
-  if (!list.length) {
-    grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">Menu tidak ditemukan.</div>`;
-    return;
-  }
-
-  grid.innerHTML = list.map(p => {
+  document.getElementById("custProductGrid").innerHTML = filtered.map(p => {
     const isAvail = p.available !== false && Number(p.stock || 0) > 0;
-    const inCart = custCart.find(x => x.id === p.id);
-    const qty = inCart ? inCart.qty : 0;
-
+    const inCart = custCart.find(c => String(c.id) === String(p.id));
     return `
       <div class="cust-item-card ${!isAvail ? "out" : ""}">
-        ${!isAvail ? `<span class="sold-out-ribbon">HABIS / KOSONG</span>` : ""}
-        ${p.image ? `<img src="${p.image}" alt="${p.name}">` : `<div class="cust-item-emoji">${p.emoji || "🍽️"}</div>`}
-        <h3>${p.name}</h3>
-        <small style="color:#64748b;font-size:11.5px;">${p.cat || "Menu"} ${isAvail ? `· Tersedia (${p.stock})` : "· Stok Kosong"}</small>
-        <div class="c-price">${rp(p.price)}</div>
-        <div class="cust-qty-control">
+        ${!isAvail ? `<span class="sold-out-ribbon">HABIS</span>` : ""}
+        <div>
+          ${p.image ? `<img src="${p.image}" alt="${p.name}">` : `<div class="cust-item-emoji">${p.emoji || "🍽️"}</div>`}
+          <h3>${p.name}</h3>
+          <small style="color:#64748b;">${p.cat || "Menu"} ${isAvail ? `· Sisa ${p.stock}` : ""}</small>
+        </div>
+        <div>
+          <div class="c-price">${rp(p.price)}</div>
           ${!isAvail
-            ? `<button class="btn-add-cust" disabled style="background:#94a3b8;cursor:not-allowed;">Tidak Tersedia</button>`
-            : qty === 0
-              ? `<button class="btn-add-cust" onclick="updateCustCartQty(${p.id}, 1)">+ Pesan</button>`
-              : `<div class="cust-qty-stepper">
-                  <button onclick="updateCustCartQty(${p.id}, -1)">−</button>
-                  <span>${qty}</span>
-                  <button onclick="updateCustCartQty(${p.id}, 1)">+</button>
+            ? `<button disabled style="width:100%;opacity:0.6;cursor:not-allowed;">Stok Habis</button>`
+            : inCart
+              ? `<div class="cust-qty-stepper">
+                  <button onclick="updateCustomerCartQty(${p.id}, -1)">−</button>
+                  <b>${inCart.qty}</b>
+                  <button onclick="updateCustomerCartQty(${p.id}, 1)">+</button>
                 </div>`
+              : `<button class="btn-add-cust" onclick="addCustomerCartItem(${p.id})">+ Tambah</button>`
           }
         </div>
       </div>
     `;
-  }).join("");
+  }).join("") || `<div class="empty" style="grid-column:1/-1;">Menu tidak ditemukan.</div>`;
 }
 
-function updateCustCartQty(productId, delta) {
-  const prod = (custPublicData.products || []).find(p => p.id === productId);
-  if (!prod || prod.available === false || Number(prod.stock || 0) <= 0) {
-    return alert("Maaf, menu ini sedang habis / kosong.");
+function addCustomerCartItem(prodId) {
+  const p = custMenuData.products.find(x => String(x.id) === String(prodId));
+  if (!p || p.available === false || Number(p.stock || 0) <= 0) {
+    return alert("Maaf, stok menu ini baru saja habis.");
   }
-
-  const existing = custCart.find(x => x.id === productId);
-  if (existing) {
-    existing.qty += delta;
-    if (existing.qty > Number(prod.stock)) {
-      existing.qty = Number(prod.stock);
-      alert(`Maksimal stok tersedia untuk ${prod.name} adalah ${prod.stock} porsi.`);
-    }
-    if (existing.qty <= 0) {
-      custCart = custCart.filter(x => x.id !== productId);
-    }
-  } else if (delta > 0) {
-    custCart.push({
-      id: prod.id,
-      name: prod.name,
-      price: Number(prod.price),
-      qty: 1
-    });
+  const ex = custCart.find(c => String(c.id) === String(prodId));
+  if (ex) {
+    if (ex.qty + 1 > Number(p.stock)) return alert(`Stok tersisa hanya ${p.stock} porsi.`);
+    ex.qty++;
+  } else {
+    custCart.push({ id: p.id, name: p.name, price: Number(p.price), qty: 1 });
   }
-
   renderCustomerMenu();
   updateCustomerCartUI();
 }
 
+function updateCustomerCartQty(prodId, delta) {
+  const p = custMenuData.products.find(x => String(x.id) === String(prodId));
+  const ex = custCart.find(c => String(c.id) === String(prodId));
+  if (!ex) return;
+  ex.qty += delta;
+  if (p && ex.qty > Number(p.stock)) ex.qty = Number(p.stock);
+  if (ex.qty <= 0) custCart = custCart.filter(c => String(c.id) !== String(prodId));
+  renderCustomerMenu();
+  updateCustomerCartUI();
+  if (!document.getElementById("custCartModal").classList.contains("hidden")) {
+    renderCustomerModalCartList();
+  }
+}
+
 function getCustomerCartTotals() {
   const subtotal = custCart.reduce((s, x) => s + Number(x.price) * Number(x.qty), 0);
-  const taxRate = Number(custPublicData.profile.taxPercent || 0);
+  const taxRate = Number(custMenuData.profile?.taxPercent || 0);
   const tax = Math.round(subtotal * (taxRate / 100));
   return { subtotal, taxRate, tax, total: subtotal + tax };
 }
 
 function updateCustomerCartUI() {
   const totalQty = custCart.reduce((s, x) => s + x.qty, 0);
-  const { subtotal, taxRate, tax, total } = getCustomerCartTotals();
+  const { total } = getCustomerCartTotals();
   const bar = document.getElementById("custCartBar");
-
   if (totalQty > 0) {
     bar.classList.remove("hidden");
-    document.getElementById("custCartBarCount").textContent = `🛒 ${totalQty} Item Dipilih`;
+    document.getElementById("custCartBarCount").textContent = `🛒 ${totalQty} Item`;
     document.getElementById("custCartBarTotal").textContent = `Estimasi ${rp(total)} → Lihat & Pesan`;
   } else {
     bar.classList.add("hidden");
+    closeCustomerCartModal();
   }
+}
 
-  const listEl = document.getElementById("custCartItemsList");
-  if (listEl) {
-    listEl.innerHTML = custCart.length
-      ? custCart.map(item => `
-          <div class="cart-row">
-            <div class="top">
-              <span>${item.name}</span>
-              <span>${rp(item.price * item.qty)}</span>
-            </div>
-            <div class="qty">
-              <button onclick="updateCustCartQty(${item.id}, -1)">−</button>
-              <span>${item.qty}</span>
-              <button onclick="updateCustCartQty(${item.id}, 1)">+</button>
-              <small style="color:#64748b;">@ ${rp(item.price)}</small>
-            </div>
-          </div>
-        `).join("")
-      : `<div class="empty">Keranjang pesanan Anda masih kosong.</div>`;
-  }
-
+function renderCustomerModalCartList() {
+  const { subtotal, taxRate, tax, total } = getCustomerCartTotals();
+  document.getElementById("custCartItemsList").innerHTML = custCart.map(c => `
+    <div class="cart-row">
+      <div class="top"><span>${c.name}</span><span>${rp(c.price * c.qty)}</span></div>
+      <div class="qty">
+        <button onclick="updateCustomerCartQty(${c.id}, -1)">−</button>
+        <span>${c.qty}</span>
+        <button onclick="updateCustomerCartQty(${c.id}, 1)">+</button>
+      </div>
+    </div>
+  `).join("");
   document.getElementById("custEstSubtotal").textContent = rp(subtotal);
   document.getElementById("custEstTaxLabel").textContent = `Estimasi Pajak (${taxRate}%)`;
   document.getElementById("custEstTax").textContent = rp(tax);
@@ -1711,8 +1670,8 @@ function updateCustomerCartUI() {
 }
 
 function openCustomerCartModal() {
-  if (!custCart.length) return alert("Silakan pilih menu terlebih dahulu.");
-  updateCustomerCartUI();
+  if (!custCart.length) return;
+  renderCustomerModalCartList();
   document.getElementById("custCartModal").classList.remove("hidden");
 }
 
@@ -1721,23 +1680,23 @@ function closeCustomerCartModal() {
 }
 
 async function submitCustomerTableOrder() {
-  if (!custCart.length) return alert("Keranjang masih kosong.");
+  if (!custCart.length) return;
   const btn = document.getElementById("btnSubmitCustOrder");
   btn.disabled = true;
-  btn.textContent = "Mengirim Pesanan...";
+  btn.textContent = "Mengirim pesanan...";
 
   try {
-    const customerName = (document.getElementById("custCustomerName")?.value || "").trim();
-    const note = (document.getElementById("custOrderNote")?.value || "").trim();
-    const { subtotal, tax, total } = getCustomerCartTotals();
     const orderId = "ORD-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
+    const { subtotal, tax, total } = getCustomerCartTotals();
+    const customerName = (document.getElementById("custCustomerName").value || "").trim();
+    const note = (document.getElementById("custOrderNote").value || "").trim();
 
     const payload = {
       id: orderId,
-      table: custTableNum,
-      customerName: customerName || "",
-      note: note || "",
-      items: custCart.map(x => ({ id: x.id, name: x.name, price: x.price, qty: x.qty })),
+      table: Number(qrTableParam) || qrTableParam,
+      customerName: customerName || `Tamu Meja ${qrTableParam}`,
+      note,
+      items: custCart.map(c => ({ id: c.id, name: c.name, price: c.price, qty: c.qty })),
       subtotal,
       tax,
       total,
@@ -1745,15 +1704,16 @@ async function submitCustomerTableOrder() {
       createdAt: new Date().toISOString()
     };
 
-    await fbDb.ref(`tenants/${custTenantId}/table_orders/${custTableNum}/orders/${orderId}`).set(payload);
-    await fbDb.ref(`tenants/${custTenantId}/table_orders/${custTableNum}/status`).set("Terisi");
+    const baseTableRef = fbDb.ref(`tenants/${qrTenantParam}/table_orders/${qrTableParam}`);
+    await baseTableRef.child("status").set("Terisi");
+    await baseTableRef.child(`orders/${orderId}`).set(payload);
 
     custCart = [];
     document.getElementById("custOrderNote").value = "";
     closeCustomerCartModal();
     renderCustomerMenu();
     updateCustomerCartUI();
-    alert(`✅ Pesanan berhasil dikirim ke kasir untuk Meja ${String(custTableNum).padStart(2, "0")}! Silakan tunggu pesanan Anda disiapkan.`);
+    alert("✅ Pesanan berhasil dikirim ke kasir! Silakan tunggu pesanan Anda diantar ke meja.");
   } catch (err) {
     alert("Gagal mengirim pesanan: " + err.message);
   } finally {
@@ -1763,51 +1723,42 @@ async function submitCustomerTableOrder() {
 }
 
 // =========================================================
-// MODE 2: AUTENTIKASI FIREBASE SERVER-SIDE (LOGIN / LOGOUT)
+// MODE 2: AUTENTIKASI SERVER-SIDE FIREBASE & ROLE ROUTING
 // =========================================================
 function showLoginError(msg) {
   const box = document.getElementById("loginErrorBox");
-  if (!box) return;
-  if (!msg) {
-    box.classList.add("hidden");
-    box.innerHTML = "";
-  } else {
-    box.innerHTML = msg;
-    box.classList.remove("hidden");
-  }
+  box.textContent = msg;
+  box.classList.remove("hidden");
+}
+
+function clearLoginError() {
+  const box = document.getElementById("loginErrorBox");
+  box.textContent = "";
+  box.classList.add("hidden");
 }
 
 async function processLogin() {
+  clearLoginError();
+  if (!isFirebaseConnected || !fbAuth) {
+    return showLoginError("⚠️ Konfigurasi firebaseConfig belum diisi pada file index.html.");
+  }
+
   const email = (document.getElementById("loginEmail").value || "").trim();
   const pass = (document.getElementById("loginPass").value || "").trim();
+  if (!email || !pass) return showLoginError("Email dan Password wajib diisi.");
+
   const btn = document.getElementById("btnLoginSubmit");
-
-  showLoginError("");
-  if (!email || !pass) {
-    return showLoginError("Masukkan email dan password akun Anda.");
-  }
-  if (!isFirebaseConnected || !fbAuth) {
-    return showLoginError("Firebase Authentication belum terhubung. Periksa koneksi internet Anda.");
-  }
-
   btn.disabled = true;
-  btn.textContent = "Memverifikasi di Firebase...";
+  btn.textContent = "Memverifikasi...";
 
   try {
     await fbAuth.signInWithEmailAndPassword(email, pass);
-    document.getElementById("loginPass").value = "";
   } catch (err) {
-    let humanMsg = "Gagal login: " + err.message;
-    if (err.code === "auth/user-not-found" || err.code === "auth/invalid-credential") {
-      humanMsg = "Email atau password tidak terdaftar di Firebase Authentication.";
-    } else if (err.code === "auth/wrong-password") {
-      humanMsg = "Password yang Anda masukkan salah.";
-    } else if (err.code === "auth/invalid-email") {
-      humanMsg = "Format alamat email tidak valid.";
-    } else if (err.code === "auth/too-many-requests") {
-      humanMsg = "Terlalu banyak percobaan login gagal. Coba beberapa saat lagi.";
+    let msg = "Login gagal: " + err.message;
+    if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
+      msg = "Email atau password salah. Periksa kembali akun Firebase Authentication Anda.";
     }
-    showLoginError(humanMsg);
+    showLoginError(msg);
   } finally {
     btn.disabled = false;
     btn.textContent = "Masuk ke Sistem";
@@ -1815,174 +1766,183 @@ async function processLogin() {
 }
 
 async function logout() {
-  if (!confirm("Keluar dari akun saat ini?")) return;
-  try {
-    if (currentUser && currentTenantId && typeof recordActivityLog === "function") {
-      recordActivityLog("AUTH", "Logout Aplikasi", `${currentUser.name} (${currentUser.email}) keluar dari sistem`, currentUser);
-    }
-    detachAllTenantListeners();
-    if (fbAuth) await fbAuth.signOut();
-  } catch (e) {
-    console.error("Logout error:", e);
+  if (typeof detachAllTenantListeners === "function") detachAllTenantListeners();
+  currentUser = null;
+  currentTenantId = null;
+  isSuperadminUser = false;
+  if (fbAuth) await fbAuth.signOut();
+
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("mobileTopbar").classList.add("hidden");
+  document.getElementById("superadminView").classList.add("hidden");
+  document.getElementById("subscriptionExpiredModal").classList.add("hidden");
+  document.getElementById("loginOverlay").classList.remove("hidden");
+}
+
+if (!isCustomerSelfOrderMode) {
+  if (!isFirebaseConnected) {
+    showLoginError("⚠️ Lengkapi objek firebaseConfig di dalam file index.html terlebih dahulu.");
+  } else {
+    fbAuth.onAuthStateChanged(async (user) => {
+      if (!user) {
+        document.getElementById("loginOverlay").classList.remove("hidden");
+        document.getElementById("app").classList.add("hidden");
+        document.getElementById("superadminView").classList.add("hidden");
+        return;
+      }
+
+      try {
+        // 1. Cek apakah user adalah Superadmin (atau Superadmin pertama saat node superadmins belum ada)
+        const saSnap = await fbDb.ref(`superadmins/${user.uid}`).once("value");
+        if (saSnap.val() === true) {
+          isSuperadminUser = true;
+          enterSuperadminWorkspace(user);
+          return;
+        }
+
+        const rootSaSnap = await fbDb.ref("superadmins").once("value");
+        if (!rootSaSnap.exists()) {
+          await fbDb.ref(`superadmins/${user.uid}`).set(true);
+          isSuperadminUser = true;
+          enterSuperadminWorkspace(user);
+          return;
+        }
+
+        // 2. Jika bukan Superadmin, baca profil tenant user dari user_profiles/<uid>
+        const profSnap = await fbDb.ref(`user_profiles/${user.uid}`).once("value");
+        const prof = profSnap.val();
+        if (!prof || !prof.tenantId) {
+          await fbAuth.signOut();
+          return showLoginError(`Akun (${user.email}) belum terdaftar pada restoran mana pun. Hubungi Superadmin.`);
+        }
+        if (prof.active === false) {
+          await fbAuth.signOut();
+          return showLoginError("Akun kasir Anda telah dinonaktifkan oleh Admin Restoran.");
+        }
+
+        currentUser = {
+          uid: user.uid,
+          email: user.email,
+          name: prof.name || user.email.split("@")[0],
+          role: prof.role || "cashier",
+          tenantId: prof.tenantId
+        };
+
+        if (typeof enterTenantWorkspace === "function") {
+          enterTenantWorkspace(prof.tenantId);
+        }
+      } catch (err) {
+        console.error("Auth routing error:", err);
+        showLoginError("Gagal memuat profil akun: " + err.message);
+      }
+    });
   }
 }
 
-// Listener Utama Status Autentikasi Firebase
-if (!isCustomerSelfOrderMode && isFirebaseConnected && fbAuth) {
-  fbAuth.onAuthStateChanged(async (firebaseUser) => {
-    if (!firebaseUser) {
-      currentUser = null;
-      currentTenantId = null;
-      detachAllTenantListeners();
-      document.getElementById("app").classList.add("hidden");
-      document.getElementById("mobileTopbar").classList.add("hidden");
-      document.getElementById("superadminView").classList.add("hidden");
-      document.getElementById("subscriptionExpiredModal").classList.add("hidden");
-      document.getElementById("loginOverlay").classList.remove("hidden");
-      return;
-    }
-
-    try {
-      // 1. Cek apakah akun ini adalah Superadmin
-      const saSnap = await fbDb.ref(`superadmins/${firebaseUser.uid}`).once("value");
-      if (saSnap.val() === true) {
-        currentUser = {
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          name: "Superadmin SaaS",
-          role: "superadmin",
-          tenantId: null
-        };
-        enterSuperadminWorkspace();
-        return;
-      }
-
-      // 2. Cek profil tenant user (Admin Resto atau Kasir)
-      const profSnap = await fbDb.ref(`user_profiles/${firebaseUser.uid}`).once("value");
-      const profileData = profSnap.val();
-
-      if (!profileData || !profileData.tenantId) {
-        await fbAuth.signOut();
-        showLoginError(
-          `Akun terautentikasi, namun belum terhubung ke profil Restoran/Superadmin.<br>` +
-          `<small>UID Anda: <code>${firebaseUser.uid}</code> (Jika Anda pemilik SaaS, tambahkan UID ini di node <code>/superadmins/${firebaseUser.uid}: true</code> pada Firebase Console).</small>`
-        );
-        return;
-      }
-
-      if (profileData.active === false) {
-        await fbAuth.signOut();
-        showLoginError("Akun kasir ini telah dinonaktifkan oleh Administrator Restoran.");
-        return;
-      }
-
-      currentUser = {
-        uid: firebaseUser.uid,
-        email: firebaseUser.email,
-        name: profileData.name || firebaseUser.email.split("@")[0],
-        role: profileData.role === "admin" ? "admin" : "cashier",
-        tenantId: profileData.tenantId
-      };
-
-      enterTenantWorkspace(profileData.tenantId);
-    } catch (err) {
-      console.error("Auth profile resolution error:", err);
-      showLoginError("Gagal memuat profil hak akses dari Firebase: " + err.message);
-    }
-  });
-}
-
 // =========================================================
-// MODE 3: DASHBOARD SUPERADMIN SAAS (TENANT & VOUCHER BILLING)
+// MODE 3: SUPERADMIN SAAS CONTROL PANEL & VOUCHER BILLING
 // =========================================================
-function enterSuperadminWorkspace() {
+function enterSuperadminWorkspace(user) {
   document.getElementById("loginOverlay").classList.add("hidden");
   document.getElementById("app").classList.add("hidden");
   document.getElementById("mobileTopbar").classList.add("hidden");
-  document.getElementById("customerOrderView").classList.add("hidden");
   document.getElementById("superadminView").classList.remove("hidden");
-  document.getElementById("saEmailLabel").textContent = currentUser.email;
+  document.getElementById("saEmailLabel").textContent = user.email;
 
-  // Listener Daftar Tenant
   fbDb.ref("tenants").on("value", (snap) => {
-    saTenantsMap = snap.val() || {};
-    renderSuperadminDashboard();
+    saTenantsCache = snap.val() || {};
+    saRenderTenantsTable();
+    saRenderStatsCards();
   });
 
-  // Listener Daftar Voucher Billing
   fbDb.ref("billing_vouchers").on("value", (snap) => {
-    saVouchersMap = snap.val() || {};
-    renderSuperadminDashboard();
+    saVouchersCache = snap.val() || {};
+    saRenderVouchersTable();
+    saRenderStatsCards();
   });
 }
 
+function saRenderStatsCards() {
+  const tenants = Object.entries(saTenantsCache || {});
+  const now = Date.now();
+  const activeCount = tenants.filter(([, t]) => {
+    const exp = new Date(t.subscription?.expiresAt || 0).getTime();
+    return !t.subscription?.suspended && exp > now;
+  }).length;
+  const vouchers = Object.values(saVouchersCache || {});
+  const unusedVouchers = vouchers.filter(v => !v.used).length;
+
+  document.getElementById("saStatsCards").innerHTML = `
+    <div class="stat"><small>Total Restoran (Tenant)</small><b>${tenants.length} Restoran</b></div>
+    <div class="stat"><small>Tenant Aktif</small><b style="color:#059669;">${activeCount} Aktif</b></div>
+    <div class="stat"><small>Tenant Expired / Nonaktif</small><b style="color:#dc2626;">${tenants.length - activeCount} Restoran</b></div>
+    <div class="stat"><small>Voucher Belum Terpakai</small><b style="color:#2563eb;">${unusedVouchers} Kode</b></div>
+  `;
+}
+
 async function saCreateTenantAndAdmin() {
-  const restoName = (document.getElementById("saNewRestoName").value || "").trim();
-  const restoAddr = (document.getElementById("saNewRestoAddr").value || "").trim();
-  const restoPhone = (document.getElementById("saNewRestoPhone").value || "").trim();
+  const rName = (document.getElementById("saNewRestoName").value || "").trim();
+  const rAddr = (document.getElementById("saNewRestoAddr").value || "").trim();
+  const rPhone = (document.getElementById("saNewRestoPhone").value || "").trim();
   const adminEmail = (document.getElementById("saNewAdminEmail").value || "").trim();
   const adminPass = (document.getElementById("saNewAdminPass").value || "").trim();
-  const initialDays = parseInt(document.getElementById("saNewInitialDays").value || "30", 10);
+  const days = Number(document.getElementById("saNewInitialDays").value || 30);
 
-  if (!restoName || !adminEmail || !adminPass) {
-    return alert("Nama Restoran, Email Admin, dan Password wajib diisi!");
-  }
-  if (adminPass.length < 6) {
-    return alert("Password Firebase Auth minimal 6 karakter!");
-  }
+  if (!rName || !adminEmail || !adminPass) return alert("Nama Restoran, Email Admin, dan Password wajib diisi!");
+  if (adminPass.length < 6) return alert("Password minimal 6 karakter!");
 
   const btn = document.getElementById("btnSaCreateTenant");
   btn.disabled = true;
-  btn.textContent = "Mendaftarkan ke Firebase...";
+  btn.textContent = "Mendaftarkan Restoran...";
 
   try {
-    // 1. Daftarkan email & password ke Firebase Authentication via Secondary App
     const cred = await secondaryAuth.createUserWithEmailAndPassword(adminEmail, adminPass);
-    const newAdminUid = cred.user.uid;
+    const adminUid = cred.user.uid;
     await secondaryAuth.signOut();
 
-    // 2. Buat ID Tenant unik & struktur data terisolasi
-    const tenantId = "TNT-" + Date.now().toString(36).toUpperCase();
-    const expiresAt = Date.now() + initialDays * 86400000;
-    const initialData = createDefaultTenantData({
-      name: restoName,
-      address: restoAddr || "Alamat belum diisi",
-      phone: restoPhone || "-",
-      taxPercent: 10,
-      expiresAt,
-      planLabel: `Paket Awal ${initialDays} Hari`
-    });
+    const slug = rName.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12) || "resto";
+    const tenantId = `${slug}_${Date.now().toString().slice(-5)}`;
+    const expiresAt = new Date(Date.now() + days * 86400000).toISOString();
 
-    initialData.staffUsers = [{
-      uid: newAdminUid,
+    const adminStaffObj = {
+      uid: adminUid,
       email: adminEmail,
-      name: `Admin ${restoName}`,
+      name: `Admin ${rName}`,
       role: "admin",
       active: true,
       createdAt: new Date().toISOString()
-    }];
+    };
 
-    // 3. Simpan ke node terisolasi /tenants/{tenantId} dan /user_profiles/{newAdminUid}
+    const tenantInitData = createDefaultTenantData({
+      name: rName,
+      address: rAddr || "-",
+      phone: rPhone || "-",
+      taxPercent: 10,
+      expiresAt,
+      planLabel: `Paket ${days} Hari`,
+      staffUsers: [adminStaffObj]
+    });
+
     await fbDb.ref(`tenants/${tenantId}`).set({
-      profile: initialData.profile,
-      subscription: initialData.subscription,
-      paperSize: "58",
-      printChannel: "rawbt",
-      products: initialData.products,
-      tables: initialData.tables,
-      staffUsers: initialData.staffUsers,
+      profile: tenantInitData.profile,
+      subscription: tenantInitData.subscription,
+      paperSize: tenantInitData.paperSize,
+      printChannel: tenantInitData.printChannel,
+      products: tenantInitData.products,
+      tables: tenantInitData.tables,
+      staffUsers: tenantInitData.staffUsers,
       public_menu: {
-        profile: initialData.profile,
-        products: initialData.products
+        profile: tenantInitData.profile,
+        products: tenantInitData.products
       }
     });
 
-    await fbDb.ref(`user_profiles/${newAdminUid}`).set({
-      uid: newAdminUid,
+    await fbDb.ref(`user_profiles/${adminUid}`).set({
+      uid: adminUid,
       email: adminEmail,
-      name: `Admin ${restoName}`,
+      name: `Admin ${rName}`,
       role: "admin",
-      tenantId: tenantId,
+      tenantId,
       active: true,
       createdAt: new Date().toISOString()
     });
@@ -1993,256 +1953,235 @@ async function saCreateTenantAndAdmin() {
     document.getElementById("saNewAdminEmail").value = "";
     document.getElementById("saNewAdminPass").value = "";
 
-    alert(`✅ Restoran "${restoName}" (${tenantId}) & akun login ${adminEmail} berhasil dibuat!`);
+    alert(`✅ Restoran "${rName}" (ID: ${tenantId}) & akun admin (${adminEmail}) berhasil dibuat!`);
   } catch (err) {
-    alert("Gagal membuat tenant/admin: " + err.message);
+    alert("Gagal membuat tenant: " + err.message);
   } finally {
     btn.disabled = false;
     btn.textContent = "+ Buat Tenant & Akun Admin Firebase";
   }
 }
 
+function saRenderTenantsTable() {
+  const wrap = document.getElementById("saTenantsTableWrap");
+  const entries = Object.entries(saTenantsCache || {});
+  if (!entries.length) {
+    wrap.innerHTML = `<div class="empty">Belum ada restoran tenant terdaftar.</div>`;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID Tenant</th>
+          <th>Nama Restoran &amp; Kontak</th>
+          <th>Admin Utama</th>
+          <th>Masa Aktif</th>
+          <th>Status</th>
+          <th>Kontrol Superadmin</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${entries.map(([tid, t]) => {
+          const expMs = new Date(t.subscription?.expiresAt || 0).getTime();
+          const daysLeft = Math.ceil((expMs - Date.now()) / 86400000);
+          const isSuspended = t.subscription?.suspended === true;
+          const isActive = !isSuspended && daysLeft > 0;
+          const adminStaff = (Array.isArray(t.staffUsers) ? t.staffUsers : Object.values(t.staffUsers || {}))
+            .find(u => u && u.role === "admin");
+
+          return `
+            <tr>
+              <td><code>${tid}</code></td>
+              <td><b>${t.profile?.name || "-"}</b><br><small style="color:#64748b;">${t.profile?.phone || "-"}</small></td>
+              <td>${adminStaff ? adminStaff.email : "-"}</td>
+              <td><b>${formatDateDDMMYY(t.subscription?.expiresAt)}</b><br><small>${daysLeft > 0 ? `Sisa ${daysLeft} hari` : "Kedaluwarsa"}</small></td>
+              <td><span class="badge-role ${isActive ? "role-admin" : "danger"}">${isSuspended ? "DIBEKUKAN" : isActive ? "AKTIF" : "EXPIRED"}</span></td>
+              <td>
+                <div class="btn-group">
+                  <button onclick="saExtendTenantDays('${tid}', 30)">+30 Hari</button>
+                  <button onclick="saToggleTenantSuspended('${tid}')">${isSuspended ? "Aktifkan" : "Bekukan"}</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+async function saExtendTenantDays(tenantId, extraDays) {
+  const t = saTenantsCache[tenantId];
+  if (!t) return;
+  const baseMs = Math.max(Date.now(), new Date(t.subscription?.expiresAt || 0).getTime());
+  const nextExp = new Date(baseMs + extraDays * 86400000).toISOString();
+  await fbDb.ref(`tenants/${tenantId}/subscription`).update({
+    expiresAt: nextExp,
+    suspended: false
+  });
+  alert(`✅ Masa aktif ${t.profile?.name || tenantId} ditambah ${extraDays} hari.`);
+}
+
+async function saToggleTenantSuspended(tenantId) {
+  const t = saTenantsCache[tenantId];
+  if (!t) return;
+  const nextVal = !(t.subscription?.suspended === true);
+  await fbDb.ref(`tenants/${tenantId}/subscription/suspended`).set(nextVal);
+}
+
 async function saGenerateVouchers() {
-  const days = parseInt(document.getElementById("saVoucherDays").value || "30", 10);
+  const days = Number(document.getElementById("saVoucherDays").value || 30);
   const label = (document.getElementById("saVoucherLabel").value || `Paket ${days} Hari`).trim();
-  const qty = parseInt(document.getElementById("saVoucherQty").value || "1", 10);
+  const qty = Math.min(50, Math.max(1, Number(document.getElementById("saVoucherQty").value || 1)));
 
   const updates = {};
-  const generatedCodes = [];
-
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   for (let i = 0; i < qty; i++) {
-    const randPart = Math.random().toString(36).substring(2, 8).toUpperCase();
-    const code = `POS-${days}D-${randPart}`;
-    generatedCodes.push(code);
+    let rand = "";
+    for (let j = 0; j < 6; j++) rand += chars[Math.floor(Math.random() * chars.length)];
+    const code = `POS-${days}D-${rand}`;
     updates[`billing_vouchers/${code}`] = {
       code,
       days,
       label,
       used: false,
-      createdAt: new Date().toISOString(),
-      createdBy: currentUser.email,
-      usedByTenant: null,
-      usedByTenantName: null,
-      usedAt: null
+      createdAt: new Date().toISOString()
     };
   }
 
-  try {
-    await fbDb.ref().update(updates);
-    alert(`✅ Berhasil membuat ${qty} kode voucher:\n\n${generatedCodes.join("\n")}`);
-  } catch (err) {
-    alert("Gagal membuat voucher: " + err.message);
+  await fbDb.ref().update(updates);
+  alert(`✅ Berhasil membuat ${qty} kode voucher billing!`);
+}
+
+function saRenderVouchersTable() {
+  const wrap = document.getElementById("saVouchersTableWrap");
+  const list = Object.values(saVouchersCache || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty">Belum ada voucher billing dibuat.</div>`;
+    return;
   }
-}
 
-async function saExtendTenantManual(tenantId, addDays) {
-  const t = saTenantsMap[tenantId];
-  if (!t) return;
-  const currentExp = Number(t.subscription?.expiresAt || Date.now());
-  const baseTs = Math.max(Date.now(), currentExp);
-  const nextExp = baseTs + addDays * 86400000;
-
-  await fbDb.ref(`tenants/${tenantId}/subscription`).update({
-    expiresAt: nextExp,
-    planLabel: `Perpanjangan Manual +${addDays} Hari`
-  });
-  alert(`Masa aktif restoran berhasil ditambah +${addDays} hari!`);
-}
-
-async function saDeleteVoucher(code) {
-  if (!confirm(`Hapus kode voucher ${code}?`)) return;
-  await fbDb.ref(`billing_vouchers/${code}`).remove();
-}
-
-function renderSuperadminDashboard() {
-  const tenantEntries = Object.entries(saTenantsMap || {});
-  const voucherEntries = Object.values(saVouchersMap || {}).sort(
-    (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-  );
-
-  const now = Date.now();
-  const activeTenantsCount = tenantEntries.filter(([, t]) => Number(t.subscription?.expiresAt || 0) > now).length;
-  const unusedVouchersCount = voucherEntries.filter(v => !v.used).length;
-  const usedVouchersCount = voucherEntries.filter(v => v.used).length;
-
-  document.getElementById("saStatsCards").innerHTML = `
-    <div class="stat"><small>Total Tenant Restoran</small><b style="color:#0f172a;">${tenantEntries.length} Resto</b></div>
-    <div class="stat"><small>Tenant Status Aktif</small><b style="color:#059669;">${activeTenantsCount} Aktif</b></div>
-    <div class="stat"><small>Voucher Tersedia (Belum Dipakai)</small><b style="color:#2563eb;">${unusedVouchersCount} Kode</b></div>
-    <div class="stat"><small>Voucher Terpakai (Terjual)</small><b style="color:#d97706;">${usedVouchersCount} Kode</b></div>
-  `;
-
-  document.getElementById("saTenantsTableWrap").innerHTML = `
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>ID Tenant</th>
-          <th>Nama & Kontak Restoran</th>
-          <th>Admin Login</th>
-          <th>Masa Aktif</th>
-          <th>Status</th>
-          <th>Aksi Billing</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${tenantEntries.map(([tid, t]) => {
-          const prof = t.profile || {};
-          const expTs = Number(t.subscription?.expiresAt || 0);
-          const daysLeft = Math.ceil((expTs - now) / 86400000);
-          const isActive = daysLeft > 0;
-          const staffList = Array.isArray(t.staffUsers) ? t.staffUsers : Object.values(t.staffUsers || {});
-          const adminUser = staffList.find(u => u.role === "admin") || staffList[0];
-
-          return `
-            <tr>
-              <td><code>${tid}</code></td>
-              <td style="white-space:normal;min-width:190px;">
-                <b>${prof.name || "Tanpa Nama"}</b><br>
-                <small style="color:#64748b;">${prof.address || "-"} · ${prof.phone || "-"}</small>
-              </td>
-              <td><small>${adminUser ? adminUser.email : "-"}</small></td>
-              <td>
-                <b>${expTs ? new Date(expTs).toLocaleDateString("id-ID") : "-"}</b><br>
-                <small style="color:${isActive ? "#059669" : "#dc2626"};">${isActive ? `Sisa ${daysLeft} hari` : "Expired"}</small>
-              </td>
-              <td>
-                <span class="badge-role ${isActive ? "role-admin" : "danger"}">${isActive ? "AKTIF" : "EXPIRED"}</span>
-              </td>
-              <td>
-                <div class="btn-group">
-                  <button onclick="saExtendTenantManual('${tid}', 30)">+30 Hari</button>
-                  <button onclick="saExtendTenantManual('${tid}', 365)">+1 Tahun</button>
-                </div>
-              </td>
-            </tr>
-          `;
-        }).join("") || `<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:20px;">Belum ada restoran tenant terdaftar.</td></tr>`}
-      </tbody>
-    </table>
-  `;
-
-  document.getElementById("saVouchersTableWrap").innerHTML = `
+  wrap.innerHTML = `
     <table class="data-table">
       <thead>
         <tr>
           <th>Kode Voucher</th>
-          <th>Durasi</th>
-          <th>Keterangan Paket</th>
+          <th>Paket &amp; Durasi</th>
           <th>Status</th>
           <th>Digunakan Oleh</th>
           <th>Aksi</th>
         </tr>
       </thead>
       <tbody>
-        ${voucherEntries.map(v => `
+        ${list.map(v => `
           <tr>
-            <td><code style="font-size:13px;font-weight:800;background:#f1f5f9;padding:3px 7px;border-radius:5px;">${v.code}</code></td>
-            <td><b>+${v.days} Hari</b></td>
-            <td>${v.label || "-"}</td>
-            <td>
-              <span class="badge-role ${v.used ? "role-cashier" : "role-admin"}">${v.used ? "SUDAH DIPAKAI" : "TERSEDIA"}</span>
-            </td>
-            <td><small>${v.used ? `${v.usedByTenantName || v.usedByTenant} (${formatDateDDMMYY(v.usedAt)})` : "-"}</small></td>
+            <td><code style="font-weight:700;font-size:13px;">${v.code}</code></td>
+            <td>${v.label} (<b>+${v.days} hari</b>)</td>
+            <td><span class="badge-role ${v.used ? "danger" : "role-admin"}">${v.used ? "TERPAKAI" : "TERSEDIA"}</span></td>
+            <td>${v.used ? `${v.usedByTenantName || v.usedByTenantId} (${formatDateDDMMYY(v.usedAt)})` : "-"}</td>
             <td>
               <div class="btn-group">
-                <button onclick="navigator.clipboard?.writeText('${v.code}');alert('Kode ${v.code} disalin!')">📋 Salin</button>
-                <button style="color:#dc2626;" onclick="saDeleteVoucher('${v.code}')">🗑️</button>
+                <button onclick="navigator.clipboard?.writeText('${v.code}');alert('Kode ${v.code} disalin!')">Salin</button>
+                <button style="color:#dc2626;" onclick="saDeleteVoucher('${v.code}')">Hapus</button>
               </div>
             </td>
           </tr>
-        `).join("") || `<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:20px;">Belum ada kode voucher billing dibuat.</td></tr>`}
+        `).join("")}
       </tbody>
     </table>
   `;
 }
 
-// =========================================================
-// REDEEM VOUCHER BILLING DI SISI TENANT RESTORAN
-// =========================================================
-async function redeemTenantVoucher(inputElementId) {
-  if (!currentTenantId || !fbDb) return;
-  const inputEl = document.getElementById(inputElementId);
-  const code = (inputEl?.value || "").trim().toUpperCase();
+async function saDeleteVoucher(code) {
+  if (!confirm(`Hapus voucher ${code}?`)) return;
+  await fbDb.ref(`billing_vouchers/${code}`).remove();
+}
 
+// =========================================================
+// VALIDASI LANGGANAN TENANT & REDEEM VOUCHER BILLING
+// =========================================================
+function evaluateTenantSubscriptionStatus() {
+  if (!db || !db.subscription) return;
+  const expIso = db.subscription.expiresAt;
+  const expMs = new Date(expIso || 0).getTime();
+  const daysLeft = Math.ceil((expMs - Date.now()) / 86400000);
+  const isSuspended = db.subscription.suspended === true;
+  const isValid = !isSuspended && daysLeft > 0;
+
+  const sbDays = document.getElementById("sidebarSubDaysLeft");
+  if (sbDays) {
+    sbDays.textContent = isSuspended ? "DIBEKUKAN" : daysLeft > 0 ? `${daysLeft} Hari` : "HABIS";
+    sbDays.style.color = isValid ? "#34d399" : "#f87171";
+  }
+
+  const tidEl = document.getElementById("settingsTenantIdText");
+  const badgeEl = document.getElementById("settingsSubStatusBadge");
+  const expEl = document.getElementById("settingsSubExpiryText");
+  if (tidEl) tidEl.textContent = currentTenantId || "-";
+  if (badgeEl) {
+    badgeEl.textContent = isSuspended ? "DIBEKUKAN" : isValid ? "AKTIF" : "KEDALUWARSA";
+    badgeEl.className = `badge-role ${isValid ? "role-admin" : "danger"}`;
+  }
+  if (expEl) expEl.textContent = `${formatDateDDMMYY(expIso)} (${daysLeft > 0 ? `sisa ${daysLeft} hari` : "expired"})`;
+
+  const isAdmin = currentUser && currentUser.role === "admin";
+  document.getElementById("settingsVoucherFormWrap")?.classList.toggle("hidden", !isAdmin);
+
+  const modal = document.getElementById("subscriptionExpiredModal");
+  if (!isValid) {
+    document.getElementById("expiredTenantInfoText").textContent = isSuspended
+      ? `Akun restoran "${db.profile?.name || currentTenantId}" sedang dibekukan oleh Superadmin.`
+      : `Masa aktif langganan "${db.profile?.name || currentTenantId}" telah berakhir. ${isAdmin ? "Masukkan kode voucher untuk mengaktifkan kembali." : "Hubungi Admin Restoran Anda untuk memperpanjang masa aktif."}`;
+    document.getElementById("expiredVoucherFormWrap").classList.toggle("hidden", !isAdmin);
+    modal.classList.remove("hidden");
+  } else {
+    modal.classList.add("hidden");
+  }
+}
+
+async function redeemTenantVoucher(inputId) {
+  const inp = document.getElementById(inputId);
+  const code = (inp?.value || "").trim().toUpperCase();
   if (!code) return alert("Masukkan kode voucher terlebih dahulu!");
 
   try {
     const vRef = fbDb.ref(`billing_vouchers/${code}`);
     const snap = await vRef.once("value");
-    const voucher = snap.val();
+    const v = snap.val();
 
-    if (!voucher) {
-      return alert("❌ Kode voucher tidak valid atau tidak ditemukan!");
-    }
-    if (voucher.used === true) {
-      return alert("❌ Kode voucher ini sudah pernah digunakan!");
-    }
+    if (!v) return alert("❌ Kode voucher tidak ditemukan!");
+    if (v.used === true) return alert("❌ Kode voucher ini sudah pernah digunakan!");
 
-    const addDays = Number(voucher.days || 30);
-    const currentExp = Number(db.subscription?.expiresAt || 0);
-    const baseTs = Math.max(Date.now(), currentExp);
-    const newExpiresAt = baseTs + addDays * 86400000;
+    const addDays = Number(v.days || 30);
+    const currentExpMs = Math.max(Date.now(), new Date(db.subscription?.expiresAt || 0).getTime());
+    const newExpIso = new Date(currentExpMs + addDays * 86400000).toISOString();
 
     await vRef.update({
       used: true,
-      usedByTenant: currentTenantId,
+      usedByTenantId: currentTenantId,
       usedByTenantName: db.profile?.name || currentTenantId,
       usedAt: new Date().toISOString()
     });
 
-    await fbDb.ref(`tenants/${currentTenantId}/subscription`).update({
-      expiresAt: newExpiresAt,
-      planLabel: voucher.label || `Voucher ${addDays} Hari`
-    });
+    db.subscription = {
+      expiresAt: newExpIso,
+      planLabel: v.label || `Paket ${addDays} Hari`,
+      suspended: false
+    };
 
-    if (inputEl) inputEl.value = "";
-    document.getElementById("subscriptionExpiredModal").classList.add("hidden");
-
+    await fbDb.ref(`tenants/${currentTenantId}/subscription`).set(db.subscription);
+    if (typeof save === "function") save(true);
     if (typeof recordActivityLog === "function") {
-      recordActivityLog("MASTER", "Aktivasi Voucher Billing", `Mengaktifkan kode ${code} (+${addDays} hari)`);
+      recordActivityLog("MASTER", "Aktivasi Voucher", `Voucher ${code} (+${addDays} hari) berhasil diaktifkan`);
     }
-    alert(`✅ Berhasil! Masa aktif restoran Anda diperpanjang +${addDays} hari hingga ${new Date(newExpiresAt).toLocaleDateString("id-ID")}.`);
+
+    inp.value = "";
+    evaluateTenantSubscriptionStatus();
+    alert(`✅ Berhasil! Masa aktif restoran bertambah ${addDays} hari hingga ${formatDateDDMMYY(newExpIso)}.`);
   } catch (err) {
     alert("Gagal memproses voucher: " + err.message);
-  }
-}
-
-function evaluateTenantSubscriptionStatus() {
-  const expTs = Number(db.subscription?.expiresAt || 0);
-  const now = Date.now();
-  const daysLeft = Math.ceil((expTs - now) / 86400000);
-  const isExpired = expTs > 0 && daysLeft <= 0;
-
-  const sidebarDaysEl = document.getElementById("sidebarSubDaysLeft");
-  const statusBadgeEl = document.getElementById("settingsSubStatusBadge");
-  const expiryTextEl = document.getElementById("settingsSubExpiryText");
-  const tenantIdEl = document.getElementById("settingsTenantIdText");
-
-  if (tenantIdEl) tenantIdEl.textContent = currentTenantId || "-";
-  if (expiryTextEl) {
-    expiryTextEl.textContent = expTs
-      ? `${new Date(expTs).toLocaleDateString("id-ID", { dateStyle: "long" })} (${Math.max(0, daysLeft)} hari tersisa)`
-      : "-";
-    expiryTextEl.style.color = isExpired ? "#dc2626" : "#059669";
-  }
-  if (sidebarDaysEl) {
-    sidebarDaysEl.textContent = isExpired ? "Expired" : `${daysLeft} hari`;
-    sidebarDaysEl.style.color = isExpired ? "#f87171" : "#34d399";
-  }
-  if (statusBadgeEl) {
-    statusBadgeEl.textContent = isExpired ? "MASA AKTIF HABIS" : "AKTIF";
-    statusBadgeEl.className = isExpired ? "badge-role danger" : "badge-role role-admin";
-  }
-
-  const expiredModal = document.getElementById("subscriptionExpiredModal");
-  if (expiredModal) {
-    if (isExpired) {
-      document.getElementById("expiredTenantInfoText").innerHTML =
-        `Langganan untuk <b>${db.profile?.name || "Restoran Anda"}</b> telah berakhir. Masukkan <b>Kode Voucher Perpanjangan</b> untuk membuka kembali akses kasir.`;
-      expiredModal.classList.remove("hidden");
-    } else {
-      expiredModal.classList.add("hidden");
-    }
   }
 }
 // =========================================================
@@ -2325,7 +2264,7 @@ function enterTenantWorkspace(tenantId) {
     }
   });
 
-  // 3. Listener Master Menu, Pengaturan QRIS & Printer
+  // 3. Listener Master Menu, Meja, Staff, Pengaturan QRIS & Printer
   attachTenantListener(baseTenantPath, "value", (snap) => {
     const tData = snap.val();
     if (!tData) return;
@@ -2333,21 +2272,42 @@ function enterTenantWorkspace(tenantId) {
     db.printChannel = tData.printChannel || "rawbt";
     db.qrisImage = tData.qrisImage || null;
     db.qrisPayload = typeof tData.qrisPayload === "string" ? tData.qrisPayload : "";
-    db.products = Array.isArray(tData.products)
+
+    const baseProducts = Array.isArray(tData.products)
       ? tData.products
       : (tData.products ? Object.values(tData.products) : []);
+    const pubProducts = tData.public_menu?.products
+      ? (Array.isArray(tData.public_menu.products) ? tData.public_menu.products : Object.values(tData.public_menu.products))
+      : null;
+
+    db.products = pubProducts && pubProducts.length ? pubProducts : baseProducts;
     db.tables = Array.isArray(tData.tables)
       ? tData.tables
       : (tData.tables ? Object.values(tData.tables) : []);
     db.staffUsers = Array.isArray(tData.staffUsers)
       ? tData.staffUsers
       : (tData.staffUsers ? Object.values(tData.staffUsers) : []);
+
     save(true);
     syncPrintControlsUI();
     renderAll();
   });
 
-  // 4. Listener Pesanan Mandiri dari Browser Meja Pelanggan (Realtime)
+  // 4. Listener Realtime Perubahan Stok / Status Menu Habis dari Kasir maupun Admin
+  attachTenantListener(`${baseTenantPath}/public_menu/products`, "value", (snap) => {
+    const val = snap.val();
+    if (!val) return;
+    const list = Array.isArray(val) ? val : Object.values(val);
+    if (list.length) {
+      db.products = list;
+      save(true);
+      renderCats();
+      renderProducts();
+      renderMenu();
+    }
+  });
+
+  // 5. Listener Pesanan Mandiri dari Browser Meja Pelanggan (Realtime)
   let initialTableOrdersLoad = true;
   let knownOrderIds = new Set();
   attachTenantListener(`${baseTenantPath}/table_orders`, "value", (snap) => {
@@ -2403,7 +2363,7 @@ function enterTenantWorkspace(tenantId) {
     renderTables();
   });
 
-  // 5. Listener Riwayat Penjualan Tenant
+  // 6. Listener Riwayat Penjualan Tenant
   attachTenantListener(`${baseTenantPath}/sales`, "value", (snap) => {
     const salesObj = snap.val();
     if (salesObj) {
@@ -2421,7 +2381,7 @@ function enterTenantWorkspace(tenantId) {
     renderMenuAnalytics();
   });
 
-  // 6. Listener Log Aktivitas Tenant
+  // 7. Listener Log Aktivitas Tenant
   attachTenantListener(`${baseTenantPath}/logs`, "value", (snap) => {
     const logsObj = snap.val();
     if (logsObj) {
@@ -2435,7 +2395,7 @@ function enterTenantWorkspace(tenantId) {
     renderActivityLogs();
   });
 
-  // 7. Listener Notifikasi Pembayaran Realtime per Tenant
+  // 8. Listener Notifikasi Pembayaran Realtime per Tenant
   let initQris = true;
   attachTenantListener(`${baseTenantPath}/notifs/qris`, "value", (snap) => {
     const val = snap.val();
@@ -2469,18 +2429,21 @@ function save(skipCloud = false) {
     };
     const cleanProducts = db.products || [];
 
-    fbDb.ref(baseTenantPath).update({
-      profile: cleanProfile,
-      paperSize: db.paperSize || "58",
-      printChannel: db.printChannel || "rawbt",
-      qrisImage: db.qrisImage || null,
-      qrisPayload: db.qrisPayload || "",
-      products: cleanProducts,
-      tables: db.tables || [],
-      staffUsers: db.staffUsers || []
-    }).catch(err => console.error("Firebase save tenant error:", err));
+    // Sesuai rules firebase.txt: Admin dapat menulis seluruh node tenant
+    if (currentUser && currentUser.role === "admin") {
+      fbDb.ref(baseTenantPath).update({
+        profile: cleanProfile,
+        paperSize: db.paperSize || "58",
+        printChannel: db.printChannel || "rawbt",
+        qrisImage: db.qrisImage || null,
+        qrisPayload: db.qrisPayload || "",
+        products: cleanProducts,
+        tables: db.tables || [],
+        staffUsers: db.staffUsers || []
+      }).catch(err => console.error("Firebase save tenant error:", err));
+    }
 
-    // Sinkronkan node publik untuk browser menu pelanggan di meja secara realtime
+    // Sesuai rules firebase.txt: Admin & Kasir dapat memperbarui public_menu secara realtime ke layar pelanggan
     fbDb.ref(`${baseTenantPath}/public_menu`).set({
       profile: cleanProfile,
       products: cleanProducts
@@ -2626,7 +2589,7 @@ async function toggleCashierActiveStatus(uid) {
   const nextActive = target.active === false ? true : false;
   target.active = nextActive;
 
-  await fbDb.ref(`user_profiles/${uid}/active`).set(nextActive);
+  await fbDb.ref(`user_profiles/${uid}`).update({ active: nextActive });
   save();
   recordActivityLog("MASTER", "Status Akun Kasir", `${nextActive ? "Mengaktifkan" : "Menonaktifkan"} akun ${target.name} (${target.email})`);
   renderUsers();
@@ -3031,7 +2994,7 @@ async function renderQrTicketsHtml(tableIds) {
         <div class="t-addr">${rAddr}</div>
         <div class="t-badge">MEJA ${String(tId).padStart(2, "0")}</div>
         <img src="${qrDataUrl}" alt="QR Meja ${tId}">
-        <div class="t-foot">📱 Scan QR untuk Lihat Menu & Pesan</div>
+        <div class="t-foot">📱 Scan QR untuk Lihat Menu &amp; Pesan</div>
       </div>
     `);
   }
@@ -3087,7 +3050,7 @@ function toggleProductAvailability(id) {
     if (Number(p.stock || 0) <= 0) p.stock = 10;
   }
 
-  save(); // Langsung push ke public_menu Firebase -> browser meja pelanggan langsung terupdate realtime
+  save();
   recordActivityLog(
     "MASTER",
     p.available ? "Menu Tersedia Kembali" : "Tandai Menu Kosong",
@@ -3307,7 +3270,6 @@ function stockIn() {
   }
 }
 
-// QRIS EMVCo Dinamis
 function computeCrc16Ccitt(str) {
   let crc = 0xFFFF;
   for (let i = 0; i < str.length; i++) {
@@ -3880,7 +3842,7 @@ function renderMenuAnalytics() {
     return `
       <div class="candle-row">
         <div class="candle-menu-info"><b>#${idx + 1} ${r.name}</b><small>${r.cat} · ${sharePct}%</small></div>
-        <div class="candle-track"><div class="candle-wick"></div><div class="candle-avg-marker" style="left:${avgPct}%;"></div><div class="candle-body ${candleClass}" style="width:${pctWidth}%;"></div></div>
+        <div class="candle-track"><div class="candle-avg-marker" style="left:${avgPct}%;"></div><div class="candle-body ${candleClass}" style="width:${pctWidth}%;"></div></div>
         <div class="candle-val"><b>${r.qty} porsi</b><small>${rp(r.revenue)}</small></div>
       </div>
     `;
