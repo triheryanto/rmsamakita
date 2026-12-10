@@ -393,6 +393,81 @@
     .table-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .btn-load-pos { background: #2563eb; color: #fff; border-color: #2563eb; width: 100%; }
 
+    /* CHAT MEJA & PING BELL */
+    @keyframes pulseBell {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+      50% { transform: scale(1.02); box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+    }
+    .table-card.ping-alert {
+      border-color: #dc2626 !important;
+      background: #fef2f2 !important;
+      animation: pulseBell 1.3s infinite;
+    }
+    .ping-banner-mini {
+      background: #dc2626;
+      color: #fff;
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .chat-feed {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .chat-bubble {
+      max-width: 82%;
+      padding: 8px 11px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.35;
+      word-wrap: break-word;
+    }
+    .chat-bubble.cust {
+      align-self: flex-start;
+      background: #e2e8f0;
+      color: #0f172a;
+      border-bottom-left-radius: 3px;
+    }
+    .chat-bubble.staff {
+      align-self: flex-end;
+      background: #2563eb;
+      color: #fff;
+      border-bottom-right-radius: 3px;
+    }
+    .chat-bubble small {
+      display: block;
+      font-size: 10.5px;
+      opacity: 0.78;
+      margin-top: 3px;
+    }
+    .btn-ping-bell {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      color: #fff;
+      border: none;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-ping-bell:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     /* TABEL DATA & STATISTIK */
     .stats-grid {
       display: grid;
@@ -806,6 +881,32 @@
       <div class="card">
         <h3 style="font-size:15px;margin-bottom:8px;">🧾 Status Pesanan Meja Ini</h3>
         <div id="custActiveOrdersList" style="font-size:13px;">Memuat status pesanan...</div>
+      </div>
+
+      <div class="card" id="custChatCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div>
+            <h3 style="font-size:15px;margin:0;">💬 Chat Kasir &amp; Panggil Pelayan</h3>
+            <small style="color:var(--muted);">Gunakan tombol bell jika pesanan terlewatkan atau butuh bantuan.</small>
+          </div>
+          <button id="custPingBtn" class="btn-ping-bell" onclick="sendCustomerPingBell()">🔔 Ping / Bell Kasir</button>
+        </div>
+        <div id="custPingStatus" style="font-size:12px;color:#059669;font-weight:600;margin-bottom:6px;"></div>
+
+        <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;">
+          <button class="chip" onclick="sendCustomerQuickChat('🔔 Pesanan kami belum datang / terlewat')">🔔 Pesanan Terlewat</button>
+          <button class="chip" onclick="sendCustomerQuickChat('🥄 Minta tambahan alat makan / sambal')">🥄 Alat Makan / Sambal</button>
+          <button class="chip" onclick="sendCustomerQuickChat('🧾 Minta bill / ingin bayar sekarang')">🧾 Minta Bill</button>
+        </div>
+
+        <div id="custChatBox" class="chat-feed">
+          <div class="empty" style="padding:12px;">Belum ada percakapan dengan kasir.</div>
+        </div>
+
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="custChatInput" placeholder="Tulis pesan ke kasir/admin..." onkeydown="if(event.key==='Enter') sendCustomerChatMessage()" />
+          <button id="custChatSendBtn" class="primary" onclick="sendCustomerChatMessage()">Kirim</button>
+        </div>
       </div>
     </div>
 
@@ -1322,11 +1423,27 @@
     </div>
   </div>
 
+  <!-- MODAL CHAT MEJA & RESPON PING BELL (KASIR / ADMIN) -->
+  <div id="staffTableChatModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 id="staffChatModalTitle" style="margin:0;">💬 Chat Meja</h3>
+        <button onclick="closeStaffTableChatModal()">✕</button>
+      </div>
+      <div id="staffChatPingAlertBox" class="hidden" style="margin-bottom:10px;"></div>
+      <div id="staffChatBox" class="chat-feed" style="max-height:280px;"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <input type="text" id="staffChatReplyInput" placeholder="Balas pesan pelanggan meja..." onkeydown="if(event.key==='Enter') sendStaffChatReply()" />
+        <button class="primary" onclick="sendStaffChatReply()">Kirim</button>
+      </div>
+    </div>
+  </div>
+
   <!-- AREA CETAK TERSEMBUNYI -->
   <div id="receipt-print"></div>
   <div id="qr-batch-print-area"></div>
   <div id="qr-hidden-generator" style="display:none;"></div>
-<script>
+  <script>
 // =========================================================
 // KONFIGURASI FIREBASE (ISI SESUAI PROYEK FIREBASE ANDA)
 // =========================================================
@@ -1555,6 +1672,125 @@ function initCustomerSelfOrderMode() {
       </div>
     `).join("");
   });
+
+  // 3. Listener Realtime Chat & Status Ping Bell Meja Ini
+  fbDb.ref(`tenants/${qrTenantParam}/table_orders/${qrTableParam}/chats`).on("value", (snap) => {
+    const raw = snap.val() || {};
+    const list = Object.values(raw).sort((a, b) => new Date(a.time) - new Date(b.time));
+    renderCustomerChatMessages(list);
+  });
+
+  fbDb.ref(`tenants/${qrTenantParam}/table_orders/${qrTableParam}/ping`).on("value", (snap) => {
+    const ping = snap.val();
+    const stEl = document.getElementById("custPingStatus");
+    if (!stEl) return;
+    if (ping && ping.active) {
+      stEl.textContent = "🔔 Panggilan Bell aktif! Kasir/Admin telah menerima notifikasi meja Anda.";
+    } else if (ping && ping.acknowledgedBy) {
+      stEl.textContent = `✅ Panggilan ditanggapi oleh ${ping.acknowledgedBy}.`;
+    } else {
+      stEl.textContent = "";
+    }
+  });
+}
+
+function renderCustomerChatMessages(list) {
+  const box = document.getElementById("custChatBox");
+  if (!box) return;
+  if (!list.length) {
+    box.innerHTML = `<div class="empty" style="padding:12px;">Belum ada percakapan. Kirim pesan jika ada pesanan terlewatkan.</div>`;
+    return;
+  }
+  box.innerHTML = list.map(m => {
+    const isStaff = m.sender === "staff";
+    const tStr = new Date(m.time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+    return `
+      <div class="chat-bubble ${isStaff ? "staff" : "cust"}">
+        <div>${m.text}</div>
+        <small>${isStaff ? `👨‍🍳 ${m.senderName || "Kasir"}` : "Anda"} · ${tStr}</small>
+      </div>
+    `;
+  }).join("");
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendCustomerPingBell() {
+  if (!fbDb || !qrTenantParam || !qrTableParam) return;
+  const btn = document.getElementById("custPingBtn");
+  const custName = (document.getElementById("custCustomerName")?.value || "").trim() || `Tamu Meja ${qrTableParam}`;
+  const pingId = "PING-" + Date.now();
+
+  btn.disabled = true;
+  try {
+    const baseRef = fbDb.ref(`tenants/${qrTenantParam}/table_orders/${qrTableParam}`);
+    await baseRef.child("status").set("Terisi");
+    await baseRef.child("ping").set({
+      id: pingId,
+      active: true,
+      table: Number(qrTableParam) || qrTableParam,
+      customerName: custName,
+      reason: "Pelanggan menekan Bell / Peringatan pesanan terlewat",
+      time: new Date().toISOString()
+    });
+
+    const chatId = "MSG-" + Date.now();
+    await baseRef.child(`chats/${chatId}`).set({
+      id: chatId,
+      sender: "customer",
+      senderName: custName,
+      text: "🔔 [PING BELL] Memanggil Kasir / Cek pesanan meja ini!",
+      unreadByStaff: true,
+      time: new Date().toISOString()
+    });
+
+    let sec = 15;
+    const timer = setInterval(() => {
+      sec--;
+      if (sec <= 0) {
+        clearInterval(timer);
+        btn.disabled = false;
+        btn.textContent = "🔔 Ping / Bell Kasir";
+      } else {
+        btn.textContent = `🔔 Terkirim (${sec}d)`;
+      }
+    }, 1000);
+  } catch (err) {
+    btn.disabled = false;
+    alert("Gagal mengirim ping: " + err.message);
+  }
+}
+
+function sendCustomerQuickChat(presetText) {
+  const inp = document.getElementById("custChatInput");
+  if (inp) {
+    inp.value = presetText;
+    sendCustomerChatMessage();
+  }
+}
+
+async function sendCustomerChatMessage() {
+  const inp = document.getElementById("custChatInput");
+  const text = (inp?.value || "").trim();
+  if (!text || !fbDb) return;
+
+  const custName = (document.getElementById("custCustomerName")?.value || "").trim() || `Tamu Meja ${qrTableParam}`;
+  const chatId = "MSG-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
+  inp.value = "";
+
+  try {
+    const baseRef = fbDb.ref(`tenants/${qrTenantParam}/table_orders/${qrTableParam}`);
+    await baseRef.child("status").set("Terisi");
+    await baseRef.child(`chats/${chatId}`).set({
+      id: chatId,
+      sender: "customer",
+      senderName: custName,
+      text,
+      unreadByStaff: true,
+      time: new Date().toISOString()
+    });
+  } catch (err) {
+    alert("Gagal mengirim pesan: " + err.message);
+  }
 }
 
 function renderCustomerMenu() {
@@ -2184,9 +2420,11 @@ async function redeemTenantVoucher(inputId) {
     alert("Gagal memproses voucher: " + err.message);
   }
 }
-// =========================================================
+    // =========================================================
 // MODE 4: WORKSPACE TENANT RESTO (ISOLASI DATA & REALTIME SYNC)
 // =========================================================
+let activeStaffChatTableId = null;
+
 function detachAllTenantListeners() {
   activeTenantListeners.forEach(({ ref, eventType, callback }) => {
     try {
@@ -2196,6 +2434,7 @@ function detachAllTenantListeners() {
     }
   });
   activeTenantListeners = [];
+  activeStaffChatTableId = null;
 }
 
 function attachTenantListener(path, eventType, callback) {
@@ -2307,29 +2546,73 @@ function enterTenantWorkspace(tenantId) {
     }
   });
 
-  // 5. Listener Pesanan Mandiri dari Browser Meja Pelanggan (Realtime)
+  // 5. Listener Pesanan Mandiri, Panggilan Ping/Bell & Chat Meja Pelanggan (Realtime)
   let initialTableOrdersLoad = true;
   let knownOrderIds = new Set();
+  let knownPingIds = new Set();
+  let knownChatIds = new Set();
+
   attachTenantListener(`${baseTenantPath}/table_orders`, "value", (snap) => {
     const rawTableOrders = snap.val() || {};
     db.tableOrders = rawTableOrders;
 
     let pendingCount = 0;
-    const newlyArrived = [];
+    let activePingCount = 0;
+    let unreadChatCount = 0;
+
+    const newlyArrivedOrders = [];
+    const newlyArrivedPings = [];
+    const newlyArrivedChats = [];
 
     Object.entries(rawTableOrders).forEach(([tId, tObj]) => {
-      if (tObj && tObj.status === "Terisi") {
+      if (!tObj || typeof tObj !== "object") return;
+
+      if (tObj.status === "Terisi") {
         const localTable = db.tables.find(x => String(x.id) === String(tId));
         if (localTable) localTable.status = "Terisi";
       }
-      const ordersObj = (tObj && tObj.orders) ? tObj.orders : {};
+
+      // A. Cek Pesanan QR Meja
+      const ordersObj = tObj.orders || {};
       Object.values(ordersObj).forEach(ord => {
         if (ord && ord.id) {
           if (ord.status === "Menunggu Kasir") pendingCount++;
           if (!knownOrderIds.has(ord.id)) {
             knownOrderIds.add(ord.id);
             if (!initialTableOrdersLoad && ord.status === "Menunggu Kasir") {
-              newlyArrived.push(ord);
+              newlyArrivedOrders.push(ord);
+            }
+          }
+        }
+      });
+
+      // B. Cek Panggilan Ping / Bell Pelanggan
+      const pingObj = tObj.ping;
+      if (pingObj && pingObj.active === true) {
+        activePingCount++;
+        if (pingObj.id && !knownPingIds.has(pingObj.id)) {
+          knownPingIds.add(pingObj.id);
+          if (!initialTableOrdersLoad) {
+            newlyArrivedPings.push({ ...pingObj, table: tId });
+          }
+        }
+      }
+
+      // C. Cek Chat Dua Arah dari Pelanggan
+      const chatsObj = tObj.chats || {};
+      Object.values(chatsObj).forEach(msg => {
+        if (msg && msg.id) {
+          if (msg.sender === "customer" && msg.unreadByStaff === true) {
+            if (activeStaffChatTableId === String(tId)) {
+              fbDb.ref(`${baseTenantPath}/table_orders/${tId}/chats/${msg.id}/unreadByStaff`).set(false);
+            } else {
+              unreadChatCount++;
+            }
+          }
+          if (!knownChatIds.has(msg.id)) {
+            knownChatIds.add(msg.id);
+            if (!initialTableOrdersLoad && msg.sender === "customer" && activeStaffChatTableId !== String(tId)) {
+              newlyArrivedChats.push({ ...msg, table: tId });
             }
           }
         }
@@ -2338,29 +2621,55 @@ function enterTenantWorkspace(tenantId) {
 
     initialTableOrdersLoad = false;
 
+    const totalAlertCount = pendingCount + activePingCount + unreadChatCount;
     const badge = document.getElementById("navTableOrderBadge");
     if (badge) {
-      if (pendingCount > 0) {
-        badge.textContent = pendingCount;
+      if (totalAlertCount > 0) {
+        badge.textContent = totalAlertCount;
         badge.classList.remove("hidden");
       } else {
         badge.classList.add("hidden");
       }
     }
 
-    if (newlyArrived.length > 0) {
-      const latest = newlyArrived[newlyArrived.length - 1];
+    // Prioritas Notifikasi Live: Ping/Bell -> Pesanan Baru -> Chat Baru
+    if (newlyArrivedPings.length > 0) {
+      const latestPing = newlyArrivedPings[newlyArrivedPings.length - 1];
+      const tPad = String(latestPing.table).padStart(2, "0");
+      showQrisLiveBanner(
+        `🔔 PANGGILAN BELL MEJA ${tPad}!`,
+        `${latestPing.customerName || "Pelanggan"}: ${latestPing.reason || "Memanggil kasir / cek pesanan"}`,
+        "ping",
+        latestPing.table
+      );
+      playChimeAndSpeak(`Perhatian, panggilan bell dari meja ${latestPing.table}.`);
+    } else if (newlyArrivedOrders.length > 0) {
+      const latest = newlyArrivedOrders[newlyArrivedOrders.length - 1];
       const custLabel = latest.customerName ? ` (${latest.customerName})` : "";
       const summary = (latest.items || []).map(i => `${i.name} x${i.qty}`).join(", ");
       showQrisLiveBanner(
         `🛎️ Pesanan Masuk Meja ${String(latest.table).padStart(2, "0")}${custLabel}!`,
         `${summary} — Estimasi ${rp(latest.total)}`,
-        "order"
+        "order",
+        latest.table
       );
       playChimeAndSpeak(`Pesanan baru masuk dari meja ${latest.table}.`);
+    } else if (newlyArrivedChats.length > 0) {
+      const latestChat = newlyArrivedChats[newlyArrivedChats.length - 1];
+      const tPad = String(latestChat.table).padStart(2, "0");
+      showQrisLiveBanner(
+        `💬 Chat Baru Meja ${tPad} (${latestChat.senderName || "Tamu"})`,
+        latestChat.text,
+        "chat",
+        latestChat.table
+      );
+      playChimeAndSpeak(`Pesan baru dari meja ${latestChat.table}.`);
     }
 
     renderTables();
+    if (activeStaffChatTableId) {
+      renderStaffTableChatContent(activeStaffChatTableId);
+    }
   });
 
   // 6. Listener Riwayat Penjualan Tenant
@@ -2691,11 +3000,11 @@ function playChimeAndSpeak(spokenText) {
 }
 
 function testQrisNotifSound() {
-  showQrisLiveBanner("🔔 Tes Suara Notifikasi Aktif", "Notifikasi suara untuk pesanan meja masuk & pembayaran siap digunakan.", "success");
+  showQrisLiveBanner("🔔 Tes Suara Notifikasi Aktif", "Notifikasi suara untuk pesanan meja masuk, panggilan bell & pembayaran siap digunakan.", "success");
   playChimeAndSpeak(`Tes suara notifikasi ${db.profile?.name || "restoran"} aktif.`);
 }
 
-function showQrisLiveBanner(title, message, variant = "qris") {
+function showQrisLiveBanner(title, message, variant = "qris", targetTableId = "") {
   const banner = document.getElementById("qrisLiveBanner");
   if (!banner) return;
   document.getElementById("qrisBannerTitle").textContent = title;
@@ -2703,20 +3012,28 @@ function showQrisLiveBanner(title, message, variant = "qris") {
 
   banner.classList.remove("banner-transfer", "banner-order");
   if (variant === "transfer") banner.classList.add("banner-transfer");
-  if (variant === "order") banner.classList.add("banner-order");
+  if (variant === "order" || variant === "ping" || variant === "chat") banner.classList.add("banner-order");
 
   const confirmBtn = document.getElementById("qrisBannerConfirmBtn");
-  if (variant === "order") {
-    confirmBtn.textContent = "🪑 Lihat Meja";
-    confirmBtn.dataset.action = "tables";
-    confirmBtn.classList.remove("hidden");
-  } else {
-    confirmBtn.classList.add("hidden");
+  if (confirmBtn) {
+    if (variant === "order") {
+      confirmBtn.textContent = "🪑 Lihat Meja";
+      confirmBtn.dataset.action = "tables";
+      confirmBtn.dataset.tableId = String(targetTableId || "");
+      confirmBtn.classList.remove("hidden");
+    } else if (variant === "ping" || variant === "chat") {
+      confirmBtn.textContent = variant === "ping" ? "🔔 Tanggapi Bell" : "💬 Balas Chat";
+      confirmBtn.dataset.action = "open_table_chat";
+      confirmBtn.dataset.tableId = String(targetTableId || "");
+      confirmBtn.classList.remove("hidden");
+    } else {
+      confirmBtn.classList.add("hidden");
+    }
   }
 
   banner.classList.remove("hidden");
   if (qrisBannerTimer) clearTimeout(qrisBannerTimer);
-  qrisBannerTimer = setTimeout(() => banner.classList.add("hidden"), 15000);
+  qrisBannerTimer = setTimeout(() => banner.classList.add("hidden"), 18000);
 }
 
 function dismissQrisBanner() {
@@ -2724,10 +3041,15 @@ function dismissQrisBanner() {
 }
 
 function confirmFromLiveBanner() {
-  const action = document.getElementById("qrisBannerConfirmBtn")?.dataset.action;
+  const btn = document.getElementById("qrisBannerConfirmBtn");
+  const action = btn?.dataset.action;
+  const tableId = btn?.dataset.tableId;
   dismissQrisBanner();
   if (action === "tables") {
     document.querySelector('.nav[data-page="tables"]')?.click();
+  } else if (action === "open_table_chat" && tableId) {
+    document.querySelector('.nav[data-page="tables"]')?.click();
+    openStaffTableChatModal(tableId);
   }
 }
 
@@ -2750,7 +3072,7 @@ function notifyCompletedTransaction(saleData) {
 }
 
 // =========================================================
-// KASIR POS, KERANJANG, DENAH MEJA, PESANAN QR & CETAK QR MEJA
+// KASIR POS, KERANJANG, DENAH MEJA, PESANAN QR, BELL & CHAT MEJA
 // =========================================================
 function getCartSubtotal() {
   return db.cart.reduce((s, x) => s + Number(x.price) * Number(x.qty), 0);
@@ -2874,11 +3196,41 @@ function renderTables() {
     const tOrderNode = (db.tableOrders && db.tableOrders[t.id]) ? db.tableOrders[t.id] : null;
     const ordersList = (tOrderNode && tOrderNode.orders) ? Object.values(tOrderNode.orders) : [];
     const hasOrders = ordersList.length > 0;
-    const isBusy = t.status === "Terisi" || hasOrders;
+
+    const pingObj = (tOrderNode && tOrderNode.ping) ? tOrderNode.ping : null;
+    const hasActivePing = Boolean(pingObj && pingObj.active === true);
+
+    const chatsList = (tOrderNode && tOrderNode.chats)
+      ? Object.values(tOrderNode.chats).sort((a, b) => new Date(a.time) - new Date(b.time))
+      : [];
+    const unreadChats = chatsList.filter(c => c.sender === "customer" && c.unreadByStaff === true);
+    const lastChat = chatsList.length ? chatsList[chatsList.length - 1] : null;
+
+    const isBusy = t.status === "Terisi" || hasOrders || hasActivePing || chatsList.length > 0;
 
     let cardClass = "free";
-    if (hasOrders) cardClass = "has-order";
+    if (hasOrders || hasActivePing || unreadChats.length > 0) cardClass = "has-order";
     else if (isBusy) cardClass = "busy";
+
+    const pingBannerHtml = hasActivePing
+      ? `<div style="background:#fef2f2;border:1.5px solid #ef4444;border-radius:10px;padding:8px 10px;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <b style="color:#dc2626;font-size:12.5px;">🔔 BELL PANGGILAN AKTIF!</b>
+            <button style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;" onclick="acknowledgeTablePing(${t.id})">✅ Tanggapi</button>
+          </div>
+          <small style="color:#7f1d1d;display:block;margin-top:3px;">${pingObj.customerName || "Pelanggan"}: ${pingObj.reason || "Memanggil kasir"}</small>
+        </div>`
+      : "";
+
+    const chatPreviewHtml = (chatsList.length > 0 || unreadChats.length > 0)
+      ? `<div style="background:${unreadChats.length > 0 ? "#fffbeb" : "#f8fafc"};border:1px solid ${unreadChats.length > 0 ? "#f59e0b" : "#e2e8f0"};border-radius:10px;padding:8px 10px;margin-bottom:8px;cursor:pointer;" onclick="openStaffTableChatModal(${t.id})">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <b style="font-size:12px;color:${unreadChats.length > 0 ? "#b45309" : "#334155"};">💬 Chat Meja (${chatsList.length})</b>
+            ${unreadChats.length > 0 ? `<span class="badge-role danger" style="font-size:10px;">${unreadChats.length} BARU</span>` : `<small style="color:#64748b;">Klik buka</small>`}
+          </div>
+          ${lastChat ? `<small style="color:#475569;display:block;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b>${lastChat.sender === "staff" ? "Kasir" : (lastChat.senderName || "Tamu")}:</b> ${lastChat.text}</small>` : ""}
+        </div>`
+      : "";
 
     const ordersHtml = hasOrders
       ? `<div class="table-order-box">
@@ -2894,17 +3246,22 @@ function renderTables() {
             </div>
           `).join("")}
         </div>`
-      : `<div style="font-size:12px;color:#64748b;">Belum ada pesanan mandiri dari QR meja ini.</div>`;
+      : (!hasActivePing && !chatsList.length ? `<div style="font-size:12px;color:#64748b;">Belum ada pesanan mandiri dari QR meja ini.</div>` : "");
 
     return `
-      <div class="table-card ${cardClass}">
+      <div class="table-card ${cardClass}" style="${hasActivePing ? "border-color:#ef4444;box-shadow:0 0 0 2px rgba(239,68,68,0.2);" : ""}">
         <div class="table-card-head">
           <h3 style="margin:0;font-size:17px;">Meja ${String(t.id).padStart(2, "0")}</h3>
           <span class="status" style="color:${isBusy ? "#d97706" : "#059669"};">● ${isBusy ? "Terisi" : "Kosong"}</span>
         </div>
+        ${pingBannerHtml}
+        ${chatPreviewHtml}
         ${ordersHtml}
         <div class="table-card-actions">
           ${hasOrders ? `<button class="btn-load-pos" onclick="pullTableOrdersToPos(${t.id})">📥 Tarik Pesanan ke Kasir</button>` : ""}
+          <button style="${unreadChats.length > 0 ? "background:#fef3c7;border-color:#f59e0b;color:#92400e;font-weight:700;" : ""}" onclick="openStaffTableChatModal(${t.id})">
+            💬 Chat ${unreadChats.length > 0 ? `(${unreadChats.length})` : ""}
+          </button>
           <button onclick="openSingleTableQrModal(${t.id})">📱 QR Meja</button>
           <button onclick="toggleTable(${t.id})">${isBusy ? "Kosongkan" : "Set Terisi"}</button>
         </div>
@@ -2913,6 +3270,164 @@ function renderTables() {
   }).join("");
 
   populateTables();
+}
+
+// =========================================================
+// TANGGAPI PING BELL & MODAL CHAT DUA ARAH KASIR <-> PELANGGAN
+// =========================================================
+async function acknowledgeTablePing(tableId) {
+  if (!isFirebaseConnected || !fbDb || !currentTenantId) return;
+  const staffName = currentUser ? currentUser.name : "Kasir";
+  try {
+    await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tableId}/ping`).update({
+      active: false,
+      acknowledgedBy: staffName,
+      acknowledgedAt: new Date().toISOString()
+    });
+    recordActivityLog("MEJA", "Tanggapi Bell Meja", `${staffName} menanggapi panggilan bell dari Meja ${String(tableId).padStart(2, "0")}`);
+    if (activeStaffChatTableId === String(tableId)) {
+      renderStaffTableChatContent(tableId);
+    }
+  } catch (err) {
+    alert("Gagal menanggapi bell: " + err.message);
+  }
+}
+
+function ensureStaffTableChatModal() {
+  let modal = document.getElementById("staffTableChatModal");
+  if (modal) return modal;
+
+  modal = document.createElement("div");
+  modal.id = "staffTableChatModal";
+  modal.className = "modal-backdrop hidden";
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:480px;width:95%;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:10px;">
+        <div>
+          <h3 id="staffChatModalTitle" style="margin:0;">💬 Chat Meja</h3>
+          <small id="staffChatModalSub" style="color:#64748b;">Komunikasi langsung ke layar HP pelanggan</small>
+        </div>
+        <button class="outline" style="min-height:32px;padding:4px 10px;" onclick="closeStaffTableChatModal()">✕</button>
+      </div>
+      <div id="staffChatPingAlertBox" class="hidden" style="background:#fef2f2;border:1.5px solid #ef4444;border-radius:10px;padding:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span id="staffChatPingAlertText" style="color:#991b1b;font-size:12.5px;font-weight:700;">🔔 Pelanggan memanggil kasir!</span>
+        <button id="staffChatAckPingBtn" style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;">✅ Matikan Bell</button>
+      </div>
+      <div id="staffChatMessagesBox" style="height:260px;overflow-y:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <button type="button" class="chip" style="font-size:11px;padding:4px 8px;" onclick="sendStaffQuickReply('Pesanan Anda sedang disiapkan dapur 👨‍🍳')">👨‍🍳 Sedang Disiapkan</button>
+        <button type="button" class="chip" style="font-size:11px;padding:4px 8px;" onclick="sendStaffQuickReply('Pesanan sudah masuk ke kasir ✅')">✅ Pesanan Diterima</button>
+        <button type="button" class="chip" style="font-size:11px;padding:4px 8px;" onclick="sendStaffQuickReply('Mohon maaf atas keterlambatan, segera kami antar ke meja 🙏')">🙏 Mohon Maaf Sebentar</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="staffChatInput" placeholder="Ketik balasan untuk pelanggan..." style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();sendStaffChatMessage();}">
+        <button type="button" onclick="sendStaffChatMessage()">Kirim</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function openStaffTableChatModal(tableId) {
+  const tKey = String(tableId);
+  activeStaffChatTableId = tKey;
+  const modal = ensureStaffTableChatModal();
+  document.getElementById("staffChatModalTitle").textContent = `💬 Chat Meja ${tKey.padStart(2, "0")}`;
+  modal.classList.remove("hidden");
+
+  // Tandai pesan pelanggan pada meja ini sebagai sudah dibaca kasir
+  if (isFirebaseConnected && fbDb && currentTenantId) {
+    const chatsObj = db.tableOrders?.[tKey]?.chats || {};
+    Object.values(chatsObj).forEach(m => {
+      if (m && m.id && m.sender === "customer" && m.unreadByStaff === true) {
+        fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/chats/${m.id}/unreadByStaff`).set(false);
+      }
+    });
+  }
+
+  renderStaffTableChatContent(tKey);
+  setTimeout(() => document.getElementById("staffChatInput")?.focus(), 100);
+}
+
+function closeStaffTableChatModal() {
+  activeStaffChatTableId = null;
+  document.getElementById("staffTableChatModal")?.classList.add("hidden");
+  renderTables();
+}
+
+function renderStaffTableChatContent(tableId) {
+  const tKey = String(tableId);
+  const tNode = db.tableOrders?.[tKey] || {};
+  const pingObj = tNode.ping;
+
+  const pingBox = document.getElementById("staffChatPingAlertBox");
+  if (pingBox) {
+    if (pingObj && pingObj.active === true) {
+      pingBox.classList.remove("hidden");
+      pingBox.style.display = "flex";
+      document.getElementById("staffChatPingAlertText").textContent = `🔔 ${pingObj.customerName || "Tamu"} menekan Bell!`;
+      document.getElementById("staffChatAckPingBtn").onclick = () => acknowledgeTablePing(tKey);
+    } else {
+      pingBox.classList.add("hidden");
+      pingBox.style.display = "none";
+    }
+  }
+
+  const box = document.getElementById("staffChatMessagesBox");
+  if (!box) return;
+  const list = Object.values(tNode.chats || {}).sort((a, b) => new Date(a.time) - new Date(b.time));
+  if (!list.length) {
+    box.innerHTML = `<div class="empty" style="padding:18px;">Belum ada pesan dari Meja ${tKey.padStart(2, "0")}.</div>`;
+    return;
+  }
+
+  box.innerHTML = list.map(m => {
+    const isStaff = m.sender === "staff";
+    const tStr = new Date(m.time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+    return `
+      <div style="align-self:${isStaff ? "flex-end" : "flex-start"};max-width:82%;background:${isStaff ? "#dbeafe" : "#ffffff"};border:1px solid ${isStaff ? "#93c5fd" : "#cbd5e1"};border-radius:10px;padding:8px 10px;">
+        <div style="font-size:13px;color:#0f172a;">${m.text}</div>
+        <small style="display:block;font-size:10.5px;color:#64748b;margin-top:3px;">${isStaff ? `👨‍🍳 ${m.senderName || "Kasir"}` : `🪑 ${m.senderName || "Pelanggan"}`} · ${tStr}</small>
+      </div>
+    `;
+  }).join("");
+  box.scrollTop = box.scrollHeight;
+}
+
+function sendStaffQuickReply(presetText) {
+  const inp = document.getElementById("staffChatInput");
+  if (inp) {
+    inp.value = presetText;
+    sendStaffChatMessage();
+  }
+}
+
+async function sendStaffChatMessage() {
+  if (!activeStaffChatTableId || !isFirebaseConnected || !fbDb || !currentTenantId) return;
+  const inp = document.getElementById("staffChatInput");
+  const text = (inp?.value || "").trim();
+  if (!text) return;
+
+  const tKey = activeStaffChatTableId;
+  const chatId = "MSG-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
+  const staffName = currentUser ? currentUser.name : "Kasir";
+  inp.value = "";
+
+  try {
+    const baseRef = fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}`);
+    await baseRef.child("status").set("Terisi");
+    await baseRef.child(`chats/${chatId}`).set({
+      id: chatId,
+      sender: "staff",
+      senderName: staffName,
+      text,
+      unreadByStaff: false,
+      time: new Date().toISOString()
+    });
+  } catch (err) {
+    alert("Gagal mengirim balasan chat: " + err.message);
+  }
 }
 
 function pullTableOrdersToPos(tableId) {
