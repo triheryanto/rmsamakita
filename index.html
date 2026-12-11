@@ -3233,7 +3233,7 @@ async function markPushedQrisBillAsPaid(paidMethod = "QRIS", digitalReceiptUrl =
 // =========================================================
 // MODE 4: WORKSPACE TENANT RESTO (ISOLASI DATA & REALTIME SYNC)
 // =========================================================
-let activeStaffChatTableId = null;
+window.activeStaffChatTableId = null;
 
 function showPage(targetPage) {
   if (typeof ADMIN_ONLY_PAGES !== "undefined" && ADMIN_ONLY_PAGES.includes(targetPage) && typeof isAdminUser === "function" && !isAdminUser()) {
@@ -5174,9 +5174,9 @@ if (isFirebaseConnected && fbDb) {
   fbDb.ref(".info/connected").on("value", (snap) => updateOnlineBadge(snap.val() === true));
 }
 
-let qrisBannerTimer = null;
-let lastWebhookSignature = "";
-let lastWebhookTimestamp = 0;
+window.qrisBannerTimer = null;
+window.lastWebhookSignature = "";
+window.lastWebhookTimestamp = 0;
 
 function playChimeAndSpeak(spokenText) {
   try {
@@ -5437,10 +5437,10 @@ function notifyCompletedTransaction(saleData, wasTableAutoCleared = false) {
 // =========================================================
 // PARTISI 4: POS DINE-IN/BUNGKUS, CETAK LOGO+QR & STRUK DIGITAL
 // =========================================================
-let currentOrderType = "Dine-In";
-let method = "Tunai";
-let activeSentQrisBill = null;
-let selectedCat = "Semua";
+currentOrderType = "Dine-In";
+method = "Tunai";
+activeSentQrisBill = null;
+selectedCat = "Semua";
 
 function rp(n) {
   return "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
@@ -6217,7 +6217,7 @@ async function buildEscPosReceiptBytes(saleData, isUnpaidBill = false) {
   pushBytes([0x1D, 0x56, 0x42, 0x00]); // Cut paper
 
   const totalLength = chunks.reduce((acc, c) => acc + c.length, 0);
-  const merged = new Uint8Array(totalLen = totalLength);
+const merged = new Uint8Array(totalLength);
   let pos = 0;
   chunks.forEach(c => {
     merged.set(c, pos);
@@ -6376,7 +6376,7 @@ async function printUnpaidBillReceipt(billPayload) {
 // =========================================================
 // HALAMAN STRUK DIGITAL PELANGGAN (?r=tenantId~saleId) + PNG & PDF
 // =========================================================
-let activePublicDigitalReceipt = null;
+window.activePublicDigitalReceipt = null;
 
 async function checkAndRenderDigitalReceiptMode() {
   const params = new URLSearchParams(window.location.search);
