@@ -16,7 +16,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
   <style>
-    :root, [data-theme="navy"] {
+    :root {
       --bg: #f1f5f9;
       --card: #ffffff;
       --text: #0f172a;
@@ -28,73 +28,9 @@
       --danger: #dc2626;
       --border: #e2e8f0;
       --sidebar: #0f172a;
-      --surface-soft: #f8fafc;
       --radius: 14px;
     }
-    [data-theme="emerald"] {
-      --bg: #ecfdf5;
-      --card: #ffffff;
-      --text: #064e3b;
-      --muted: #4b5563;
-      --primary: #059669;
-      --primary-dark: #047857;
-      --success: #0d9488;
-      --warning: #d97706;
-      --danger: #dc2626;
-      --border: #a7f3d0;
-      --sidebar: #064e3b;
-      --surface-soft: #f0fdf4;
-    }
-    [data-theme="coffee"] {
-      --bg: #fdf8f6;
-      --card: #fffaf5;
-      --text: #291d18;
-      --muted: #786258;
-      --primary: #9a3412;
-      --primary-dark: #7c2d12;
-      --success: #15803d;
-      --warning: #b45309;
-      --danger: #b91c1c;
-      --border: #e7d5c9;
-      --sidebar: #291d18;
-      --surface-soft: #f7ede6;
-    }
-    [data-theme="dark"] {
-      --bg: #0b1120;
-      --card: #1e293b;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --primary: #38bdf8;
-      --primary-dark: #0284c7;
-      --success: #10b981;
-      --warning: #f59e0b;
-      --danger: #ef4444;
-      --border: #334155;
-      --sidebar: #020617;
-      --surface-soft: #0f172a;
-    }
-    [data-theme="dark"] button,
-    [data-theme="dark"] input,
-    [data-theme="dark"] select,
-    [data-theme="dark"] textarea,
-    [data-theme="dark"] .chip,
-    [data-theme="dark"] .product,
-    [data-theme="dark"] .table-card,
-    [data-theme="dark"] .stat,
-    [data-theme="dark"] .modal-card,
-    [data-theme="dark"] .login-box,
-    [data-theme="dark"] .cust-item-card {
-      background: var(--card);
-      color: var(--text);
-      border-color: var(--border);
-    }
-    [data-theme="dark"] button.primary { background: var(--primary); color: #0f172a; }
-    [data-theme="dark"] button.success { background: var(--success); color: #fff; }
-    [data-theme="dark"] button.danger { background: var(--danger); color: #fff; }
-    [data-theme="dark"] .data-table th { background: #0f172a; color: #e2e8f0; }
-    [data-theme="dark"] #mobileBottomNavBar { background: rgba(15, 23, 42, 0.96) !important; border-top-color: #334155 !important; }
-    [data-theme="dark"] .m-tab-btn { color: #94a3b8 !important; }
-    [data-theme="dark"] .m-tab-btn.active { background: #1e293b !important; color: #38bdf8 !important; }
+
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
@@ -841,101 +777,6 @@
       .cart-panel { position: static; }
       .mobile-cart-fab { display: flex; }
       .candle-row { grid-template-columns: 130px 1fr 90px; }
-
-      /* COMPACT MOBILE MENU GRID (3 Kolom Padat di HP) */
-      #products.products-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-        gap: 7px !important;
-      }
-      #products .product {
-        padding: 7px !important;
-        border-radius: 10px !important;
-      }
-      #products .product-thumb {
-        height: 58px !important;
-        border-radius: 7px !important;
-        margin-bottom: 5px !important;
-      }
-      #products .product .emoji {
-        font-size: 22px !important;
-        margin-bottom: 3px !important;
-      }
-      #products .product h3 {
-        font-size: 11.5px !important;
-        line-height: 1.25 !important;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        margin-bottom: 2px !important;
-      }
-      #products .product small {
-        font-size: 9.5px !important;
-        display: block;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      #products .product .price {
-        font-size: 11.5px !important;
-        margin-top: 4px !important;
-      }
-      #products .sold-out-ribbon {
-        font-size: 8.5px !important;
-        padding: 1px 5px !important;
-        top: 5px !important;
-        right: 5px !important;
-      }
-    }
-
-    @media (max-width: 350px) {
-      #products.products-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      }
-    }
-
-    /* TAMPILAN STRUK DIGITAL MANDIRI (?r=...) */
-    .digital-receipt-shell {
-      min-height: 100vh;
-      background: #e2e8f0;
-      padding: 18px 12px 40px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    .thermal-paper-card {
-      width: 100%;
-      max-width: 340px;
-      background: #ffffff;
-      color: #0f172a;
-      padding: 18px 16px;
-      border-radius: 6px;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 12.5px;
-      border-top: 5px dashed #cbd5e1;
-      border-bottom: 5px dashed #cbd5e1;
-    }
-    .receipt-logo-img {
-      max-width: 78px;
-      max-height: 78px;
-      object-fit: contain;
-      display: block;
-      margin: 0 auto 6px;
-      filter: grayscale(100%) contrast(130%);
-    }
-    .digital-receipt-actions {
-      width: 100%;
-      max-width: 340px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 14px;
-    }
-    @media print {
-      .no-print { display: none !important; }
-      .digital-receipt-shell { background: #fff !important; padding: 0 !important; }
-      .thermal-paper-card { box-shadow: none !important; border: none !important; max-width: 100% !important; }
     }
   </style>
 </head>
@@ -1166,13 +1007,7 @@
     <main class="main-area">
       <div class="topbar">
         <h1 id="pageTitle">Kasir &amp; Pemesanan</h1>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <select id="uiThemeSelect" aria-label="Pilih Tema Tampilan" style="width:auto;min-height:36px;padding:5px 10px;font-size:12.5px;font-weight:600;" onchange="setUiTheme(this.value)">
-            <option value="navy">🎨 Biru Navy</option>
-            <option value="emerald">🌿 Hijau Zamrud</option>
-            <option value="coffee">☕ Kopi &amp; Karamel</option>
-            <option value="dark">🌙 Gelap Elegan</option>
-          </select>
+        <div style="display:flex;align-items:center;gap:10px;">
           <button class="outline" onclick="testQrisNotifSound()">🔔 Tes Suara</button>
           <small id="clock" style="color:var(--muted);"></small>
         </div>
@@ -1206,18 +1041,9 @@
               <h3 style="margin:0;">🛒 Pesanan Aktif</h3>
               <span id="cartCount" class="badge-method">0 item</span>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;margin-bottom:13px;">
-              <div class="field" style="margin:0;">
-                <label>Jenis Pesanan</label>
-                <select id="orderTypeSelect" onchange="onOrderTypeChange(this.value)">
-                  <option value="dinein">🍽️ Dine-In</option>
-                  <option value="takeaway">🛍️ Bungkus</option>
-                </select>
-              </div>
-              <div class="field" style="margin:0;">
-                <label>Pilih Meja</label>
-                <select id="tableSelect"></select>
-              </div>
+            <div class="field" style="margin-top:10px;">
+              <label>Pilih Meja</label>
+              <select id="tableSelect"></select>
             </div>
             <div id="cartItems" class="cart-items"></div>
             <div class="field">
@@ -1401,20 +1227,7 @@
       <section id="settings" class="page hidden admin-only-el">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
           <div class="card">
-            <div class="card">
             <h3>🏪 Identitas &amp; Pajak Restoran (Struk &amp; QR Menu)</h3>
-            <div class="field">
-              <label>Logo Restoran (Tampil di Struk Fisik &amp; Digital)</label>
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <div id="setRestoLogoPreviewWrap" style="width:62px;height:62px;border:1.5px dashed var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--surface-soft);flex-shrink:0;">
-                  <span style="font-size:11px;color:var(--muted);text-align:center;">No Logo</span>
-                </div>
-                <div style="flex:1;min-width:170px;">
-                  <input type="file" id="setRestoLogoFile" accept="image/*" style="padding:6px;font-size:12px;" onchange="adminGuard(() => uploadRestoLogo(event))" />
-                  <button type="button" class="outline" style="margin-top:5px;min-height:28px;padding:3px 9px;font-size:11.5px;color:#dc2626;" onclick="adminGuard(() => removeRestoLogo())">🗑️ Hapus Logo</button>
-                </div>
-              </div>
-            </div>
             <div class="field"><label>Nama Restoran</label><input type="text" id="setRestoName" /></div>
             <div class="field"><label>Alamat Restoran</label><input type="text" id="setRestoAddress" /></div>
             <div class="field"><label>No. Telepon Restoran</label><input type="text" id="setRestoPhone" /></div>
@@ -1628,38 +1441,6 @@
     </div>
   </div>
 
-  <!-- MODAL QR STRUK DIGITAL PELANGGAN -->
-  <div id="digitalReceiptQrModal" class="modal-backdrop hidden" style="z-index:9996;">
-    <div class="modal-card" style="max-width:390px;text-align:center;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <h3 style="margin:0;">📱 QR Struk Digital</h3>
-        <button type="button" onclick="closeDigitalReceiptQrModal()">✕</button>
-      </div>
-      <p id="digitalQrModalSubtitle" style="font-size:12.5px;color:var(--muted);margin:0 0 10px;">
-        Pelanggan dapat memindai QR ini dengan kamera HP untuk melihat &amp; mengunduh struk (PNG/PDF).
-      </p>
-      <div style="background:#fff;border:2px solid var(--primary);border-radius:14px;padding:12px;display:inline-block;margin-bottom:10px;">
-        <img id="digitalReceiptQrImg" src="" alt="QR Struk Digital" style="width:210px;height:210px;display:block;margin:0 auto;" />
-      </div>
-      <div id="digitalQrSummaryText" style="font-weight:800;font-size:14px;color:var(--primary);margin-bottom:10px;">-</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <button type="button" class="outline" onclick="copyDigitalReceiptLink()">📋 Salin Link</button>
-        <a id="digitalReceiptOpenLink" href="#" target="_blank" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:var(--primary);color:#fff;border-radius:10px;font-weight:700;font-size:13px;min-height:38px;">🧾 Buka Struk ↗</a>
-      </div>
-    </div>
-  </div>
-
-  <!-- HALAMAN STRUK DIGITAL MANDIRI (?r=...) -->
-  <div id="digitalReceiptView" class="digital-receipt-shell hidden">
-    <div id="digitalReceiptSheet" class="thermal-paper-card">
-      <div style="text-align:center;color:#64748b;padding:20px;">Memuat struk digital...</div>
-    </div>
-    <div class="digital-receipt-actions no-print">
-      <button type="button" class="primary" onclick="downloadDigitalReceiptPng()">📥 Simpan Gambar (PNG)</button>
-      <button type="button" class="success" onclick="window.print()">📄 Simpan PDF / Cetak</button>
-    </div>
-  </div>
-
   <!-- AREA CETAK TERSEMBUNYI -->
   <div id="receipt-print"></div>
   <div id="qr-batch-print-area"></div>
@@ -1709,24 +1490,7 @@ if (!isPlaceholderConfig && typeof firebase !== "undefined") {
 const urlParams = new URLSearchParams(window.location.search);
 const qrTenantParam = (urlParams.get("tenant") || "").trim();
 const qrTableParam = (urlParams.get("table") || "").trim();
-const digitalReceiptParam = (urlParams.get("r") || "").trim();
-const isDigitalReceiptMode = Boolean(digitalReceiptParam);
-const isCustomerSelfOrderMode = !isDigitalReceiptMode && Boolean(qrTenantParam && qrTableParam);
-
-function setUiTheme(themeName) {
-  const validThemes = ["navy", "emerald", "coffee", "dark"];
-  const chosen = validThemes.includes(themeName) ? themeName : "navy";
-  document.documentElement.setAttribute("data-theme", chosen);
-  try { localStorage.setItem("cloudpos_ui_theme", chosen); } catch (e) {}
-  const sel = document.getElementById("uiThemeSelect");
-  if (sel && sel.value !== chosen) sel.value = chosen;
-}
-
-(function applyInitialSavedTheme() {
-  let savedTheme = "navy";
-  try { savedTheme = localStorage.getItem("cloudpos_ui_theme") || "navy"; } catch (e) {}
-  setUiTheme(savedTheme);
-})();
+const isCustomerSelfOrderMode = Boolean(qrTenantParam && qrTableParam);
 
 let currentUser = null;
 let currentTenantId = null;
@@ -2271,7 +2035,7 @@ async function logout() {
   document.getElementById("loginOverlay").classList.remove("hidden");
 }
 
-if (!isCustomerSelfOrderMode && !isDigitalReceiptMode) {
+if (!isCustomerSelfOrderMode) {
   if (!isFirebaseConnected) {
     showLoginError("⚠️ Lengkapi objek firebaseConfig di dalam file index.html terlebih dahulu.");
   } else {
@@ -2999,34 +2763,20 @@ async function markPushedQrisBillAsPaid(paidMethod = "QRIS") {
           countdownInterval = setInterval(updateClock, 1000);
         }
       } else if (bill.status === "PAID") {
-        const receiptUrl = bill.digitalReceiptUrl || "";
         card.innerHTML = `
-          <div style="background:#ecfdf5;border:2px solid #10b981;border-radius:14px;padding:14px 12px;margin-bottom:10px;">
-            <div style="font-size:30px;margin-bottom:2px;">✅</div>
+          <div style="background:#ecfdf5;border:2px solid #10b981;border-radius:14px;padding:16px 12px;margin-bottom:12px;">
+            <div style="font-size:36px;margin-bottom:4px;">✅</div>
             <h3 style="margin:0;color:#065f46;">PEMBAYARAN DITERIMA!</h3>
             <small style="color:#047857;">Terima kasih, pesanan Anda segera diproses</small>
-            <div style="margin:10px auto;background:#fff;border:2px dashed #10b981;border-radius:12px;padding:8px;max-width:210px;">
+            <div style="margin:12px auto;background:#fff;border:2px dashed #10b981;border-radius:12px;padding:10px;max-width:220px;">
               <small style="color:#64748b;display:block;font-weight:700;">NOMOR ANTREAN ANDA</small>
-              <div style="font-size:30px;font-weight:900;color:#059669;letter-spacing:1px;">${bill.queueNumber || "#A01"}</div>
+              <div style="font-size:34px;font-weight:900;color:#059669;letter-spacing:1px;">${bill.queueNumber || "#A01"}</div>
             </div>
             <div style="font-size:13px;color:#0f172a;font-weight:700;">Total Lunas: ${formatRpCust(bill.total)} (${bill.paidMethod || "QRIS"})</div>
-            ${receiptUrl ? `
-              <div style="margin-top:10px;background:#fff;border:1.5px solid #10b981;border-radius:10px;padding:8px;">
-                <small style="display:block;font-weight:700;color:#065f46;margin-bottom:4px;">📱 Scan QR untuk Struk Digital (PNG/PDF)</small>
-                <img id="custPaidDigitalQrImg" src="" alt="QR Struk Digital" style="width:145px;height:145px;display:block;margin:0 auto 6px;">
-                <a href="${receiptUrl}" target="_blank" style="display:inline-block;background:#0284c7;color:#fff;text-decoration:none;padding:5px 12px;border-radius:8px;font-size:12px;font-weight:700;">🧾 Buka Struk Digital ↗</a>
-              </div>
-            ` : ""}
           </div>
           <button type="button" id="btnCustCloseReceipt" style="width:100%;background:#059669;color:#fff;border:none;border-radius:10px;padding:11px;font-weight:700;cursor:pointer;">✓ Selesai &amp; Tutup Struk</button>
         `;
         modal.classList.remove("hidden");
-        if (receiptUrl && typeof generateCustomQrDataUrl === "function") {
-          generateCustomQrDataUrl(receiptUrl, 180).then(u => {
-            const imgEl = document.getElementById("custPaidDigitalQrImg");
-            if (imgEl && u) imgEl.src = u;
-          });
-        }
         const closeBtn = document.getElementById("btnCustCloseReceipt");
         if (closeBtn) closeBtn.onclick = () => dismissCustomerPaidReceipt();
       }
@@ -3113,7 +2863,7 @@ function enterTenantWorkspace(tenantId) {
 
   const baseTenantPath = `tenants/${tenantId}`;
 
-  // 1. Listener Profil Restoran (Nama, Alamat, Telp, Pajak, Logo)
+  // 1. Listener Profil Restoran (Nama, Alamat, Telp, Pajak)
   attachTenantListener(`${baseTenantPath}/profile`, "value", (snap) => {
     const val = snap.val();
     if (val) {
@@ -3121,8 +2871,7 @@ function enterTenantWorkspace(tenantId) {
         name: val.name || "Restoran",
         address: val.address || "-",
         phone: val.phone || "-",
-        taxPercent: val.taxPercent !== undefined ? Number(val.taxPercent) : 10,
-        logo: val.logo || null
+        taxPercent: val.taxPercent !== undefined ? Number(val.taxPercent) : 10
       };
       save(true);
       updateRestoBrandUI();
@@ -4144,8 +3893,7 @@ function save(skipCloud = false) {
       name: db.profile?.name || "Restoran",
       address: db.profile?.address || "-",
       phone: db.profile?.phone || "-",
-      taxPercent: db.profile?.taxPercent !== undefined ? Number(db.profile.taxPercent) : 10,
-      logo: db.profile?.logo || null
+      taxPercent: db.profile?.taxPercent !== undefined ? Number(db.profile.taxPercent) : 10
     };
     const cleanProducts = db.products || [];
     const opMode = db.operationMode || "postpaid";
@@ -4173,41 +3921,11 @@ function save(skipCloud = false) {
   }
 }
 
-async function uploadRestoLogo(event) {
-  if (typeof isAdminUser === "function" && !isAdminUser()) return;
-  const file = event.target?.files?.[0];
-  if (!file) return;
-  try {
-    const compressedLogo = await compressImageFile(file, 200, 0.78);
-    if (!db.profile) db.profile = {};
-    db.profile.logo = compressedLogo;
-    save();
-    updateRestoBrandUI();
-    recordActivityLog("MASTER", "Unggah Logo Restoran", "Memperbarui logo restoran untuk struk fisik & digital");
-    alert("✅ Logo restoran berhasil diunggah & dikompresi!");
-  } catch (err) {
-    alert("Gagal memproses logo: " + err.message);
-  }
-}
-
-function removeRestoLogo() {
-  if (typeof isAdminUser === "function" && !isAdminUser()) return;
-  if (!db.profile?.logo) return;
-  if (!confirm("Hapus logo restoran dari struk?")) return;
-  db.profile.logo = null;
-  const inp = document.getElementById("setRestoLogoFile");
-  if (inp) inp.value = "";
-  save();
-  updateRestoBrandUI();
-  recordActivityLog("MASTER", "Hapus Logo Restoran", "Menghapus logo restoran dari profil");
-}
-
 function updateRestoBrandUI() {
   const rName = db.profile?.name || "CloudPOS Resto";
   const rAddr = db.profile?.address || "";
   const rPhone = db.profile?.phone || "";
   const rTax = db.profile?.taxPercent !== undefined ? Number(db.profile.taxPercent) : 10;
-  const rLogo = db.profile?.logo || null;
 
   document.title = `${rName} — CloudPOS Resto`;
   const sbName = document.getElementById("sidebarRestoName");
@@ -4217,13 +3935,6 @@ function updateRestoBrandUI() {
   if (sbName) sbName.textContent = rName;
   if (sbSub) sbSub.textContent = rPhone && rPhone !== "-" ? `Telp: ${rPhone}` : "POS & Billing System";
   if (mobTitle) mobTitle.textContent = rName;
-
-  const logoWrap = document.getElementById("setRestoLogoPreviewWrap");
-  if (logoWrap) {
-    logoWrap.innerHTML = rLogo
-      ? `<img src="${rLogo}" alt="Logo Resto" style="width:100%;height:100%;object-fit:contain;">`
-      : `<span style="font-size:11px;color:var(--muted);text-align:center;">No Logo</span>`;
-  }
 
   const inpName = document.getElementById("setRestoName");
   const inpAddr = document.getElementById("setRestoAddress");
@@ -4258,8 +3969,7 @@ function saveRestoProfileSettings() {
     name,
     address: address || "-",
     phone: phone || "-",
-    taxPercent: taxVal,
-    logo: db.profile?.logo || null
+    taxPercent: taxVal
   };
   db.operationMode = opMode;
   db.autoClearTableOnPay = autoClear;
@@ -4343,24 +4053,7 @@ function toggleAutoClearTablePreference(checked) {
 }
 
 // Simpan Pesanan Aktif ke Meja (Open Tab) & Kosongkan Keranjang Kasir
-function onOrderTypeChange(orderType) {
-  const isTakeaway = orderType === "takeaway";
-  const tableSel = document.getElementById("tableSelect");
-  const saveTableBtn = document.getElementById("btnSaveCartToTable");
-  if (tableSel) {
-    tableSel.disabled = isTakeaway;
-    tableSel.style.opacity = isTakeaway ? "0.55" : "1";
-  }
-  if (saveTableBtn) {
-    saveTableBtn.disabled = isTakeaway;
-    saveTableBtn.style.opacity = isTakeaway ? "0.5" : "1";
-  }
-}
-
 async function saveCartToTable() {
-  if ((document.getElementById("orderTypeSelect")?.value || "dinein") === "takeaway") {
-    return alert("Mode Bungkus (Takeaway) tidak memakai nomor meja. Silakan klik tombol Bayar.");
-  }
   if (!db.cart.length) return alert("Keranjang pesanan masih kosong.");
 
   const tableId = String(document.getElementById("tableSelect")?.value || "1");
@@ -4517,7 +4210,7 @@ function ensurePrepaidUiControls() {
       </div>
     `;
     const saveBtn = parentCard.querySelector("button");
-    if (saveBtn && saveBtn.parentNode) saveBtn.parentNode.insertBefore(box, saveBtn);
+    if (saveBtn) parentCard.insertBefore(box, saveBtn);
     else parentCard.appendChild(box);
   }
 
@@ -4543,8 +4236,8 @@ function ensurePrepaidUiControls() {
           <input type="checkbox" id="chkAutoClearTableModal" ${db.autoClearTableOnPay !== false ? "checked" : ""} onchange="toggleAutoClearTablePreference(this.checked)" style="width:16px;height:16px;accent-color:#059669;">
           <span>🪑 Auto kosongkan meja setelah pembayaran diterima</span>
         `;
-        if (completeBtn && completeBtn.parentElement && completeBtn.parentElement.parentNode) {
-          completeBtn.parentElement.parentNode.insertBefore(autoRow, completeBtn.parentElement);
+        if (completeBtn && completeBtn.parentElement) {
+          modalBox.insertBefore(autoRow, completeBtn.parentElement);
         } else {
           modalBox.appendChild(autoRow);
         }
@@ -4758,7 +4451,6 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
   const wasTableAutoCleared = applyAutoClearTableIfEnabled(tKey);
   save(false);
 
-  const digitalReceiptUrl = buildDigitalReceiptUrl(saleData);
   if (isFirebaseConnected && fbDb && currentTenantId) {
     await fbDb.ref(`tenants/${currentTenantId}/sales/${saleId}`).set(saleData);
     await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/active_bill`).update({
@@ -4766,8 +4458,7 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
       queueNumber: queueNum || "#A01",
       paidAt: saleData.time,
       paidMethod: payMethodLabel,
-      saleId,
-      digitalReceiptUrl
+      saleId
     });
     await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/ping`).remove();
     await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/orders`).remove();
@@ -6289,13 +5980,11 @@ async function completePayment(fromWebhook = false) {
     return alert("QRIS belum diunggah!");
   }
 
-  const orderType = document.getElementById("orderTypeSelect")?.value || "dinein";
-  const isTakeaway = orderType === "takeaway";
   const id = "TRX-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
   const rawNote = (document.getElementById("orderNote")?.value || "").trim();
-  const tableNum = isTakeaway ? 0 : +document.getElementById("tableSelect").value;
+  const tableNum = +document.getElementById("tableSelect").value;
   const pushedBill = (typeof activeSentQrisBill !== "undefined" && activeSentQrisBill) ? { ...activeSentQrisBill } : null;
-  const billTargetKey = pushedBill ? String(pushedBill.table) : (isTakeaway ? "BUNGKUS" : String(tableNum));
+  const billTargetKey = pushedBill ? String(pushedBill.table) : String(tableNum);
   const queueNumber = pushedBill?.queueNumber || (db.operationMode === "prepaid" ? getNextDailyQueueNumber() : "");
   const orderNote = queueNumber ? (rawNote ? `Antrean ${queueNumber} | ${rawNote}` : `Antrean ${queueNumber}`) : rawNote;
 
@@ -6315,8 +6004,7 @@ async function completePayment(fromWebhook = false) {
   const saleData = {
     id,
     time: new Date().toISOString(),
-    orderType,
-    table: isTakeaway ? "BUNGKUS" : (billTargetKey === "KASIR" ? 0 : tableNum),
+    table: billTargetKey === "KASIR" ? 0 : tableNum,
     queueNumber,
     method,
     subtotal: getCartSubtotal(),
@@ -6332,11 +6020,8 @@ async function completePayment(fromWebhook = false) {
 
   db.sales.push(saleData);
 
-  // Jika Bungkus (Takeaway), status meja tidak disentuh sama sekali
-  const wasTableAutoCleared = isTakeaway ? false : applyAutoClearTableIfEnabled(tableNum);
+  const wasTableAutoCleared = applyAutoClearTableIfEnabled(tableNum);
   save(false);
-
-  const digitalReceiptUrl = buildDigitalReceiptUrl(saleData);
 
   if (isFirebaseConnected && fbDb && currentTenantId) {
     fbDb.ref(`tenants/${currentTenantId}/sales/${saleData.id}`).set(saleData);
@@ -6347,42 +6032,35 @@ async function completePayment(fromWebhook = false) {
         queueNumber: queueNumber || "#A01",
         total,
         paidAt: saleData.time,
-        saleId: saleData.id,
-        digitalReceiptUrl
+        saleId: saleData.id
       });
       await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/orders`).remove();
       await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/ping`).remove();
       if (wasTableAutoCleared && billTargetKey !== "KASIR") {
         await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/status`).set("Kosong");
       }
-      if (!isTakeaway && billTargetKey !== String(tableNum)) {
+      if (billTargetKey !== String(tableNum)) {
         await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tableNum}`).remove();
       }
-    } else if (!isTakeaway && tableNum > 0) {
+    } else {
       fbDb.ref(`tenants/${currentTenantId}/table_orders/${tableNum}`).remove();
     }
   }
 
   if (typeof activeSentQrisBill !== "undefined") activeSentQrisBill = null;
 
-  const locDesc = isTakeaway ? "BUNGKUS (Takeaway)" : (billTargetKey === "KASIR" ? "Counter Kasir" : `Meja ${String(tableNum).padStart(2, "0")}`);
   recordActivityLog(
     "TRANSAKSI",
     `Pembayaran ${saleData.id}`,
-    `${locDesc} | ${method} | Total ${rp(total)}${wasTableAutoCleared ? " | Meja Auto Kosong" : ""}`
+    `${billTargetKey === "KASIR" ? "Counter Kasir" : `Meja ${String(tableNum).padStart(2, "0")}`} | ${method} | Total ${rp(total)}${wasTableAutoCleared ? " | Meja Auto Kosong" : ""}`
   );
   notifyCompletedTransaction(saleData, wasTableAutoCleared);
   await printThermalReceipt(saleData);
 
   db.cart = [];
   if (document.getElementById("orderNote")) document.getElementById("orderNote").value = "";
-  const otSel = document.getElementById("orderTypeSelect");
-  if (otSel) { otSel.value = "dinein"; onOrderTypeChange("dinein"); }
   closePayment();
   renderAll();
-
-  // Munculkan QR Struk Digital setelah transaksi selesai
-  openDigitalReceiptQrModal(saleData);
 }
 
 async function buildReceiptHtmlMarkup(sale, options = {}) {
@@ -6390,15 +6068,11 @@ async function buildReceiptHtmlMarkup(sale, options = {}) {
   const rName = (db.profile?.name || "RESTORAN").toUpperCase();
   const rAddr = db.profile?.address || "";
   const rPhone = db.profile?.phone || "";
-  const rLogo = db.profile?.logo || "";
   const taxRate = db.profile?.taxPercent !== undefined ? Number(db.profile.taxPercent) : 10;
   const isQris = isUnpaidBill || (sale.method && sale.method.includes("QRIS"));
-  const isTakeaway = sale.orderType === "takeaway" || sale.table === "BUNGKUS";
-  const tableDisplay = isTakeaway
-    ? "BUNGKUS (TAKEAWAY)"
-    : ((sale.table === "KASIR" || Number(sale.table) === 0)
-        ? "Counter Kasir"
-        : `Dine-In · Meja ${String(sale.table).padStart(2, "0")}`);
+  const tableDisplay = (sale.table === "KASIR" || Number(sale.table) === 0)
+    ? "Counter Kasir"
+    : `Meja ${String(sale.table).padStart(2, "0")}`;
 
   let qrisSrc = sale.qrisImageUrl || db.qrisImage || "";
   const dynQris = sale.dynamicQris || ((isQris && db.qrisPayload && db.qrisPayload.startsWith("000201"))
@@ -6415,11 +6089,9 @@ async function buildReceiptHtmlMarkup(sale, options = {}) {
 
   return `
     <div class="receipt-header">
-      ${rLogo ? `<img src="${rLogo}" alt="Logo" class="receipt-logo-img">` : ""}
       <h3>${rName}</h3>
       ${rAddr && rAddr !== "-" ? `<div class="sub">${rAddr}</div>` : ""}
       ${rPhone && rPhone !== "-" ? `<div class="sub">Telp: ${rPhone}</div>` : ""}
-      ${isTakeaway ? `<div style="margin-top:5px;padding:3px 6px;border:1.5px solid #000;font-weight:bold;font-size:13px;">BUNGKUS (TAKEAWAY)</div>` : ""}
       ${isUnpaidBill ? `<div style="margin-top:5px;padding:3px 6px;border:1.5px solid #000;font-weight:bold;font-size:13px;">TAGIHAN / BILL (BELUM LUNAS)</div>` : ""}
       ${sale.queueNumber ? `<div style="margin-top:4px;font-weight:bold;font-size:15px;">ANTREAN: ${sale.queueNumber}</div>` : ""}
     </div>
@@ -6427,7 +6099,7 @@ async function buildReceiptHtmlMarkup(sale, options = {}) {
     <div class="receipt-meta">
       <div class="receipt-meta-row"><span>${isUnpaidBill ? "No Bill:" : "No:"}</span><b>${sale.id}</b></div>
       <div class="receipt-meta-row"><span>Tgl:</span><span>${new Date(displayTime).toLocaleString("id-ID")}</span></div>
-      <div class="receipt-meta-row"><span>Pesanan:</span><b>${tableDisplay}</b></div>
+      <div class="receipt-meta-row"><span>Lokasi:</span><span>${tableDisplay}</span></div>
       <div class="receipt-meta-row"><span>Kasir:</span><span>${displayKasir}</span></div>
       <div class="receipt-meta-row"><span>Status:</span><b>${isUnpaidBill ? "BELUM LUNAS" : `LUNAS (${sale.method})`}</b></div>
     </div>
@@ -6478,13 +6150,10 @@ async function openReceiptPreview(sourceContext) {
     const total = getCartTotal();
     const paidInput = +document.getElementById("paid").value || 0;
     const effectivePaid = method === "Tunai" ? (paidInput > 0 ? paidInput : total) : total;
-    const orderType = document.getElementById("orderTypeSelect")?.value || "dinein";
-    const isTakeaway = orderType === "takeaway";
     targetSale = {
       id: "PREVIEW-" + formatDateDDMMYY(new Date()),
       time: new Date().toISOString(),
-      orderType,
-      table: isTakeaway ? "BUNGKUS" : +document.getElementById("tableSelect").value,
+      table: +document.getElementById("tableSelect").value,
       method,
       subtotal: getCartSubtotal(),
       tax: getCartTax(),
@@ -6585,11 +6254,7 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
   const rName = (db.profile?.name || "RESTORAN").toUpperCase();
   const rAddr = db.profile?.address || "";
   const rPhone = db.profile?.phone || "";
-  const rLogo = db.profile?.logo || "";
-  const isTakeaway = sale.orderType === "takeaway" || sale.table === "BUNGKUS";
-  const locCode = isTakeaway
-    ? "BUNGKUS"
-    : ((sale.table === "KASIR" || Number(sale.table) === 0) ? "COUNTER" : `M-${String(sale.table).padStart(2, "0")}`);
+  const locCode = (sale.table === "KASIR" || Number(sale.table) === 0) ? "COUNTER" : `M-${String(sale.table).padStart(2, "0")}`;
   const itemsList = Array.isArray(sale.items) ? sale.items : Object.values(sale.items || {});
   const displayTime = sale.time || sale.createdAt || new Date().toISOString();
   const displayKasir = sale.kasir || sale.sentBy || "Kasir";
@@ -6600,19 +6265,8 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
   const pushBytes = arr => chunks.push(new Uint8Array(arr));
   const pushText = str => chunks.push(encoder.encode(str));
 
-  pushBytes([0x1B, 0x40, 0x1B, 0x61, 0x01]);
-  if (rLogo) {
-    const logoRaster = await imageToEscPosRasterBytes(rLogo, size === "80" ? 184 : 144);
-    if (logoRaster) {
-      chunks.push(logoRaster);
-      pushText("\n");
-    }
-  }
-  pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
+  pushBytes([0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
   pushText(`${rName}\n`);
-  if (isTakeaway) {
-    pushText("*** BUNGKUS (TAKEAWAY) ***\n");
-  }
   if (isUnpaidBill) {
     pushText("=== TAGIHAN / BILL ===\n");
     pushText("*** BELUM LUNAS ***\n");
@@ -6626,7 +6280,7 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
   pushBytes([0x1B, 0x61, 0x00]);
   pushText(formatEscPosLine(isUnpaidBill ? "No Bill" : "No Struk", sale.id, cols));
   pushText(formatEscPosLine("Tanggal", new Date(displayTime).toLocaleString("id-ID"), cols));
-  pushText(formatEscPosLine("Pesanan / Kasir", `${locCode} / ${displayKasir}`, cols));
+  pushText(formatEscPosLine("Meja / Kasir", `${locCode} / ${displayKasir}`, cols));
   pushText(formatEscPosLine("Status", isUnpaidBill ? "BELUM LUNAS" : `LUNAS (${sale.method})`, cols));
   pushText(lineDash);
 
@@ -6985,27 +6639,23 @@ function renderReports() {
     <table class="data-table">
       <thead><tr><th>No. Struk</th><th>Tanggal</th><th>Meja</th><th>Kasir</th><th>Rincian Menu</th><th>Metode</th><th>Total</th><th>Aksi</th></tr></thead>
       <tbody>
-        ${filteredSales.slice().reverse().map(s => {
-          const isTk = s.orderType === "takeaway" || s.table === "BUNGKUS";
-          const locText = isTk ? "🛍️ Bungkus" : (Number(s.table) === 0 ? "Counter" : `Meja ${String(s.table).padStart(2, "0")}`);
-          return `
+        ${filteredSales.slice().reverse().map(s => `
           <tr>
             <td data-label="No. Struk"><small><b>${s.id}</b></small></td>
             <td data-label="Tanggal">${formatDateDDMMYY(s.time)}</td>
-            <td data-label="Lokasi">${locText}</td>
+            <td data-label="Lokasi">${Number(s.table) === 0 ? "Counter" : `Meja ${String(s.table).padStart(2, "0")}`}</td>
             <td data-label="Kasir">${s.kasir || "-"}</td>
             <td data-label="Menu"><small>${(s.items || []).map(i => `${i.name} (${i.qty})`).join(", ")}</small></td>
             <td data-label="Metode"><span class="badge-method">${s.method}</span></td>
             <td data-label="Total"><b style="color:#059669;">${rp(s.total)}</b></td>
             <td data-label="Aksi">
               <div class="btn-group">
-                <button onclick="openDigitalReceiptQrModalById('${s.id}')">📱 QR</button>
                 <button onclick="openReprintModal('${s.id}')">🖨️ Struk</button>
                 <button style="color:#dc2626;" onclick="adminGuard(() => deleteSingleTransaction('${s.id}'))">🗑️ Hapus</button>
               </div>
             </td>
           </tr>
-        `;}).join("") || `<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:20px;">Tidak ada transaksi sesuai filter</td></tr>`}
+        `).join("") || `<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:20px;">Tidak ada transaksi sesuai filter</td></tr>`}
       </tbody>
     </table>
   `;
@@ -7254,294 +6904,8 @@ setInterval(() => {
   if (c) c.textContent = new Date().toLocaleString("id-ID", { dateStyle: "full", timeStyle: "medium" });
 }, 1000);
 
-// =========================================================
-// MODUL QR STRUK DIGITAL MANDIRI (?r=...) & DOWNLOAD PNG/PDF
-// =========================================================
-let activeDigitalReceiptUrl = "";
-let activeDigitalReceiptPayload = null;
-let activeDigitalReceiptLogoUrl = "";
-
-function encodeUtf8Base64Url(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function decodeUtf8Base64Url(b64url) {
-  let b64 = String(b64url || "").replace(/-/g, "+").replace(/_/g, "/");
-  while (b64.length % 4) b64 += "=";
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
-}
-
-function buildDigitalReceiptUrl(sale) {
-  const isTk = sale.orderType === "takeaway" || sale.table === "BUNGKUS";
-  const compactData = {
-    t: currentTenantId || "",
-    n: db.profile?.name || "Restoran",
-    a: db.profile?.address || "-",
-    p: db.profile?.phone || "-",
-    id: sale.id,
-    d: new Date(sale.time || Date.now()).getTime(),
-    ot: isTk ? "takeaway" : "dinein",
-    tb: isTk ? "BUNGKUS" : (Number(sale.table) === 0 ? "Counter Kasir" : `Meja ${String(sale.table).padStart(2, "0")}`),
-    q: sale.queueNumber || "",
-    m: sale.method || "Tunai",
-    sub: Math.round(Number(sale.subtotal || 0)),
-    tx: Math.round(Number(sale.tax || 0)),
-    tr: Number(db.profile?.taxPercent ?? 10),
-    tot: Math.round(Number(sale.total || 0)),
-    pd: Math.round(Number(sale.paid || sale.total || 0)),
-    ch: Math.round(Number(sale.change || 0)),
-    k: sale.kasir || "Kasir",
-    nt: sale.note || "",
-    it: (sale.items || []).map(x => [x.name, Number(x.qty || 1), Math.round(Number(x.price || 0))])
-  };
-  const encoded = encodeUtf8Base64Url(JSON.stringify(compactData));
-  const baseUrl = window.location.origin + window.location.pathname;
-  return `${baseUrl}?r=${encoded}`;
-}
-
-async function openDigitalReceiptQrModal(sale) {
-  if (!sale) return;
-  const url = buildDigitalReceiptUrl(sale);
-  activeDigitalReceiptUrl = url;
-
-  const qrDataUrl = await generateCustomQrDataUrl(url, 230);
-  const imgEl = document.getElementById("digitalReceiptQrImg");
-  if (imgEl && qrDataUrl) imgEl.src = qrDataUrl;
-
-  const isTk = sale.orderType === "takeaway" || sale.table === "BUNGKUS";
-  const locText = isTk ? "Bungkus (Takeaway)" : (Number(sale.table) === 0 ? "Counter Kasir" : `Meja ${String(sale.table).padStart(2, "0")}`);
-  document.getElementById("digitalQrSummaryText").textContent = `${sale.id} · ${locText} · ${rp(sale.total)}`;
-  const openLink = document.getElementById("digitalReceiptOpenLink");
-  if (openLink) openLink.href = url;
-
-  document.getElementById("digitalReceiptQrModal").classList.remove("hidden");
-}
-
-function openDigitalReceiptQrModalById(saleId) {
-  const sale = (db.sales || []).find(s => s.id === saleId);
-  if (!sale) return alert("Data transaksi tidak ditemukan.");
-  openDigitalReceiptQrModal(sale);
-}
-
-function closeDigitalReceiptQrModal() {
-  document.getElementById("digitalReceiptQrModal")?.classList.add("hidden");
-}
-
-function copyDigitalReceiptLink() {
-  if (!activeDigitalReceiptUrl) return;
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(activeDigitalReceiptUrl).then(() => alert("✅ Tautan struk digital berhasil disalin!"));
-  } else {
-    prompt("Salin tautan struk digital:", activeDigitalReceiptUrl);
-  }
-}
-
-function renderDigitalReceiptSheetHtml(data, logoDataUrl = "") {
-  const isTk = data.ot === "takeaway" || data.tb === "BUNGKUS";
-  const dtStr = new Date(data.d || Date.now()).toLocaleString("id-ID");
-  const items = Array.isArray(data.it) ? data.it : [];
-
-  return `
-    <div class="receipt-header">
-      ${logoDataUrl ? `<img src="${logoDataUrl}" alt="Logo Restoran" class="receipt-logo-img">` : ""}
-      <h3 style="margin:0 0 3px;font-size:15px;">${String(data.n || "RESTORAN").toUpperCase()}</h3>
-      ${data.a && data.a !== "-" ? `<div class="sub">${data.a}</div>` : ""}
-      ${data.p && data.p !== "-" ? `<div class="sub">Telp: ${data.p}</div>` : ""}
-      ${isTk ? `<div style="margin-top:6px;padding:3px 6px;border:1.5px solid #000;font-weight:bold;font-size:13px;">BUNGKUS (TAKEAWAY)</div>` : ""}
-      ${data.q ? `<div style="margin-top:4px;font-weight:bold;font-size:14px;">ANTREAN: ${data.q}</div>` : ""}
-    </div>
-    <div class="receipt-divider-double"></div>
-    <div class="receipt-meta">
-      <div class="receipt-meta-row"><span>No Struk:</span><b>${data.id || "-"}</b></div>
-      <div class="receipt-meta-row"><span>Tanggal:</span><span>${dtStr}</span></div>
-      <div class="receipt-meta-row"><span>Pesanan:</span><b>${data.tb || "-"}</b></div>
-      <div class="receipt-meta-row"><span>Kasir:</span><span>${data.k || "-"}</span></div>
-      <div class="receipt-meta-row"><span>Status:</span><b>LUNAS (${data.m || "Tunai"})</b></div>
-    </div>
-    <div class="receipt-divider"></div>
-    <table class="receipt-table">
-      ${items.map(([name, qty, price]) => `
-        <tr><td colspan="2" style="font-weight:bold;padding-top:3px;">${name}</td></tr>
-        <tr><td>${qty} x ${rp(price)}</td><td class="num">${rp(qty * price)}</td></tr>
-      `).join("")}
-    </table>
-    ${data.nt ? `<div style="margin-top:5px;font-size:11px;">Catatan: ${data.nt}</div>` : ""}
-    <div class="receipt-divider"></div>
-    <table class="receipt-table">
-      <tr><td>Subtotal</td><td class="num">${rp(data.sub)}</td></tr>
-      <tr><td>Pajak (${data.tr ?? 10}%)</td><td class="num">${rp(data.tx)}</td></tr>
-      <tr class="receipt-total-row"><td>TOTAL</td><td class="num">${rp(data.tot)}</td></tr>
-      <tr><td>Dibayar</td><td class="num">${rp(data.pd)}</td></tr>
-      <tr><td>Kembalian</td><td class="num">${rp(data.ch)}</td></tr>
-    </table>
-    <div class="receipt-divider-double"></div>
-    <div class="receipt-footer">
-      <div><b>*** STRUK DIGITAL SAH ***</b></div>
-      <div>Terima Kasih Atas Kunjungan Anda!</div>
-    </div>
-  `;
-}
-
-async function initDigitalReceiptMode(encodedParam) {
-  document.getElementById("loginOverlay")?.classList.add("hidden");
-  document.getElementById("app")?.classList.add("hidden");
-  document.getElementById("superadminView")?.classList.add("hidden");
-  document.getElementById("customerOrderView")?.classList.add("hidden");
-  document.getElementById("mobileTopbar")?.classList.add("hidden");
-
-  const view = document.getElementById("digitalReceiptView");
-  const sheet = document.getElementById("digitalReceiptSheet");
-  view.classList.remove("hidden");
-  sheet.classList.add("active-print-target");
-
-  try {
-    const jsonStr = decodeUtf8Base64Url(encodedParam);
-    const parsed = JSON.parse(jsonStr);
-    activeDigitalReceiptPayload = parsed;
-    document.title = `Struk ${parsed.id || ""} — ${parsed.n || "Restoran"}`;
-    sheet.innerHTML = renderDigitalReceiptSheetHtml(parsed, "");
-
-    // Ambil logo restoran dari Firebase public_menu jika tersedia
-    if (parsed.t && isFirebaseConnected && fbDb) {
-      const logoSnap = await fbDb.ref(`tenants/${parsed.t}/public_menu/profile/logo`).once("value");
-      const logoVal = logoSnap.val();
-      if (logoVal) {
-        activeDigitalReceiptLogoUrl = logoVal;
-        sheet.innerHTML = renderDigitalReceiptSheetHtml(parsed, logoVal);
-      }
-    }
-  } catch (err) {
-    sheet.innerHTML = `<div style="text-align:center;color:#dc2626;padding:16px;"><b>Kode Struk Tidak Valid</b><br><small>${err.message}</small></div>`;
-  }
-}
-
-async function downloadDigitalReceiptPng() {
-  const data = activeDigitalReceiptPayload;
-  if (!data) return alert("Data struk belum siap.");
-
-  const items = Array.isArray(data.it) ? data.it : [];
-  const isTk = data.ot === "takeaway" || data.tb === "BUNGKUS";
-  const width = 420;
-  let logoImg = null;
-
-  if (activeDigitalReceiptLogoUrl) {
-    logoImg = await new Promise((res) => {
-      const im = new Image();
-      im.crossOrigin = "anonymous";
-      im.onload = () => res(im);
-      im.onerror = () => res(null);
-      im.src = activeDigitalReceiptLogoUrl;
-    });
-  }
-
-  const extraLogoH = logoImg ? 92 : 0;
-  const extraTkH = isTk ? 32 : 0;
-  const extraNoteH = data.nt ? 24 : 0;
-  const height = 430 + extraLogoH + extraTkH + extraNoteH + (items.length * 42);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = "#0f172a";
-
-  let y = 26;
-  if (logoImg) {
-    const lSize = 76;
-    ctx.drawImage(logoImg, (width - lSize) / 2, y, lSize, lSize);
-    y += lSize + 14;
-  }
-
-  ctx.textAlign = "center";
-  ctx.font = "bold 18px Courier New, monospace";
-  ctx.fillText(String(data.n || "RESTORAN").toUpperCase(), width / 2, y);
-  y += 20;
-
-  ctx.font = "13px Courier New, monospace";
-  if (data.a && data.a !== "-") { ctx.fillText(String(data.a).slice(0, 44), width / 2, y); y += 17; }
-  if (data.p && data.p !== "-") { ctx.fillText(`Telp: ${data.p}`, width / 2, y); y += 18; }
-
-  if (isTk) {
-    ctx.font = "bold 15px Courier New, monospace";
-    ctx.strokeStyle = "#0f172a";
-    ctx.strokeRect(60, y - 14, width - 120, 24);
-    ctx.fillText("BUNGKUS (TAKEAWAY)", width / 2, y + 3);
-    y += 28;
-  }
-
-  const drawSep = () => {
-    ctx.textAlign = "center";
-    ctx.font = "13px Courier New, monospace";
-    ctx.fillText("----------------------------------------", width / 2, y);
-    y += 18;
-  };
-  const drawRow = (l, r, bold = false) => {
-    ctx.font = `${bold ? "bold " : ""}13px Courier New, monospace`;
-    ctx.textAlign = "left";
-    ctx.fillText(String(l).slice(0, 26), 22, y);
-    ctx.textAlign = "right";
-    ctx.fillText(String(r), width - 22, y);
-    y += 19;
-  };
-
-  drawSep();
-  drawRow("No Struk:", data.id || "-", true);
-  drawRow("Tanggal:", new Date(data.d || Date.now()).toLocaleString("id-ID"));
-  drawRow("Pesanan:", data.tb || "-", true);
-  drawRow("Kasir:", data.k || "-");
-  drawRow("Status:", `LUNAS (${data.m || "Tunai"})`, true);
-  drawSep();
-
-  items.forEach(([name, qty, price]) => {
-    ctx.font = "bold 13px Courier New, monospace";
-    ctx.textAlign = "left";
-    ctx.fillText(String(name).slice(0, 38), 22, y);
-    y += 18;
-    drawRow(`  ${qty} x ${rp(price)}`, rp(qty * price));
-  });
-
-  if (data.nt) {
-    ctx.font = "12px Courier New, monospace";
-    ctx.textAlign = "left";
-    ctx.fillText(`Catatan: ${String(data.nt).slice(0, 34)}`, 22, y);
-    y += 18;
-  }
-
-  drawSep();
-  drawRow("Subtotal", rp(data.sub));
-  drawRow(`Pajak (${data.tr ?? 10}%)`, rp(data.tx));
-  drawRow("TOTAL", rp(data.tot), true);
-  drawRow("Dibayar", rp(data.pd));
-  drawRow("Kembalian", rp(data.ch));
-  drawSep();
-
-  ctx.textAlign = "center";
-  ctx.font = "bold 13px Courier New, monospace";
-  ctx.fillText("*** STRUK DIGITAL SAH ***", width / 2, y + 6);
-  ctx.font = "13px Courier New, monospace";
-  ctx.fillText("Terima Kasih Atas Kunjungan Anda!", width / 2, y + 26);
-
-  const link = document.createElement("a");
-  link.download = `Struk_${data.id || "Resto"}.png`;
-  link.href = canvas.toDataURL("image/png");
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-}
-
-// Inisialisasi Awal Berdasarkan URL (Struk Digital ?r= vs Pelanggan QR Meja vs Login)
-if (isDigitalReceiptMode) {
-  initDigitalReceiptMode(digitalReceiptParam);
-} else if (isCustomerSelfOrderMode) {
+// Inisialisasi Awal Berdasarkan URL (Mode Pelanggan QR Meja vs Login Kasir/Admin/Superadmin)
+if (isCustomerSelfOrderMode) {
   initCustomerSelfOrderMode();
 }
 </script>
