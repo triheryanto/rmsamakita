@@ -40,6 +40,8 @@
       line-height: 1.45;
     }
     .hidden { display: none !important; }
+    /* PENGUNCI AKSES ADMIN-ONLY: Sembunyikan penuh untuk non-admin */
+    body:not(.is-admin-role) .admin-only-el { display: none !important; }
 
     button {
       font-family: inherit;
@@ -980,12 +982,12 @@
             <span>🪑 Meja &amp; QR Order</span>
             <span id="navTableOrderBadge" class="nav-badge hidden">0</span>
           </button>
-          <button class="nav" data-page="menu" data-title="Menu, Stok &amp; QRIS">🍛 Menu &amp; Stok</button>
+          <button class="nav" data-page="menu" data-title="Menu &amp; Stok">🍛 Menu &amp; Stok</button>
           <button class="nav" data-page="analytics" data-title="Analisa Penjualan Menu">📊 Analisa Menu</button>
-          <button class="nav" data-page="reports" data-title="Laporan Keuangan &amp; Excel">💰 Laporan Keuangan</button>
+          <button class="nav admin-only-el" data-page="reports" data-title="Laporan Keuangan &amp; Excel">💰 Laporan Keuangan</button>
           <button class="nav" data-page="users" data-title="Manajemen Kasir">👥 Akun Kasir</button>
-          <button class="nav" data-page="logs" data-title="Log Aktivitas">📜 Log Aktivitas</button>
-          <button class="nav" data-page="settings" data-title="Profil Restoran &amp; Billing">⚙️ Profil &amp; Billing</button>
+          <button class="nav admin-only-el" data-page="logs" data-title="Log Aktivitas">📜 Log Aktivitas</button>
+          <button class="nav admin-only-el" data-page="settings" data-title="Profil Restoran &amp; Billing">⚙️ Profil &amp; Billing</button>
         </div>
       </div>
 
@@ -1085,17 +1087,17 @@
             </div>
           </div>
 
-          <div class="card">
+          <div id="qrisSettingsCard" class="card admin-only-el">
             <h3>📲 Pengaturan QRIS Pembayaran</h3>
             <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
               <div id="qrisPreviewContainer"></div>
               <div style="flex:1;min-width:200px;">
                 <div id="qrisDynamicStatusBadge"></div>
-                <input type="file" accept="image/*" style="margin:6px 0;" onchange="uploadQrisImage(event)" />
+                <input type="file" accept="image/*" style="margin:6px 0;" onchange="adminGuard(() => uploadQrisImage(event))" />
                 <div style="display:flex;gap:6px;margin-top:6px;">
                   <input type="text" id="qrisPayloadManualInput" placeholder="Atau tempel payload 000201..." />
-                  <button class="primary" onclick="saveManualQrisPayload()">Simpan</button>
-                  <button class="danger" onclick="removeQrisImage()">Hapus</button>
+                  <button class="primary" onclick="adminGuard(() => saveManualQrisPayload())">Simpan</button>
+                  <button class="danger" onclick="adminGuard(() => removeQrisImage())">Hapus</button>
                 </div>
               </div>
             </div>
@@ -1128,8 +1130,8 @@
         </div>
       </section>
 
-      <!-- HALAMAN 5: LAPORAN KEUANGAN & EKSPOR EXCEL -->
-      <section id="reports" class="page hidden">
+      <!-- HALAMAN 5: LAPORAN KEUANGAN & EKSPOR EXCEL (ADMIN ONLY) -->
+      <section id="reports" class="page hidden admin-only-el">
         <div class="card">
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end;">
             <div class="field" style="margin:0;">
@@ -1203,8 +1205,8 @@
         </div>
       </section>
 
-      <!-- HALAMAN 7: LOG AKTIVITAS -->
-      <section id="logs" class="page hidden">
+      <!-- HALAMAN 7: LOG AKTIVITAS (ADMIN ONLY) -->
+      <section id="logs" class="page hidden admin-only-el">
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
             <select id="logTypeFilter" style="width:auto;" onchange="renderActivityLogs()">
@@ -1221,8 +1223,8 @@
         </div>
       </section>
 
-      <!-- HALAMAN 8: PROFIL RESTORAN & BILLING VOUCHER -->
-      <section id="settings" class="page hidden">
+      <!-- HALAMAN 8: PROFIL RESTORAN & BILLING VOUCHER (ADMIN ONLY) -->
+      <section id="settings" class="page hidden admin-only-el">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
           <div class="card">
             <h3>🏪 Identitas &amp; Pajak Restoran (Struk &amp; QR Menu)</h3>
@@ -1572,8 +1574,25 @@ function createDefaultTenantData(overrides = {}) {
   };
 }
 
+const ADMIN_ONLY_PAGES = ["reports", "logs", "settings"];
+
+function isAdminUser() {
+  return Boolean(currentUser && currentUser.role === "admin");
+}
+
+function applyAdminRoleLock() {
+  const admin = isAdminUser();
+  document.body.classList.toggle("is-admin-role", admin);
+  if (!admin) {
+    const activePage = document.querySelector(".page:not(.hidden)")?.id || "";
+    if (ADMIN_ONLY_PAGES.includes(activePage) && typeof showPage === "function") {
+      showPage("pos");
+    }
+  }
+}
+
 function adminGuard(fn) {
-  if (!currentUser || currentUser.role !== "admin") {
+  if (!isAdminUser()) {
     return alert("⛔ Akses ditolak! Fitur ini hanya dapat dijalankan oleh Administrator Restoran.");
   }
   if (typeof fn === "function") fn();
@@ -1596,7 +1615,7 @@ function initCustomerSelfOrderMode() {
   document.getElementById("mobileTopbar").classList.add("hidden");
   document.getElementById("customerOrderView").classList.remove("hidden");
 
-  const tableLabel = `MEJA ${String(qrTableParam).padStart(2, "0")}`;
+  const tableLabel = qrTableParam === "KASIR" ? "COUNTER KASIR" : `MEJA ${String(qrTableParam).padStart(2, "0")}`;
   document.getElementById("custTableBadge").textContent = tableLabel;
   document.getElementById("custModalSubtitle").textContent = `Pesanan langsung untuk ${tableLabel}`;
 
@@ -1619,7 +1638,7 @@ function initCustomerSelfOrderMode() {
       ? val.products
       : (val.products ? Object.values(val.products) : []);
 
-    document.title = `${custMenuData.profile.name} — Pesan Meja ${qrTableParam}`;
+    document.title = `${custMenuData.profile.name} — Pesan ${tableLabel}`;
     document.getElementById("custRestoName").textContent = custMenuData.profile.name || "Restoran";
     document.getElementById("custRestoAddress").textContent = custMenuData.profile.address || "";
     document.getElementById("custRestoPhone").textContent =
@@ -2006,6 +2025,7 @@ async function logout() {
   currentUser = null;
   currentTenantId = null;
   isSuperadminUser = false;
+  document.body.classList.remove("is-admin-role");
   if (fbAuth) await fbAuth.signOut();
 
   document.getElementById("app").classList.add("hidden");
@@ -2021,6 +2041,7 @@ if (!isCustomerSelfOrderMode) {
   } else {
     fbAuth.onAuthStateChanged(async (user) => {
       if (!user) {
+        document.body.classList.remove("is-admin-role");
         document.getElementById("loginOverlay").classList.remove("hidden");
         document.getElementById("app").classList.add("hidden");
         document.getElementById("superadminView").classList.add("hidden");
@@ -2063,6 +2084,8 @@ if (!isCustomerSelfOrderMode) {
           role: prof.role || "cashier",
           tenantId: prof.tenantId
         };
+
+        applyAdminRoleLock();
 
         if (typeof enterTenantWorkspace === "function") {
           enterTenantWorkspace(prof.tenantId);
@@ -2362,7 +2385,7 @@ function evaluateTenantSubscriptionStatus() {
   }
   if (expEl) expEl.textContent = `${formatDateDDMMYY(expIso)} (${daysLeft > 0 ? `sisa ${daysLeft} hari` : "expired"})`;
 
-  const isAdmin = currentUser && currentUser.role === "admin";
+  const isAdmin = isAdminUser();
   document.getElementById("settingsVoucherFormWrap")?.classList.toggle("hidden", !isAdmin);
 
   const modal = document.getElementById("subscriptionExpiredModal");
@@ -2378,6 +2401,9 @@ function evaluateTenantSubscriptionStatus() {
 }
 
 async function redeemTenantVoucher(inputId) {
+  if (!isAdminUser()) {
+    return alert("⛔ Hanya Administrator Restoran yang dapat mengaktifkan kode voucher.");
+  }
   const inp = document.getElementById(inputId);
   const code = (inp?.value || "").trim().toUpperCase();
   if (!code) return alert("Masukkan kode voucher terlebih dahulu!");
@@ -2420,6 +2446,190 @@ async function redeemTenantVoucher(inputId) {
     alert("Gagal memproses voucher: " + err.message);
   }
 }
+
+// =========================================================
+// FITUR KASIR: KIRIM TAGIHAN QRIS KE PELANGGAN / MEJA
+// =========================================================
+let activeSentQrisBill = null;
+
+function generateDailyQueueNumber() {
+  try {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const storageKey = `cloudpos_queue_${currentTenantId || "default"}_${todayKey}`;
+    const nextNum = Number(localStorage.getItem(storageKey) || 0) + 1;
+    localStorage.setItem(storageKey, String(nextNum));
+    return `#A${String(nextNum).padStart(2, "0")}`;
+  } catch (e) {
+    return `#A${String(Math.floor(1 + Math.random() * 99)).padStart(2, "0")}`;
+  }
+}
+
+function getPushQrisTargetTable() {
+  const modeSel = document.getElementById("pushQrisTargetSelect");
+  if (modeSel && modeSel.value === "KASIR") return "KASIR";
+  const tblSel = document.getElementById("tableSelect");
+  const val = (tblSel?.value || "").trim();
+  return val || "KASIR";
+}
+
+function renderPushQrisControlsInModal() {
+  const qrisBox = document.getElementById("qrisDisplay");
+  if (!qrisBox) return;
+
+  let panel = document.getElementById("pushQrisToCustomerPanel");
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "pushQrisToCustomerPanel";
+    panel.style.cssText = "margin-top:10px;padding:10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;text-align:left;";
+    qrisBox.appendChild(panel);
+  }
+
+  const selectedTable = (document.getElementById("tableSelect")?.value || "").trim();
+  const tableOptionLabel = selectedTable ? `Meja ${String(selectedTable).padStart(2, "0")} (Sesuai Pilihan Kasir)` : "Meja Terpilih";
+  const counterUrl = `${window.location.origin}${window.location.pathname}?tenant=${encodeURIComponent(currentTenantId || "")}&table=KASIR`;
+
+  panel.innerHTML = `
+    <div style="font-size:12px;font-weight:800;color:#0369a1;margin-bottom:6px;">📲 Kirim Tagihan QRIS ke Layar Pelanggan / Meja</div>
+    <div style="display:flex;gap:6px;margin-bottom:8px;">
+      <select id="pushQrisTargetSelect" style="font-size:12.5px;padding:7px 9px;">
+        ${selectedTable ? `<option value="TABLE">${tableOptionLabel}</option>` : ""}
+        <option value="KASIR">Layar Counter Kasir (Pembeli di Depan Kasir)</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button type="button" id="btnPushQrisBillNow" class="primary" style="flex:1;min-height:36px;font-size:12.5px;" onclick="pushQrisBillToCustomerScreen()">
+        📤 Kirim Tagihan QRIS ke Layar
+      </button>
+      <button type="button" id="btnCancelPushedQrisBill" class="outline hidden" style="min-height:36px;font-size:12px;color:#dc2626;" onclick="cancelPushedQrisBill()">
+        ✕ Tarik
+      </button>
+    </div>
+    <div id="pushQrisBillStatusInfo" style="font-size:11.5px;color:#059669;font-weight:700;margin-top:6px;"></div>
+    <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #bae6fd;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#475569;">
+      <span>Layar Counter Kasir:</span>
+      <div style="display:flex;gap:4px;">
+        <button type="button" style="min-height:24px;padding:2px 8px;font-size:11px;" onclick="navigator.clipboard?.writeText('${counterUrl}');alert('Link Layar Counter Kasir disalin!')">Salin Link</button>
+        <a href="${counterUrl}" target="_blank" style="text-decoration:none;background:#e0f2fe;color:#0369a1;padding:3px 8px;border-radius:6px;font-weight:700;">Buka ↗</a>
+      </div>
+    </div>
+  `;
+}
+
+async function pushQrisBillToCustomerScreen() {
+  if (!fbDb || !currentTenantId) return alert("Koneksi Firebase belum siap.");
+  if (!db || !Array.isArray(db.cart) || !db.cart.length) {
+    return alert("Keranjang pesanan masih kosong.");
+  }
+
+  const qrisImgEl = document.getElementById("qrisImg");
+  const qrisSrc = qrisImgEl?.getAttribute("src") || "";
+  if (!qrisSrc || qrisImgEl.classList.contains("hidden")) {
+    return alert("⚠️ Gambar QRIS belum tersedia. Pastikan Admin sudah mengunggah QRIS di menu Menu & Stok.");
+  }
+
+  const targetTable = getPushQrisTargetTable();
+  const subtotal = db.cart.reduce((s, item) => s + Number(item.price || 0) * Number(item.qty || 0), 0);
+  const taxRate = Number(db.profile?.taxPercent || 0);
+  const tax = Math.round(subtotal * (taxRate / 100));
+  const total = subtotal + tax;
+  const queueNumber = generateDailyQueueNumber();
+
+  const btn = document.getElementById("btnPushQrisBillNow");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Mengirim QRIS...";
+  }
+
+  try {
+    const billPayload = {
+      id: "BILL-" + Date.now(),
+      status: "UNPAID",
+      table: targetTable,
+      queueNumber,
+      items: db.cart.map(c => ({ id: c.id, name: c.name, price: Number(c.price), qty: Number(c.qty) })),
+      subtotal,
+      tax,
+      total,
+      qrisImageUrl: qrisSrc,
+      sentBy: currentUser?.name || "Kasir",
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 10 * 60000).toISOString()
+    };
+
+    const tableRef = fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetTable}`);
+    if (targetTable !== "KASIR") {
+      await tableRef.child("status").set("Terisi");
+    }
+    await tableRef.child("active_bill").set(billPayload);
+
+    activeSentQrisBill = {
+      tenantId: currentTenantId,
+      table: targetTable,
+      queueNumber,
+      total
+    };
+
+    const targetLabel = targetTable === "KASIR" ? "Layar Counter Kasir" : `Meja ${String(targetTable).padStart(2, "0")}`;
+    const statusEl = document.getElementById("pushQrisBillStatusInfo");
+    if (statusEl) {
+      statusEl.textContent = `✅ Terkirim ke ${targetLabel} (${rp(total)} · Antrean ${queueNumber}). Klik "Selesai & Cetak" setelah dana masuk.`;
+    }
+    document.getElementById("btnCancelPushedQrisBill")?.classList.remove("hidden");
+    if (typeof recordActivityLog === "function") {
+      recordActivityLog("TRANSAKSI", "Kirim Tagihan QRIS", `Tagihan QRIS ${rp(total)} (${queueNumber}) dikirim ke ${targetLabel}`);
+    }
+  } catch (err) {
+    alert("Gagal mengirim tagihan QRIS: " + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "📤 Kirim Ulang QRIS";
+    }
+  }
+}
+
+async function cancelPushedQrisBill() {
+  if (!fbDb || !currentTenantId) return;
+  const targetTable = activeSentQrisBill?.table || getPushQrisTargetTable();
+  try {
+    await fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetTable}/active_bill`).remove();
+    activeSentQrisBill = null;
+    const statusEl = document.getElementById("pushQrisBillStatusInfo");
+    if (statusEl) statusEl.textContent = "Tagihan QRIS ditarik dari layar pelanggan.";
+    document.getElementById("btnCancelPushedQrisBill")?.classList.add("hidden");
+  } catch (err) {
+    alert("Gagal membatalkan tagihan: " + err.message);
+  }
+}
+
+async function markPushedQrisBillAsPaid(paidMethod = "QRIS") {
+  if (!fbDb || !currentTenantId || !activeSentQrisBill) return;
+  const { tenantId, table, queueNumber, total } = activeSentQrisBill;
+  try {
+    await fbDb.ref(`tenants/${tenantId}/table_orders/${table}/active_bill`).update({
+      status: "PAID",
+      paidMethod,
+      queueNumber,
+      total,
+      paidAt: new Date().toISOString()
+    });
+    activeSentQrisBill = null;
+  } catch (err) {
+    console.error("Gagal update status lunas active_bill:", err);
+  }
+}
+
+// Pantau otomatis kemunculan #qrisDisplay di modal pembayaran kasir
+(function observeQrisDisplayInPaymentModal() {
+  const target = document.getElementById("qrisDisplay");
+  if (!target) return;
+  const obs = new MutationObserver(() => {
+    if (!target.classList.contains("hidden")) {
+      renderPushQrisControlsInModal();
+    }
+  });
+  obs.observe(target, { attributes: true, attributeFilter: ["class"] });
+})();
 
 // =========================================================
 // LISTENER TAGIHAN QRIS PRABAYAR & E-RECEIPT DI LAYAR PELANGGAN
@@ -2470,9 +2680,9 @@ async function redeemTenantVoucher(inputId) {
     if (modal) return modal;
     modal = document.createElement("div");
     modal.id = "custPushQrisModal";
-    modal.className = "modal hidden";
+    modal.className = "modal-backdrop hidden";
     modal.style.zIndex = "9999";
-    modal.innerHTML = `<div id="custPushQrisCard" class="modal-box" style="max-width:420px;width:94%;text-align:center;"></div>`;
+    modal.innerHTML = `<div id="custPushQrisCard" class="modal-card" style="max-width:420px;width:94%;text-align:center;"></div>`;
     document.body.appendChild(modal);
     return modal;
   }
@@ -2580,6 +2790,23 @@ async function redeemTenantVoucher(inputId) {
 // =========================================================
 let activeStaffChatTableId = null;
 
+function showPage(targetPage) {
+  if (typeof ADMIN_ONLY_PAGES !== "undefined" && ADMIN_ONLY_PAGES.includes(targetPage) && typeof isAdminUser === "function" && !isAdminUser()) {
+    targetPage = "pos";
+  }
+  const navBtn = document.querySelector(`.nav[data-page="${targetPage}"]`);
+  if (navBtn) {
+    document.querySelectorAll(".nav").forEach(x => x.classList.remove("active"));
+    navBtn.classList.add("active");
+    document.querySelectorAll(".page").forEach(x => x.classList.add("hidden"));
+    document.getElementById(targetPage)?.classList.remove("hidden");
+    const titleEl = document.getElementById("pageTitle");
+    if (titleEl) titleEl.textContent = navBtn.dataset.title || navBtn.innerText.trim();
+    syncActiveMobileBottomTab(targetPage);
+    updateMobileCartFab();
+  }
+}
+
 function detachAllTenantListeners() {
   activeTenantListeners.forEach(({ ref, eventType, callback }) => {
     try {
@@ -2627,6 +2854,7 @@ function enterTenantWorkspace(tenantId) {
   initMobileBottomTabBar();
   ensurePrepaidUiControls();
   updateUserUI();
+  if (typeof applyAdminRoleLock === "function") applyAdminRoleLock();
   updateRestoBrandUI();
   syncPrintControlsUI();
   renderAll();
@@ -3600,6 +3828,7 @@ function initMobileBottomTabBar() {
   const navButtons = Array.from(document.querySelectorAll(".nav[data-page]"));
   bar.innerHTML = navButtons.map(btn => {
     const page = btn.dataset.page;
+    const isAdminOnlyTab = (typeof ADMIN_ONLY_PAGES !== "undefined" && ADMIN_ONLY_PAGES.includes(page)) || btn.classList.contains("admin-only-el");
     const meta = tabMetaMap[page] || {
       icon: "•",
       label: (btn.dataset.title || btn.innerText || page).trim().split(/\s+/)[0]
@@ -3607,7 +3836,7 @@ function initMobileBottomTabBar() {
     const isActive = btn.classList.contains("active");
     const badgeHtml = page === "tables" ? `<span id="mobileBottomOrderBadge" class="m-tab-badge hidden">0</span>` : "";
     return `
-      <button type="button" class="m-tab-btn ${isActive ? "active" : ""}" data-target-page="${page}">
+      <button type="button" class="m-tab-btn ${isAdminOnlyTab ? "admin-only-el" : ""} ${isActive ? "active" : ""}" data-target-page="${page}">
         ${badgeHtml}
         <span class="m-tab-ico">${meta.icon}</span>
         <span class="m-tab-lbl">${meta.label}</span>
@@ -3725,6 +3954,9 @@ function updateRestoBrandUI() {
 }
 
 function saveRestoProfileSettings() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) {
+    return alert("⛔ Hanya Administrator Restoran yang dapat mengubah profil restoran.");
+  }
   const name = (document.getElementById("setRestoName").value || "").trim();
   const address = (document.getElementById("setRestoAddress").value || "").trim();
   const phone = (document.getElementById("setRestoPhone").value || "").trim();
@@ -3775,6 +4007,7 @@ function updateUserUI() {
   document.getElementById("addUserFormBox")?.classList.toggle("hidden", !isAdmin);
   document.getElementById("userAdminNotice")?.classList.toggle("hidden", isAdmin);
   document.getElementById("adminHardResetSection")?.classList.toggle("hidden", !isAdmin);
+  if (typeof applyAdminRoleLock === "function") applyAdminRoleLock();
 }
 
 // =========================================================
@@ -3868,7 +4101,7 @@ function ensurePrepaidUiControls() {
   // 3) Tambahkan tombol "🧾 Cetak Bill (Belum Lunas)" di dalam modal pembayaran
   const payModal = document.getElementById("paymentModal");
   if (payModal) {
-    const modalBox = payModal.querySelector(".modal-box") || payModal.firstElementChild;
+    const modalBox = payModal.querySelector(".modal-card") || payModal.querySelector(".modal-box") || payModal.firstElementChild;
     if (modalBox) {
       const completeBtn = Array.from(modalBox.querySelectorAll("button")).find(b =>
         (b.getAttribute("onclick") || "").includes("completePayment") ||
@@ -3882,13 +4115,13 @@ function ensurePrepaidUiControls() {
       if (!document.getElementById("autoClearTableModalRow")) {
         const autoRow = document.createElement("label");
         autoRow.id = "autoClearTableModalRow";
-        autoRow.style.cssText = "display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12.5px;font-weight:600;color:#1e293b;cursor:pointer;";
+        autoRow.style.cssText = "display:flex;align-items:center;gap:8px;margin-top:10px;margin-bottom:8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12.5px;font-weight:600;color:#1e293b;cursor:pointer;";
         autoRow.innerHTML = `
           <input type="checkbox" id="chkAutoClearTableModal" ${db.autoClearTableOnPay !== false ? "checked" : ""} onchange="toggleAutoClearTablePreference(this.checked)" style="width:16px;height:16px;accent-color:#059669;">
           <span>🪑 Auto kosongkan meja setelah pembayaran diterima</span>
         `;
         if (completeBtn && completeBtn.parentElement) {
-          completeBtn.parentElement.insertBefore(autoRow, completeBtn);
+          modalBox.insertBefore(autoRow, completeBtn.parentElement);
         } else {
           modalBox.appendChild(autoRow);
         }
@@ -3949,9 +4182,6 @@ function applyAutoClearTableIfEnabled(tableNumberOrKey) {
   const localTable = (db.tables || []).find(t => String(t.id) === tKey);
   if (localTable) {
     localTable.status = "Kosong";
-  }
-  if (db.tableOrders && db.tableOrders[tKey]) {
-    delete db.tableOrders[tKey];
   }
   return true;
 }
@@ -4069,8 +4299,9 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
   });
 
   const numericTable = tKey === "KASIR" ? 0 : Number(tKey);
+  const queueNum = bill.queueNumber || (db.operationMode === "prepaid" ? getNextDailyQueueNumber() : "");
   const noteParts = [];
-  if (bill.queueNumber) noteParts.push(`Antrean ${bill.queueNumber}`);
+  if (queueNum) noteParts.push(`Antrean ${queueNum}`);
   if (tKey === "KASIR") noteParts.push("Counter Kasir");
   if (bill.customerNote) noteParts.push(bill.customerNote);
 
@@ -4078,7 +4309,7 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
     id: saleId,
     time: new Date().toISOString(),
     table: numericTable,
-    queueNumber: bill.queueNumber || "",
+    queueNumber: queueNum,
     method: payMethodLabel,
     subtotal: Number(bill.subtotal || bill.total || 0),
     tax: Number(bill.tax || 0),
@@ -4093,39 +4324,51 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
 
   db.sales.push(saleData);
 
+  // Jika keranjang kasir masih menahan item yang sama dari sesi Kirim Tagihan QRIS, bersihkan agar tidak ganda
+  const wasPushedFromPos = typeof activeSentQrisBill !== "undefined" && activeSentQrisBill && String(activeSentQrisBill.table) === tKey;
+  if (wasPushedFromPos || (Array.isArray(db.cart) && db.cart.length > 0 && getCartTotal() === saleData.total)) {
+    db.cart = [];
+    if (document.getElementById("orderNote")) document.getElementById("orderNote").value = "";
+    closePayment();
+  }
+  if (typeof activeSentQrisBill !== "undefined" && wasPushedFromPos) {
+    activeSentQrisBill = null;
+  }
+
   // Auto Kosongkan Meja jika diaktifkan
   const wasTableAutoCleared = applyAutoClearTableIfEnabled(tKey);
   save(false);
 
   if (isFirebaseConnected && fbDb && currentTenantId) {
     await fbDb.ref(`tenants/${currentTenantId}/sales/${saleId}`).set(saleData);
-    if (wasTableAutoCleared) {
-      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}`).remove();
-    } else {
-      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/active_bill`).update({
-        status: "PAID",
-        paidAt: saleData.time,
-        paidMethod: payMethodLabel,
-        saleId
-      });
-      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/ping`).remove();
-      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/orders`).remove();
+    // Tetap update active_bill ke PAID agar layar pembeli menampilkan struk lunas + nomor antrean
+    await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/active_bill`).update({
+      status: "PAID",
+      queueNumber: queueNum || "#A01",
+      paidAt: saleData.time,
+      paidMethod: payMethodLabel,
+      saleId
+    });
+    await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/ping`).remove();
+    await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/orders`).remove();
+    if (wasTableAutoCleared && tKey !== "KASIR") {
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/status`).set("Kosong");
     }
   }
 
   const locLabel = tKey === "KASIR" ? "Counter Kasir" : `Meja ${tKey.padStart(2, "0")}`;
   recordActivityLog(
     "TRANSAKSI",
-    fromAutoMatch ? `Auto-Match Tagihan ${bill.queueNumber || ""}` : `Lunasi Tagihan ${bill.queueNumber || ""}`,
+    fromAutoMatch ? `Auto-Match Tagihan ${queueNum || ""}` : `Lunasi Tagihan ${queueNum || ""}`,
     `${locLabel} | ${payMethodLabel} | Total ${rp(saleData.total)}${wasTableAutoCleared ? " | Meja Auto Kosong" : ""}`
   );
 
   showQrisLiveBanner(
-    `✅ TAGIHAN LUNAS (${bill.queueNumber || locLabel})!`,
+    `✅ TAGIHAN LUNAS (${queueNum || locLabel})!`,
     `${locLabel} · ${payMethodLabel} ${rp(saleData.total)}${wasTableAutoCleared ? " · Meja otomatis dikosongkan" : ""}`,
     "success"
   );
-  playChimeAndSpeak(`Pembayaran ${locLabel} ${bill.queueNumber ? "nomor antrean " + bill.queueNumber.replace("#", "") : ""} sebesar ${Math.round(saleData.total)} rupiah telah lunas.`);
+  playChimeAndSpeak(`Pembayaran ${locLabel} ${queueNum ? "nomor antrean " + queueNum.replace("#", "") : ""} sebesar ${Math.round(saleData.total)} rupiah telah lunas.`);
 
   await printThermalReceipt(saleData);
   renderAll();
@@ -4136,6 +4379,9 @@ async function cancelActiveTableBill(tableKey) {
   if (!confirm("Batalkan tagihan yang sedang menunggu pembayaran ini?")) return;
   if (db.tableOrders?.[tKey]) {
     delete db.tableOrders[tKey].active_bill;
+  }
+  if (typeof activeSentQrisBill !== "undefined" && activeSentQrisBill && String(activeSentQrisBill.table) === tKey) {
+    activeSentQrisBill = null;
   }
   if (isFirebaseConnected && fbDb && currentTenantId) {
     await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/active_bill`).remove();
@@ -4165,6 +4411,9 @@ async function clearPaidTableBill(tableKey) {
 // MANAJEMEN AKUN KASIR TENANT (FIREBASE AUTHENTICATION)
 // =========================================================
 async function addNewCashierFirebaseAuth() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) {
+    return alert("⛔ Hanya Administrator Restoran yang dapat menambahkan akun kasir.");
+  }
   const name = (document.getElementById("newCashierName").value || "").trim();
   const email = (document.getElementById("newCashierEmail").value || "").trim();
   const pass = (document.getElementById("newCashierPass").value || "").trim();
@@ -4220,6 +4469,9 @@ async function addNewCashierFirebaseAuth() {
 }
 
 async function toggleCashierActiveStatus(uid) {
+  if (typeof isAdminUser === "function" && !isAdminUser()) {
+    return alert("⛔ Hanya Administrator Restoran yang dapat mengubah status akun kasir.");
+  }
   const target = (db.staffUsers || []).find(u => u.uid === uid);
   if (!target || target.role === "admin") return;
 
@@ -4462,7 +4714,7 @@ async function handleIncomingPaymentWebhook(data, channelType = "qris") {
 
   const receivedAmount = extractAmountFromNotifText(data);
 
-  // PRIORITAS 1: Cek Tagihan Belum Lunas (active_bill UNPAID dari Cetak Bill / Layar Meja)
+  // PRIORITAS 1: Cek Tagihan Belum Lunas (active_bill UNPAID dari Kirim Tagihan QRIS / Cetak Bill)
   if (receivedAmount > 0 && db.tableOrders) {
     const matchingBills = [];
     Object.entries(db.tableOrders).forEach(([tKey, tObj]) => {
@@ -4588,7 +4840,7 @@ function renderCats() {
 }
 
 function scrollToCartSection() {
-  const cartEl = document.getElementById("cartItems")?.closest(".cart") || document.getElementById("cartItems");
+  const cartEl = document.getElementById("cartItems")?.closest(".cart-panel") || document.getElementById("cartItems")?.closest(".cart") || document.getElementById("cartItems");
   if (cartEl) {
     cartEl.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -4759,7 +5011,7 @@ function renderTables() {
     const unreadChats = chatsList.filter(c => c.sender === "customer" && c.unreadByStaff === true);
     const lastChat = chatsList.length ? chatsList[chatsList.length - 1] : null;
 
-    const isBusy = t.status === "Terisi" || hasOrders || hasActivePing || chatsList.length > 0 || Boolean(activeBill);
+    const isBusy = t.status === "Terisi" || hasOrders || hasActivePing || chatsList.length > 0 || Boolean(activeBill && activeBill.status === "UNPAID");
 
     let cardClass = "free";
     if (hasOrders || hasActivePing || unreadChats.length > 0 || (activeBill && activeBill.status === "UNPAID")) cardClass = "has-order";
@@ -4856,7 +5108,7 @@ function ensureStaffTableChatModal() {
   if (!modal) {
     modal = document.createElement("div");
     modal.id = "staffTableChatModal";
-    modal.className = "modal hidden";
+    modal.className = "modal-backdrop hidden";
     document.body.appendChild(modal);
   }
 
@@ -4865,7 +5117,7 @@ function ensureStaffTableChatModal() {
   let innerBox = modal.firstElementChild;
   if (!innerBox) {
     innerBox = document.createElement("div");
-    innerBox.className = "modal-box";
+    innerBox.className = "modal-card";
     modal.appendChild(innerBox);
   }
 
@@ -4891,7 +5143,7 @@ function ensureStaffTableChatModal() {
     </div>
     <div style="display:flex;gap:8px;">
       <input type="text" id="staffChatInput" placeholder="Ketik balasan untuk pelanggan..." style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();sendStaffChatMessage();}">
-      <button type="button" id="btnSendStaffChat" onclick="sendStaffChatMessage()">Kirim</button>
+      <button type="button" id="btnSendStaffChat" class="primary" onclick="sendStaffChatMessage()">Kirim</button>
     </div>
   `;
   modal.dataset.patched = "1";
@@ -4975,7 +5227,7 @@ async function sendStaffChatMessage() {
   if (!activeStaffChatTableId) return alert("Meja tujuan chat belum dipilih.");
   if (!isFirebaseConnected || !fbDb || !currentTenantId) return alert("Koneksi Firebase belum terhubung.");
 
-  const inp = document.getElementById("staffChatInput");
+  const inp = document.getElementById("staffChatInput") || document.getElementById("staffChatReplyInput");
   const btn = document.getElementById("btnSendStaffChat");
   const text = (inp?.value || "").trim();
   if (!text) return;
@@ -5007,6 +5259,7 @@ async function sendStaffChatMessage() {
 
 window.sendStaffTableChat = sendStaffChatMessage;
 window.sendStaffChat = sendStaffChatMessage;
+window.sendStaffChatReply = sendStaffChatMessage;
 
 function pullTableOrdersToPos(tableId) {
   const tOrderNode = db.tableOrders && db.tableOrders[tableId];
@@ -5061,6 +5314,9 @@ async function toggleTable(id) {
 }
 
 function addTable() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) {
+    return alert("⛔ Hanya Administrator Restoran yang dapat menambah meja baru.");
+  }
   const newId = (db.tables?.length || 0) + 1;
   db.tables.push({ id: newId, status: "Kosong" });
   save();
@@ -5210,10 +5466,10 @@ function renderMenu() {
                   <button style="background:${isAvail ? "#fef2f2" : "#ecfdf5"};color:${isAvail ? "#dc2626" : "#059669"};border-color:${isAvail ? "#fca5a5" : "#6ee7b7"};" onclick="toggleProductAvailability(${p.id})">
                     ${isAvail ? "🚫 Habis" : "✅ Aktif"}
                   </button>
-                  <button onclick="adminGuard(() => editProductImage(${p.id}))">🖼️ Foto</button>
-                  <button onclick="adminGuard(() => editProduct(${p.id}))">✏️ Harga</button>
-                  <button onclick="adminGuard(() => editStock(${p.id}))">📦 Stok</button>
-                  <button style="color:#dc2626;" onclick="adminGuard(() => deleteProduct(${p.id}))">🗑️</button>
+                  <button class="admin-only-el" onclick="adminGuard(() => editProductImage(${p.id}))">🖼️ Foto</button>
+                  <button class="admin-only-el" onclick="adminGuard(() => editProduct(${p.id}))">✏️ Harga</button>
+                  <button class="admin-only-el" onclick="adminGuard(() => editStock(${p.id}))">📦 Stok</button>
+                  <button class="admin-only-el" style="color:#dc2626;" onclick="adminGuard(() => deleteProduct(${p.id}))">🗑️</button>
                 </div>
               </td>
             </tr>
@@ -5252,6 +5508,9 @@ function compressImageFile(file, maxDim = 260, quality = 0.72) {
 }
 
 function openAddProductModal() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) {
+    return alert("⛔ Hanya Administrator Restoran yang dapat menambahkan menu.");
+  }
   pendingNewProductImage = null;
   document.getElementById("newProdName").value = "";
   document.getElementById("newProdCat").value = "Makanan";
@@ -5273,6 +5532,9 @@ async function previewNewProductImage(event) {
 }
 
 function saveNewProductFromModal() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) {
+    return alert("⛔ Hanya Administrator Restoran yang dapat menyimpan menu baru.");
+  }
   const name = document.getElementById("newProdName").value.trim();
   const catName = document.getElementById("newProdCat").value.trim() || "Makanan";
   const price = +document.getElementById("newProdPrice").value;
@@ -5299,6 +5561,7 @@ function saveNewProductFromModal() {
 }
 
 function editProductImage(id) {
+  if (typeof isAdminUser === "function" && !isAdminUser()) return;
   const p = db.products.find(x => x.id === id);
   if (!p) return;
   const picker = document.createElement("input");
@@ -5316,6 +5579,7 @@ function editProductImage(id) {
 }
 
 function deleteProduct(id) {
+  if (typeof isAdminUser === "function" && !isAdminUser()) return;
   const p = db.products.find(x => x.id === id);
   if (!p) return;
   if (confirm(`Hapus menu "${p.name}"?`)) {
@@ -5327,6 +5591,7 @@ function deleteProduct(id) {
 }
 
 function editProduct(id) {
+  if (typeof isAdminUser === "function" && !isAdminUser()) return;
   const p = db.products.find(x => x.id === id);
   if (!p) return;
   const price = prompt("Ubah harga untuk " + p.name + ":", p.price);
@@ -5339,6 +5604,7 @@ function editProduct(id) {
 }
 
 function editStock(id) {
+  if (typeof isAdminUser === "function" && !isAdminUser()) return;
   const p = db.products.find(x => x.id === id);
   if (!p) return;
   const newStock = prompt("Atur stok " + p.name + ":", p.stock);
@@ -5352,6 +5618,7 @@ function editStock(id) {
 }
 
 function stockIn() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) return;
   const idInput = prompt("ID menu yang ditambah stok:\n" + db.products.map(p => `${p.id}: ${p.name}`).join("\n"));
   const p = db.products.find(x => x.id == idInput);
   if (p) {
@@ -5536,6 +5803,7 @@ async function connectBluetoothPrinter() {
 
 function openPayment() {
   if (!db.cart.length) return alert("Pesanan masih kosong.");
+  if (typeof activeSentQrisBill !== "undefined") activeSentQrisBill = null;
   ensurePrepaidUiControls();
   document.getElementById("payTotal").textContent = rp(getCartTotal());
   document.getElementById("paid").value = "";
@@ -5575,6 +5843,9 @@ async function selectMethod(m, el) {
     } else {
       qrisImg.classList.add("hidden"); noQris.classList.remove("hidden");
     }
+    if (typeof renderPushQrisControlsInModal === "function") {
+      renderPushQrisControlsInModal();
+    }
   } else {
     qrisBox.classList.add("hidden"); cashBox.classList.remove("hidden");
     if (m !== "Tunai") { document.getElementById("paid").value = getCartTotal(); calcChange(); }
@@ -5599,7 +5870,9 @@ async function completePayment(fromWebhook = false) {
   const id = "TRX-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
   const rawNote = (document.getElementById("orderNote")?.value || "").trim();
   const tableNum = +document.getElementById("tableSelect").value;
-  const queueNumber = db.operationMode === "prepaid" ? getNextDailyQueueNumber() : "";
+  const pushedBill = (typeof activeSentQrisBill !== "undefined" && activeSentQrisBill) ? { ...activeSentQrisBill } : null;
+  const billTargetKey = pushedBill ? String(pushedBill.table) : String(tableNum);
+  const queueNumber = pushedBill?.queueNumber || (db.operationMode === "prepaid" ? getNextDailyQueueNumber() : "");
   const orderNote = queueNumber ? (rawNote ? `Antrean ${queueNumber} | ${rawNote}` : `Antrean ${queueNumber}`) : rawNote;
 
   db.cart.forEach(x => {
@@ -5618,7 +5891,7 @@ async function completePayment(fromWebhook = false) {
   const saleData = {
     id,
     time: new Date().toISOString(),
-    table: tableNum,
+    table: billTargetKey === "KASIR" ? 0 : tableNum,
     queueNumber,
     method,
     subtotal: getCartSubtotal(),
@@ -5640,13 +5913,35 @@ async function completePayment(fromWebhook = false) {
 
   if (isFirebaseConnected && fbDb && currentTenantId) {
     fbDb.ref(`tenants/${currentTenantId}/sales/${saleData.id}`).set(saleData);
-    fbDb.ref(`tenants/${currentTenantId}/table_orders/${tableNum}`).remove();
+    if (pushedBill) {
+      // Perbarui layar pelanggan menjadi PAID + nomor antrean agar pelanggan melihat struk lunas digital
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/active_bill`).update({
+        status: "PAID",
+        paidMethod: method,
+        queueNumber: queueNumber || "#A01",
+        total,
+        paidAt: saleData.time,
+        saleId: saleData.id
+      });
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/orders`).remove();
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/ping`).remove();
+      if (wasTableAutoCleared && billTargetKey !== "KASIR") {
+        await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/status`).set("Kosong");
+      }
+      if (billTargetKey !== String(tableNum)) {
+        await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tableNum}`).remove();
+      }
+    } else {
+      fbDb.ref(`tenants/${currentTenantId}/table_orders/${tableNum}`).remove();
+    }
   }
+
+  if (typeof activeSentQrisBill !== "undefined") activeSentQrisBill = null;
 
   recordActivityLog(
     "TRANSAKSI",
     `Pembayaran ${saleData.id}`,
-    `Meja ${String(tableNum).padStart(2, "0")} | ${method} | Total ${rp(total)}${wasTableAutoCleared ? " | Meja Auto Kosong" : ""}`
+    `${billTargetKey === "KASIR" ? "Counter Kasir" : `Meja ${String(tableNum).padStart(2, "0")}`} | ${method} | Total ${rp(total)}${wasTableAutoCleared ? " | Meja Auto Kosong" : ""}`
   );
   notifyCompletedTransaction(saleData, wasTableAutoCleared);
   await printThermalReceipt(saleData);
@@ -6258,6 +6553,7 @@ function renderReports() {
 }
 
 function deleteSingleTransaction(id) {
+  if (typeof isAdminUser === "function" && !isAdminUser()) return;
   if (!confirm("Hapus transaksi ini?")) return;
   db.sales = db.sales.filter(s => s.id !== id);
   save(true);
@@ -6267,6 +6563,7 @@ function deleteSingleTransaction(id) {
 }
 
 function resetDailyReports() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) return;
   if (!confirm("Reset seluruh laporan penjualan restoran ini?")) return;
   db.sales = [];
   save(true);
@@ -6414,6 +6711,7 @@ function renderActivityLogs() {
 }
 
 function clearActivityLogs() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) return;
   if (!confirm("Bersihkan seluruh riwayat log aktivitas?")) return;
   db.logs = [];
   save(true);
@@ -6422,12 +6720,16 @@ function clearActivityLogs() {
 }
 
 function openHardResetModal() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) return;
   document.getElementById("hardResetConfirmInput").value = "";
   document.getElementById("hardResetModal").classList.remove("hidden");
 }
 function closeHardResetModal() { document.getElementById("hardResetModal").classList.add("hidden"); }
 
 async function executeTenantReset() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) {
+    return alert("⛔ Hanya Administrator Restoran yang dapat melakukan reset data.");
+  }
   const val = (document.getElementById("hardResetConfirmInput").value || "").trim().toUpperCase();
   if (val !== "RESET") return alert("Ketik kata RESET dengan benar untuk mengonfirmasi.");
 
@@ -6467,12 +6769,16 @@ function renderAll() {
   renderReports();
   renderUsers();
   renderActivityLogs();
+  if (typeof applyAdminRoleLock === "function") applyAdminRoleLock();
 }
 
 // Navigasi Halaman (Sinkron antara Sidebar Desktop & Bottom Tab Bar Mobile)
 document.querySelectorAll(".nav").forEach(b => {
   b.onclick = () => {
     const targetPage = b.dataset.page;
+    if (typeof ADMIN_ONLY_PAGES !== "undefined" && ADMIN_ONLY_PAGES.includes(targetPage) && typeof isAdminUser === "function" && !isAdminUser()) {
+      return alert("⛔ Akses ditolak! Halaman ini khusus untuk Administrator Restoran.");
+    }
     document.querySelectorAll(".nav").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
     document.querySelectorAll(".page").forEach(x => x.classList.add("hidden"));
