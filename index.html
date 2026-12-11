@@ -1443,7 +1443,7 @@
   <div id="receipt-print"></div>
   <div id="qr-batch-print-area"></div>
   <div id="qr-hidden-generator" style="display:none;"></div>
-<script>
+  <script>
 // =========================================================
 // KONFIGURASI FIREBASE (ISI SESUAI PROYEK FIREBASE ANDA)
 // =========================================================
@@ -2575,7 +2575,7 @@ async function redeemTenantVoucher(inputId) {
 
   attachBillListener();
 })();
-// =========================================================
+    // =========================================================
 // MODE 4: WORKSPACE TENANT RESTO (ISOLASI DATA & REALTIME SYNC)
 // =========================================================
 let activeStaffChatTableId = null;
@@ -2891,7 +2891,7 @@ function enterTenantWorkspace(tenantId) {
 }
 
 // =========================================================
-// TAMPILAN MOBILE APP: BOTTOM TAB BAR KOMPAK (KHUSUS MOBILE)
+// TAMPILAN MOBILE APP: BOTTOM TAB BAR & LAYOUT FIT LAYAR HP
 // =========================================================
 function initMobileBottomTabBar() {
   // 1. Suntikkan CSS khusus Mobile (<= 820px) tanpa mengubah tampilan Web Desktop
@@ -2903,8 +2903,20 @@ function initMobileBottomTabBar() {
         display: none;
       }
       @media (max-width: 820px) {
+        html, body {
+          max-width: 100vw !important;
+          overflow-x: hidden !important;
+        }
+        *, *::before, *::after {
+          box-sizing: border-box !important;
+        }
         .sidebar {
           display: none !important;
+        }
+        #mobileTopbar {
+          max-width: 100vw !important;
+          width: 100% !important;
+          overflow: hidden !important;
         }
         #mobileTopbar .menu-toggle,
         #mobileTopbar .hamburger,
@@ -2916,12 +2928,127 @@ function initMobileBottomTabBar() {
         #app, .main {
           margin-left: 0 !important;
           width: 100% !important;
+          max-width: 100vw !important;
+          min-width: 0 !important;
+          overflow-x: hidden !important;
           padding-bottom: 84px !important;
+        }
+        .page {
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          overflow-x: hidden !important;
+          padding: 10px 10px 16px 10px !important;
+        }
+        .card {
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          overflow-x: hidden !important;
+          padding: 12px !important;
+          margin-bottom: 12px !important;
+        }
+        .card > div, .page > div {
+          max-width: 100% !important;
+          min-width: 0 !important;
+        }
+        /* Grid Kartu Ringkasan (Laporan & Analisa) agar muat 2 kolom pas di HP */
+        .stats, #reportCards, #candleSummaryCards {
+          display: grid !important;
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          gap: 8px !important;
+          width: 100% !important;
+        }
+        .stats .stat, #reportCards .stat, #candleSummaryCards .stat {
+          padding: 9px 10px !important;
+          min-width: 0 !important;
+          overflow: hidden !important;
+          word-break: break-word !important;
+        }
+        .stats .stat small, #reportCards .stat small, #candleSummaryCards .stat small {
+          font-size: 10.5px !important;
+          display: block !important;
+          line-height: 1.25 !important;
+        }
+        .stats .stat b, #reportCards .stat b, #candleSummaryCards .stat b {
+          font-size: 13px !important;
+          line-height: 1.25 !important;
+        }
+        /* Formulir, Filter Laporan & Grid Multi-Kolom jadi 1 kolom penuh di HP */
+        .grid-2, .grid-3, .grid-4,
+        #addUserFormBox, .filter-bar, .report-filters, .fin-filters {
+          display: grid !important;
+          grid-template-columns: 1fr !important;
+          gap: 8px !important;
+          width: 100% !important;
+        }
+        .page input, .page select, .page textarea,
+        .card input, .card select, .card textarea {
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          font-size: 13px !important;
+        }
+        .card-head, .section-head, .toolbar, .row-between {
+          flex-wrap: wrap !important;
+          gap: 8px !important;
+        }
+        /* Isolasi Scroll Horizontal Khusus di Dalam Pembungkus Tabel */
+        #menuTable,
+        #paymentBreakdownTable,
+        #itemRevenueTable,
+        #salesTable,
+        #userTableWrap,
+        #activityLogTable,
+        .table-wrap,
+        .table-responsive {
+          display: block !important;
+          width: 100% !important;
+          max-width: 100% !important;
+          overflow-x: auto !important;
+          overflow-y: hidden !important;
+          -webkit-overflow-scrolling: touch !important;
+          border: 1px solid #e2e8f0;
+          border-radius: 10px;
+        }
+        .data-table {
+          width: 100% !important;
+          border-collapse: collapse !important;
+          font-size: 11.5px !important;
+        }
+        .data-table th, .data-table td {
+          padding: 7px 6px !important;
+          font-size: 11.5px !important;
+          vertical-align: middle !important;
+        }
+        .data-table th {
+          white-space: nowrap !important;
+          font-size: 11px !important;
+        }
+        /* Rapikan tombol aksi pada tab Menu, Laporan, Akun agar tidak memanjang ke samping */
+        .data-table .btn-group {
+          display: flex !important;
+          flex-wrap: wrap !important;
+          gap: 4px !important;
+          min-width: 110px;
+        }
+        .data-table .btn-group button,
+        .data-table button {
+          padding: 4px 7px !important;
+          font-size: 11px !important;
+          min-height: 28px !important;
+          white-space: nowrap !important;
+        }
+        #activityLogTable td {
+          min-width: 0 !important;
+          max-width: 190px !important;
+          word-break: break-word !important;
         }
         #mobileCartFab {
           bottom: 68px !important;
           z-index: 940 !important;
         }
+        /* Bottom Tab Bar Kompak Mobile */
         #mobileBottomNavBar {
           display: flex !important;
           align-items: stretch;
@@ -2929,6 +3056,8 @@ function initMobileBottomTabBar() {
           bottom: 0;
           left: 0;
           right: 0;
+          width: 100vw;
+          max-width: 100vw;
           height: 60px;
           background: rgba(255, 255, 255, 0.98);
           backdrop-filter: blur(10px);
@@ -2946,9 +3075,9 @@ function initMobileBottomTabBar() {
         }
         .m-tab-btn {
           position: relative;
-          flex: 1 0 56px;
-          min-width: 56px;
-          max-width: 88px;
+          flex: 1 0 46px;
+          min-width: 46px;
+          max-width: 84px;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -2957,7 +3086,7 @@ function initMobileBottomTabBar() {
           background: transparent !important;
           border: none !important;
           border-radius: 0 !important;
-          padding: 4px 2px !important;
+          padding: 4px 1px !important;
           min-height: 56px !important;
           color: #64748b !important;
           cursor: pointer;
@@ -2965,15 +3094,15 @@ function initMobileBottomTabBar() {
           box-shadow: none !important;
         }
         .m-tab-btn .m-tab-ico {
-          font-size: 16px;
+          font-size: 15px;
           line-height: 1.1;
         }
         .m-tab-btn .m-tab-lbl {
-          font-size: 10px;
+          font-size: 9.5px;
           font-weight: 600;
           line-height: 1.1;
           white-space: nowrap;
-          letter-spacing: -0.1px;
+          letter-spacing: -0.2px;
         }
         .m-tab-btn.active {
           background: #eff6ff !important;
@@ -2986,15 +3115,15 @@ function initMobileBottomTabBar() {
         .m-tab-badge {
           position: absolute;
           top: 4px;
-          right: 10px;
+          right: 6px;
           background: #ef4444;
           color: #fff;
-          font-size: 9.5px;
+          font-size: 9px;
           font-weight: 800;
-          min-width: 16px;
-          height: 16px;
-          line-height: 16px;
-          padding: 0 4px;
+          min-width: 15px;
+          height: 15px;
+          line-height: 15px;
+          padding: 0 3px;
           border-radius: 999px;
           text-align: center;
           box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
@@ -3013,7 +3142,7 @@ function initMobileBottomTabBar() {
     const logoutBtn = document.createElement("button");
     logoutBtn.id = "mobileTopbarLogoutBtn";
     logoutBtn.type = "button";
-    logoutBtn.style.cssText = "background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;min-height:28px;cursor:pointer;margin-left:6px;";
+    logoutBtn.style.cssText = "background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;min-height:28px;cursor:pointer;margin-left:6px;flex-shrink:0;";
     logoutBtn.textContent = "Keluar";
     logoutBtn.onclick = () => {
       if (typeof logout === "function") logout();
@@ -3267,7 +3396,7 @@ function ensurePrepaidUiControls() {
         <div>
           <label style="font-size:12px;font-weight:600;color:#334155;display:block;margin-bottom:4px;">Tautan Layar Pembeli Depan Kasir (Counter Facing Display)</label>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <input type="text" id="counterDisplayUrlInput" readonly style="flex:1;min-width:180px;background:#fff;font-size:12px;color:#0f172a;">
+            <input type="text" id="counterDisplayUrlInput" readonly style="flex:1;min-width:160px;background:#fff;font-size:12px;color:#0f172a;">
             <button type="button" class="outline" style="padding:6px 10px;font-size:12px;" onclick="copyCounterDisplayUrl()">📋 Salin Link</button>
             <button type="button" style="background:#0284c7;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;" onclick="openCounterDisplayPreview()">🖥️ Buka Layar</button>
           </div>
@@ -3320,7 +3449,7 @@ function ensurePrepaidUiControls() {
       <div style="font-size:12.5px;color:#0369a1;">
         <b>🖥️ Layar QRIS Depan Kasir (Counter Display):</b> Tampilkan QRIS tagihan otomatis di perangkat yang menghadap pembeli.
       </div>
-      <div style="display:flex;gap:6px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="outline" style="min-height:32px;padding:4px 10px;font-size:12px;" onclick="copyCounterDisplayUrl()">📋 Salin Link Layar Kasir</button>
         <button type="button" style="min-height:32px;padding:4px 10px;font-size:12px;background:#0284c7;color:#fff;border:none;border-radius:8px;cursor:pointer;" onclick="openCounterDisplayPreview()">🖥️ Buka Layar Kasir</button>
       </div>
@@ -5651,7 +5780,7 @@ function renderActivityLogs() {
             <td><span class="log-badge ${badgeMap[l.type] || "log-edit"}">${l.type}</span></td>
             <td><b>${l.actorName}</b></td>
             <td><b>${l.action}</b></td>
-            <td style="white-space:normal;min-width:220px;"><small>${l.detail}</small></td>
+            <td style="white-space:normal;"><small>${l.detail}</small></td>
           </tr>
         `).join("") || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px;">Belum ada log aktivitas.</td></tr>`}
       </tbody>
