@@ -1485,12 +1485,14 @@ if (!isPlaceholderConfig && typeof firebase !== "undefined") {
 }
 
 // =========================================================
-// STATE GLOBAL & PARAMETER URL QR MEJA
+// STATE GLOBAL & PARAMETER URL QR MEJA / STRUK DIGITAL
 // =========================================================
 const urlParams = new URLSearchParams(window.location.search);
-const qrTenantParam = (urlParams.get("tenant") || "").trim();
+const qrTenantParam = (urlParams.get("tenant") || urlParams.get("t") || "").trim();
 const qrTableParam = (urlParams.get("table") || "").trim();
-const isCustomerSelfOrderMode = Boolean(qrTenantParam && qrTableParam);
+const qrReceiptParam = (urlParams.get("receipt") || urlParams.get("r") || "").trim();
+const isDigitalReceiptMode = Boolean(qrTenantParam && qrReceiptParam);
+const isCustomerSelfOrderMode = Boolean(!isDigitalReceiptMode && qrTenantParam && qrTableParam);
 
 let currentUser = null;
 let currentTenantId = null;
@@ -2035,7 +2037,7 @@ async function logout() {
   document.getElementById("loginOverlay").classList.remove("hidden");
 }
 
-if (!isCustomerSelfOrderMode) {
+if (!isCustomerSelfOrderMode && !isDigitalReceiptMode) {
   if (!isFirebaseConnected) {
     showLoginError("⚠️ Lengkapi objek firebaseConfig di dalam file index.html terlebih dahulu.");
   } else {
@@ -6122,10 +6124,18 @@ async function buildReceiptHtmlMarkup(sale, options = {}) {
       ` : ""}
     </table>
     <div class="receipt-divider-double"></div>
-    ${(isQris && qrisSrc) ? `
+    ${isUnpaidBill && qrisSrc ? `
       <div class="receipt-qris">
-        <div><b>${isUnpaidBill ? `Scan QRIS untuk Bayar (${rp(sale.total)}):` : `Scan QRIS (${rp(sale.total)}):`}</b></div>
+        <div><b>Scan QRIS untuk Bayar (${rp(sale.total)}):</b></div>
         <img src="${qrisSrc}" alt="QRIS">
+      </div>
+      <div class="receipt-divider"></div>
+    ` : ""}
+    ${!isUnpaidBill ? `
+      <div class="receipt-qris">
+        <div><b>Scan QR Struk Digital:</b></div>
+        <img src="${await generateLowDensityQrDataUrl(buildDigitalReceiptUrl(sale), 216)}" alt="QR Struk Digital" style="width:165px;height:165px;image-rendering:pixelated;">
+        <div style="font-size:10px;">Scan untuk simpan / download struk di HP</div>
       </div>
       <div class="receipt-divider"></div>
     ` : ""}
@@ -6136,7 +6146,6 @@ async function buildReceiptHtmlMarkup(sale, options = {}) {
     </div>
   `;
 }
-
 async function openReceiptPreview(sourceContext) {
   previewSourceContext = sourceContext;
   const size = db.paperSize || "58";
@@ -6321,6 +6330,19 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
         pushText("\n" + lineDash);
       }
     }
+  } else if (sale && sale.id) {
+    const targetQrPx = size === "80" ? 256 : 216;
+    const receiptQrUrl = await generateLowDensityQrDataUrl(buildDigitalReceiptUrl(sale), targetQrPx);
+    if (receiptQrUrl) {
+      const rasterBytes = await imageToEscPosRasterBytes(receiptQrUrl, targetQrPx);
+      if (rasterBytes) {
+        pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
+        pushText("SCAN QR STRUK DIGITAL\n");
+        pushBytes([0x1B, 0x45, 0x00]);
+        chunks.push(rasterBytes);
+        pushText("Simpan / Download Struk di HP\n" + lineDash);
+      }
+    }
   }
 
   pushBytes([0x1B, 0x61, 0x01]);
@@ -6393,7 +6415,78 @@ async function printUnpaidBillReceipt(bill) {
   setTimeout(() => container.classList.remove("active-print-target"), 400);
 }
 
+function buildDigitalReceiptUrl(sale) {
+  const cleanPath = (window.location.pathname || "/").replace(/\/index\.html$/i, "/");
+  const baseUrl = window.location.origin + cleanPath;
+  return `${baseUrl}?t=${encodeURIComponent(currentTenantId || "")}&r=${encodeURIComponent(sale.id || "")}`;
+}
+
+async function generateLowDensityQrDataUrl(text, size = 216) {
+  try {
+    if (typeof window.QRious === "function") {
+      const qr = new window.QRious({
+        value: text,
+        size: size,
+        level: "L",
+        padding: 12,
+        background: "#ffffff",
+        foreground: "#000000"
+      });
+      return qr.toDataURL("image/png");
+    }
+    if (typeof window.QRCode === "function" && window.QRCode.CorrectLevel) {
+      const tmp = document.createElement("div");
+      new window.QRCode(tmp, {
+        text: text,
+        width: size,
+        height: size,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: window.QRCode.CorrectLevel.L
+      });
+      const canvas = tmp.querySelector("canvas");
+      if (canvas) return canvas.toDataURL("image/png");
+    }
+  } catch (e) {
+    console.warn("Fallback QR generator:", e);
+  }
+  const fallbackUrl = await generateCustomQrDataUrl(text, size);
+  if (typeof fallbackUrl === "string" && fallbackUrl.includes("ecc=")) {
+    return fallbackUrl.replace(/ecc=[MQH]/i, "ecc=L");
+  }
+  return fallbackUrl;
+}
+
+async function syncDigitalReceiptToCloud(sale) {
+  if (!isFirebaseConnected || !fbDb || !currentTenantId || !sale || !sale.id || String(sale.id).startsWith("PREVIEW-")) return;
+  try {
+    const itemsList = Array.isArray(sale.items) ? sale.items : Object.values(sale.items || {});
+    await fbDb.ref(`tenants/${currentTenantId}/table_orders/receipts/${sale.id}`).set({
+      id: sale.id,
+      time: sale.time || new Date().toISOString(),
+      table: sale.table !== undefined ? sale.table : 0,
+      queueNumber: sale.queueNumber || "",
+      method: sale.method || "Tunai",
+      subtotal: Number(sale.subtotal || sale.total || 0),
+      tax: Number(sale.tax || 0),
+      total: Number(sale.total || 0),
+      paid: Number(sale.paid || sale.total || 0),
+      change: Number(sale.change || 0),
+      kasir: sale.kasir || "Kasir",
+      note: sale.note || "",
+      items: itemsList,
+      restoName: db.profile?.name || "Restoran",
+      restoAddress: db.profile?.address || "-",
+      restoPhone: db.profile?.phone || "-",
+      taxPercent: db.profile?.taxPercent !== undefined ? Number(db.profile.taxPercent) : 10
+    });
+  } catch (e) {
+    console.warn("Gagal sinkronisasi struk digital:", e);
+  }
+}
+
 async function printThermalReceipt(sale) {
+  await syncDigitalReceiptToCloud(sale);
   const channel = db.printChannel || "rawbt";
   const size = db.paperSize || "58";
 
@@ -6904,8 +6997,212 @@ setInterval(() => {
   if (c) c.textContent = new Date().toLocaleString("id-ID", { dateStyle: "full", timeStyle: "medium" });
 }, 1000);
 
-// Inisialisasi Awal Berdasarkan URL (Mode Pelanggan QR Meja vs Login Kasir/Admin/Superadmin)
-if (isCustomerSelfOrderMode) {
+// =========================================================
+// MODE STRUK DIGITAL PUBLIK (SCAN QR -> TAMPIL & DOWNLOAD PNG)
+// =========================================================
+function downloadDigitalReceiptAsPng(r) {
+  const items = Array.isArray(r.items) ? r.items : Object.values(r.items || {});
+  const canvas = document.createElement("canvas");
+  const W = 640;
+  const lineH = 30;
+  const estHeight = 520 + (items.length * 64) + (r.note ? 44 : 0);
+  canvas.width = W;
+  canvas.height = estHeight;
+
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, estHeight);
+
+  let y = 44;
+  ctx.fillStyle = "#0f172a";
+  ctx.textAlign = "center";
+  ctx.font = "bold 26px 'Courier New', monospace";
+  ctx.fillText(String(r.restoName || "RESTORAN").toUpperCase(), W / 2, y);
+  y += 28;
+
+  ctx.font = "18px 'Courier New', monospace";
+  ctx.fillStyle = "#334155";
+  if (r.restoAddress && r.restoAddress !== "-") {
+    ctx.fillText(String(r.restoAddress).slice(0, 46), W / 2, y);
+    y += 24;
+  }
+  if (r.restoPhone && r.restoPhone !== "-") {
+    ctx.fillText("Telp: " + r.restoPhone, W / 2, y);
+    y += 24;
+  }
+
+  const drawDash = (doubleLine = false) => {
+    y += 8;
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = doubleLine ? 2 : 1;
+    ctx.setLineDash(doubleLine ? [] : [8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(32, y);
+    ctx.lineTo(W - 32, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    y += 24;
+  };
+
+  const drawRow = (left, right, isBold = false, sizePx = 19) => {
+    ctx.font = `${isBold ? "bold " : ""}${sizePx}px 'Courier New', monospace`;
+    ctx.fillStyle = "#0f172a";
+    ctx.textAlign = "left";
+    ctx.fillText(String(left), 34, y);
+    ctx.textAlign = "right";
+    ctx.fillText(String(right), W - 34, y);
+    y += lineH;
+  };
+
+  drawDash(true);
+  const locText = (r.table === "KASIR" || Number(r.table) === 0) ? "Counter Kasir" : `Meja ${String(r.table).padStart(2, "0")}`;
+  drawRow("No Struk:", r.id, true);
+  drawRow("Tanggal:", new Date(r.time).toLocaleString("id-ID"));
+  drawRow("Lokasi:", locText);
+  drawRow("Kasir:", r.kasir || "Kasir");
+  drawRow("Status:", `LUNAS (${r.method || "Tunai"})`, true);
+  drawDash(false);
+
+  items.forEach(it => {
+    ctx.font = "bold 19px 'Courier New', monospace";
+    ctx.fillStyle = "#0f172a";
+    ctx.textAlign = "left";
+    ctx.fillText(String(it.name).slice(0, 42), 34, y);
+    y += 26;
+    drawRow(`  ${it.qty} x ${rp(it.price)}`, rp(Number(it.qty) * Number(it.price)), false, 18);
+  });
+
+  if (r.note) {
+    ctx.font = "italic 17px 'Courier New', monospace";
+    ctx.fillStyle = "#475569";
+    ctx.textAlign = "left";
+    ctx.fillText(`Catatan: ${String(r.note).slice(0, 44)}`, 34, y);
+    y += 28;
+  }
+
+  drawDash(false);
+  drawRow("Subtotal", rp(r.subtotal));
+  drawRow(`Pajak (${r.taxPercent || 0}%)`, rp(r.tax));
+  y += 4;
+  drawRow("TOTAL BAYAR", rp(r.total), true, 23);
+  drawRow("Dibayar", rp(r.paid));
+  drawRow("Kembalian", rp(r.change));
+  drawDash(true);
+
+  y += 8;
+  ctx.textAlign = "center";
+  ctx.font = "bold 19px 'Courier New', monospace";
+  ctx.fillStyle = "#059669";
+  ctx.fillText("STRUK DIGITAL SAH · LUNAS", W / 2, y);
+  y += 26;
+  ctx.font = "17px 'Courier New', monospace";
+  ctx.fillStyle = "#334155";
+  ctx.fillText("Terima Kasih Atas Kunjungan Anda!", W / 2, y);
+
+  const link = document.createElement("a");
+  link.download = `Struk_${r.id}.png`;
+  link.href = canvas.toDataURL("image/png");
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+async function initDigitalReceiptViewerMode() {
+  document.getElementById("loginOverlay")?.classList.add("hidden");
+  document.getElementById("app")?.classList.add("hidden");
+  document.getElementById("superadminView")?.classList.add("hidden");
+  document.getElementById("mobileTopbar")?.classList.add("hidden");
+  document.getElementById("customerOrderView")?.classList.add("hidden");
+
+  let view = document.getElementById("digitalReceiptPublicView");
+  if (!view) {
+    view = document.createElement("div");
+    view.id = "digitalReceiptPublicView";
+    view.style.cssText = "min-height:100vh;background:#f1f5f9;padding:18px 14px 40px;display:flex;flex-direction:column;align-items:center;";
+    document.body.appendChild(view);
+  }
+
+  view.innerHTML = `<div class="card" style="max-width:420px;width:100%;text-align:center;padding:24px;">⏳ Memuat struk digital...</div>`;
+
+  if (!isFirebaseConnected || !fbDb) {
+    view.innerHTML = `<div class="card" style="max-width:420px;width:100%;text-align:center;color:#dc2626;">Koneksi server belum siap.</div>`;
+    return;
+  }
+
+  try {
+    const snap = await fbDb.ref(`tenants/${qrTenantParam}/table_orders/receipts/${qrReceiptParam}`).once("value");
+    const r = snap.val();
+
+    if (!r) {
+      view.innerHTML = `
+        <div class="card" style="max-width:420px;width:100%;text-align:center;padding:24px;">
+          <div style="font-size:38px;margin-bottom:8px;">🧾</div>
+          <h3 style="margin:0 0 6px;">Struk Digital Tidak Ditemukan</h3>
+          <p style="font-size:13px;color:#64748b;margin:0;">Nomor transaksi <b>${qrReceiptParam}</b> belum tersedia atau sudah dihapus.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const itemsList = Array.isArray(r.items) ? r.items : Object.values(r.items || {});
+    const locText = (r.table === "KASIR" || Number(r.table) === 0) ? "Counter Kasir" : `Meja ${String(r.table).padStart(2, "0")}`;
+    document.title = `Struk Digital ${r.id} — ${r.restoName || "Restoran"}`;
+
+    view.innerHTML = `
+      <div style="max-width:420px;width:100%;">
+        <div id="digitalReceiptCardSheet" class="card" style="font-family:'Courier New',Courier,monospace;font-size:12.5px;color:#0f172a;padding:18px 16px;">
+          <div style="text-align:center;">
+            <h3 style="margin:0 0 4px;font-size:16px;">${String(r.restoName || "RESTORAN").toUpperCase()}</h3>
+            ${r.restoAddress && r.restoAddress !== "-" ? `<div style="font-size:11.5px;color:#475569;">${r.restoAddress}</div>` : ""}
+            ${r.restoPhone && r.restoPhone !== "-" ? `<div style="font-size:11.5px;color:#475569;">Telp: ${r.restoPhone}</div>` : ""}
+            <div style="display:inline-block;margin-top:8px;padding:3px 12px;background:#dcfce7;color:#166534;border-radius:999px;font-family:sans-serif;font-size:11px;font-weight:800;">✅ STRUK DIGITAL · LUNAS</div>
+          </div>
+          <div class="receipt-divider-double"></div>
+          <div class="receipt-meta-row"><span>No Struk:</span><b>${r.id}</b></div>
+          <div class="receipt-meta-row"><span>Tanggal:</span><span>${new Date(r.time).toLocaleString("id-ID")}</span></div>
+          <div class="receipt-meta-row"><span>Lokasi:</span><span>${locText}</span></div>
+          <div class="receipt-meta-row"><span>Kasir:</span><span>${r.kasir || "Kasir"}</span></div>
+          <div class="receipt-meta-row"><span>Metode:</span><b>${r.method || "Tunai"}</b></div>
+          <div class="receipt-divider"></div>
+          <table class="receipt-table">
+            ${itemsList.map(i => `
+              <tr><td colspan="2"><b>${i.name}</b></td></tr>
+              <tr><td>${i.qty} x ${rp(i.price)}</td><td class="num">${rp(Number(i.qty) * Number(i.price))}</td></tr>
+            `).join("")}
+          </table>
+          ${r.note ? `<div style="margin-top:6px;font-size:11.5px;color:#475569;">Catatan: ${r.note}</div>` : ""}
+          <div class="receipt-divider"></div>
+          <table class="receipt-table">
+            <tr><td>Subtotal</td><td class="num">${rp(r.subtotal)}</td></tr>
+            <tr><td>Pajak (${r.taxPercent || 0}%)</td><td class="num">${rp(r.tax)}</td></tr>
+            <tr class="receipt-total-row"><td>TOTAL</td><td class="num">${rp(r.total)}</td></tr>
+            <tr><td>Dibayar</td><td class="num">${rp(r.paid)}</td></tr>
+            <tr><td>Kembalian</td><td class="num">${rp(r.change)}</td></tr>
+          </table>
+          <div class="receipt-divider-double"></div>
+          <div class="receipt-footer">
+            <div>Terima Kasih Atas Kunjungan Anda!</div>
+            <div>~ Selamat Menikmati ~</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" id="btnDownloadDigitalReceiptPng" class="success" style="min-height:44px;font-size:13.5px;">📥 Download Struk (PNG)</button>
+          <button type="button" onclick="window.print()" class="primary" style="min-height:44px;font-size:13.5px;">🖨️ Cetak / PDF</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("btnDownloadDigitalReceiptPng").onclick = () => downloadDigitalReceiptAsPng(r);
+  } catch (err) {
+    view.innerHTML = `<div class="card" style="max-width:420px;width:100%;text-align:center;color:#dc2626;">Gagal memuat struk: ${err.message}</div>`;
+  }
+}
+
+// Inisialisasi Awal Berdasarkan URL (Struk Digital vs Pelanggan QR Meja vs Login)
+if (isDigitalReceiptMode) {
+  initDigitalReceiptViewerMode();
+} else if (isCustomerSelfOrderMode) {
   initCustomerSelfOrderMode();
 }
 </script>
