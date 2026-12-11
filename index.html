@@ -3220,14 +3220,10 @@ function initMobileBottomTabBar() {
         background: #172554 !important;
       }
 
-      /* Sembunyikan tombol yang disilang di panel keranjang */
+      /* Sembunyikan tombol redundan */
       #btnPrintUnpaidQrisBill,
-      #btnQuickPushQrisPos,
-      .cart button[onclick*="openPayment"] {
+      #btnQuickPushQrisPos {
         display: none !important;
-      }
-      .cart button[onclick*="clearCart"] {
-        width: 100% !important;
       }
 
       @media (min-width: 821px) {
@@ -4011,7 +4007,7 @@ function updateUserUI() {
 }
 
 // =========================================================
-// MODE PRABAYAR, CETAK BILL BELUM LUNAS & AUTO KOSONGKAN MEJA
+// MODE PRABAYAR, SIMPAN KE MEJA (OPEN TAB) & AUTO KOSONGKAN MEJA
 // =========================================================
 function buildCounterDisplayUrl() {
   const baseUrl = window.location.origin + window.location.pathname;
@@ -4056,7 +4052,130 @@ function toggleAutoClearTablePreference(checked) {
   syncOperationModeUI();
 }
 
+// Simpan Pesanan Aktif ke Meja (Open Tab) & Kosongkan Keranjang Kasir
+async function saveCartToTable() {
+  if (!db.cart.length) return alert("Keranjang pesanan masih kosong.");
+
+  const tableId = String(document.getElementById("tableSelect")?.value || "1");
+  const custNote = (document.getElementById("orderNote")?.value || "").trim();
+  const btn = document.getElementById("btnSaveCartToTable");
+
+  const subtotal = getCartSubtotal();
+  const tax = getCartTax();
+  const total = getCartTotal();
+  const orderId = "TAB-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
+  const staffName = currentUser ? currentUser.name : "Kasir";
+
+  const orderPayload = {
+    id: orderId,
+    table: Number(tableId),
+    customerName: `Open Tab (${staffName})`,
+    status: "Tersimpan (Open Tab)",
+    subtotal,
+    tax,
+    total,
+    note: custNote,
+    items: db.cart.map(x => ({
+      id: x.id,
+      name: x.name,
+      price: Number(x.price),
+      qty: Number(x.qty)
+    })),
+    createdAt: new Date().toISOString()
+  };
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Menyimpan...";
+  }
+
+  try {
+    if (!db.tableOrders) db.tableOrders = {};
+    const existingNode = db.tableOrders[tableId] || {};
+    const existingOrders = { ...(existingNode.orders || {}) };
+
+    // Hapus entri Open Tab lama pada meja yang sama agar tidak ganda saat ditambah item baru
+    Object.keys(existingOrders).forEach(k => {
+      const st = existingOrders[k]?.status || "";
+      if (st === "Tersimpan (Open Tab)" || st === "Diproses Kasir") {
+        delete existingOrders[k];
+      }
+    });
+    existingOrders[orderId] = orderPayload;
+
+    db.tableOrders[tableId] = {
+      ...existingNode,
+      status: "Terisi",
+      orders: existingOrders
+    };
+
+    const localTable = (db.tables || []).find(t => String(t.id) === tableId);
+    if (localTable) localTable.status = "Terisi";
+    save(false);
+
+    if (isFirebaseConnected && fbDb && currentTenantId) {
+      const tableRef = fbDb.ref(`tenants/${currentTenantId}/table_orders/${tableId}`);
+      await tableRef.child("status").set("Terisi");
+      await tableRef.child("orders").set(existingOrders);
+    }
+
+    const tPad = tableId.padStart(2, "0");
+    const summaryItems = orderPayload.items.map(i => `${i.name} x${i.qty}`).join(", ");
+    recordActivityLog("MEJA", "Simpan ke Meja", `Menyimpan pesanan ${rp(total)} ke Meja ${tPad} (${summaryItems})`);
+
+    db.cart = [];
+    if (document.getElementById("orderNote")) document.getElementById("orderNote").value = "";
+    renderAll();
+
+    showQrisLiveBanner(
+      `🪑 Tersimpan ke Meja ${tPad}!`,
+      `${summaryItems} — Est. ${rp(total)}. Buka tab Meja untuk menarik kembali saat pelanggan siap bayar.`,
+      "order",
+      tableId
+    );
+  } catch (err) {
+    alert("Gagal menyimpan pesanan ke meja: " + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = "🪑 Simpan ke Meja";
+    }
+  }
+}
+
 function ensurePrepaidUiControls() {
+  // 1. Ganti tombol "Bayar & Struk" di kartu Pesanan Aktif menjadi tombol "Simpan ke Meja"
+  const posSection = document.getElementById("pos");
+  if (posSection) {
+    const oldPayBtn = Array.from(posSection.querySelectorAll("button")).find(b =>
+      !b.closest("#mobileCartFab") &&
+      ((b.getAttribute("onclick") || "").includes("openPayment") || b.textContent.includes("Bayar & Struk"))
+    );
+    if (oldPayBtn) {
+      const btnRow = oldPayBtn.parentElement;
+      if (btnRow) {
+        btnRow.style.display = "flex";
+        btnRow.style.gap = "8px";
+        btnRow.style.alignItems = "stretch";
+      }
+      const clearBtn = btnRow ? btnRow.querySelector('button[onclick*="clearCart"]') : null;
+      if (clearBtn) {
+        clearBtn.style.flex = "1";
+        clearBtn.style.width = "auto";
+      }
+      oldPayBtn.id = "btnSaveCartToTable";
+      oldPayBtn.type = "button";
+      oldPayBtn.setAttribute("onclick", "saveCartToTable()");
+      oldPayBtn.style.flex = "1.45";
+      oldPayBtn.style.background = "#0284c7";
+      oldPayBtn.style.color = "#ffffff";
+      oldPayBtn.style.border = "none";
+      oldPayBtn.style.fontWeight = "700";
+      oldPayBtn.innerHTML = "🪑 Simpan ke Meja";
+    }
+  }
+
+  // 2. Pengaturan Alur Pembayaran & Auto Kosongkan Meja di halaman Profil
   const taxInput = document.getElementById("setRestoTax");
   if (taxInput && !document.getElementById("prepaidSettingsInjectedBox")) {
     const parentCard = taxInput.closest(".card") || taxInput.parentElement;
@@ -4095,10 +4214,7 @@ function ensurePrepaidUiControls() {
     else parentCard.appendChild(box);
   }
 
-  // Sesuaikan Modal Pembayaran:
-  // 1) Ubah teks tombol "Bayar & Struk" menjadi "✅ Lunas & Cetak"
-  // 2) Tambahkan checkbox "Auto kosongkan meja setelah lunas"
-  // 3) Tambahkan tombol "🧾 Cetak Bill (Belum Lunas)" di dalam modal pembayaran
+  // 3. Penyesuaian Modal Pembayaran (Tombol Lunas & Cetak, Auto Kosongkan Meja, Cetak Bill Belum Lunas)
   const payModal = document.getElementById("paymentModal");
   if (payModal) {
     const modalBox = payModal.querySelector(".modal-card") || payModal.querySelector(".modal-box") || payModal.firstElementChild;
@@ -4140,6 +4256,7 @@ function ensurePrepaidUiControls() {
     }
   }
 
+  // 4. Bar Layar Pembeli Depan Kasir di Tab Meja
   const tableGrid = document.getElementById("tableGrid");
   if (tableGrid && !document.getElementById("btnCounterDisplayTablesBar")) {
     const bar = document.createElement("div");
@@ -4173,7 +4290,6 @@ function getNextDailyQueueNumber() {
   return "#A" + String(nextNum).padStart(2, "0");
 }
 
-// Helper Otomatis Mengosongkan Meja Setelah Pembayaran Diterima
 function applyAutoClearTableIfEnabled(tableNumberOrKey) {
   if (db.autoClearTableOnPay === false) return false;
   const tKey = String(tableNumberOrKey);
@@ -4186,7 +4302,6 @@ function applyAutoClearTableIfEnabled(tableNumberOrKey) {
   return true;
 }
 
-// Cetak Struk Tagihan Sementara (BELUM LUNAS) dengan QRIS untuk Diantar ke Meja Pascabayar
 async function printUnpaidQrisBillForTable() {
   if (!db.cart.length) return alert("Keranjang pesanan masih kosong.");
 
@@ -4254,7 +4369,6 @@ async function printUnpaidQrisBillForTable() {
     const targetLabel = targetKey === "KASIR" ? "Counter Kasir" : `Meja ${String(targetKey).padStart(2, "0")}`;
     recordActivityLog("MEJA", "Cetak Bill (Belum Lunas)", `Mencetak bill ${rp(total)} untuk ${targetLabel} (Menunggu pembayaran pelanggan)`);
 
-    // Cetak struk tagihan BELUM LUNAS (tanpa notifikasi lunas & tanpa potong stok)
     await printUnpaidBillReceipt(billPayload);
 
     db.cart = [];
@@ -4324,7 +4438,6 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
 
   db.sales.push(saleData);
 
-  // Jika keranjang kasir masih menahan item yang sama dari sesi Kirim Tagihan QRIS, bersihkan agar tidak ganda
   const wasPushedFromPos = typeof activeSentQrisBill !== "undefined" && activeSentQrisBill && String(activeSentQrisBill.table) === tKey;
   if (wasPushedFromPos || (Array.isArray(db.cart) && db.cart.length > 0 && getCartTotal() === saleData.total)) {
     db.cart = [];
@@ -4335,13 +4448,11 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
     activeSentQrisBill = null;
   }
 
-  // Auto Kosongkan Meja jika diaktifkan
   const wasTableAutoCleared = applyAutoClearTableIfEnabled(tKey);
   save(false);
 
   if (isFirebaseConnected && fbDb && currentTenantId) {
     await fbDb.ref(`tenants/${currentTenantId}/sales/${saleId}`).set(saleData);
-    // Tetap update active_bill ke PAID agar layar pembeli menampilkan struk lunas + nomor antrean
     await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/active_bill`).update({
       status: "PAID",
       queueNumber: queueNum || "#A01",
@@ -4840,7 +4951,7 @@ function renderCats() {
 }
 
 function scrollToCartSection() {
-  const cartEl = document.getElementById("cartItems")?.closest(".cart-panel") || document.getElementById("cartItems")?.closest(".cart") || document.getElementById("cartItems");
+  const cartEl = document.getElementById("cartItems")?.closest(".card") || document.getElementById("cartItems")?.closest(".cart-panel") || document.getElementById("cartItems");
   if (cartEl) {
     cartEl.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -5041,7 +5152,7 @@ function renderTables() {
 
     const ordersHtml = hasOrders
       ? `<div class="table-order-box">
-          <b style="color:#1d4ed8;">🛎️ Pesanan dari Meja (${ordersList.length}):</b>
+          <b style="color:#1d4ed8;">🛎️ Pesanan Meja (${ordersList.length}):</b>
           ${ordersList.map(o => `
             <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;">
               <div><b>${o.customerName ? o.customerName : "Pelanggan"}</b> <small style="color:#64748b;">(${o.status})</small></div>
@@ -5268,7 +5379,9 @@ function pullTableOrdersToPos(tableId) {
 
   const mergedNotes = [];
   ordersList.forEach(ord => {
-    if (ord.customerName) mergedNotes.push(`Pemesan: ${ord.customerName}`);
+    if (ord.customerName && !String(ord.customerName).startsWith("Open Tab (")) {
+      mergedNotes.push(`Pemesan: ${ord.customerName}`);
+    }
     if (ord.note) mergedNotes.push(ord.note);
 
     (ord.items || []).forEach(it => {
@@ -5294,7 +5407,7 @@ function pullTableOrdersToPos(tableId) {
 
   renderCart();
   document.querySelector('.nav[data-page="pos"]')?.click();
-  recordActivityLog("MEJA", "Tarik Pesanan Meja", `Menarik ${ordersList.length} pesanan mandiri dari Meja ${String(tableId).padStart(2, "0")} ke kasir`);
+  recordActivityLog("MEJA", "Tarik Pesanan Meja", `Menarik ${ordersList.length} pesanan dari Meja ${String(tableId).padStart(2, "0")} ke kasir`);
 }
 
 async function toggleTable(id) {
@@ -5907,14 +6020,12 @@ async function completePayment(fromWebhook = false) {
 
   db.sales.push(saleData);
 
-  // Auto Kosongkan Meja setelah pembayaran diterima
   const wasTableAutoCleared = applyAutoClearTableIfEnabled(tableNum);
   save(false);
 
   if (isFirebaseConnected && fbDb && currentTenantId) {
     fbDb.ref(`tenants/${currentTenantId}/sales/${saleData.id}`).set(saleData);
     if (pushedBill) {
-      // Perbarui layar pelanggan menjadi PAID + nomor antrean agar pelanggan melihat struk lunas digital
       await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/active_bill`).update({
         status: "PAID",
         paidMethod: method,
@@ -6075,7 +6186,6 @@ function formatEscPosLine(left, right, width) {
   return left + " ".repeat(Math.max(1, width - left.length - right.length)) + right + "\n";
 }
 
-// Konversi Gambar QRIS (DataURL) ke ESC/POS Raster Bit Image (GS v 0) agar 100% kompatibel dengan RawBT & Printer Thermal
 function imageToEscPosRasterBytes(imageSrc, targetSize = 200) {
   return new Promise((resolve) => {
     if (!imageSrc) return resolve(null);
@@ -6192,7 +6302,6 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
   }
   pushText(lineEq);
 
-  // Cetak QRIS Raster Bitmap jika mencetak Bill Belum Lunas
   if (isUnpaidBill) {
     let qrImgSource = sale.qrisImageUrl || db.qrisImage || "";
     const dynQris = sale.dynamicQris || ((db.qrisPayload && db.qrisPayload.startsWith("000201"))
