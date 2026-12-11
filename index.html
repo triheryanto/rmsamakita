@@ -2623,6 +2623,7 @@ function enterTenantWorkspace(tenantId) {
   document.getElementById("app").classList.remove("hidden");
   document.getElementById("mobileTopbar").classList.remove("hidden");
 
+  initMobileBottomTabBar();
   ensurePrepaidUiControls();
   updateUserUI();
   updateRestoBrandUI();
@@ -2796,6 +2797,7 @@ function enterTenantWorkspace(tenantId) {
         badge.classList.add("hidden");
       }
     }
+    syncMobileBottomTabBadge(totalAlertCount);
 
     if (newlyArrivedPings.length > 0) {
       const latestPing = newlyArrivedPings[newlyArrivedPings.length - 1];
@@ -2886,6 +2888,215 @@ function enterTenantWorkspace(tenantId) {
   });
 
   recordActivityLog("AUTH", "Login Aplikasi", `${currentUser.name} (${currentUser.email}) masuk ke sistem`, currentUser);
+}
+
+// =========================================================
+// TAMPILAN MOBILE APP: BOTTOM TAB BAR KOMPAK (KHUSUS MOBILE)
+// =========================================================
+function initMobileBottomTabBar() {
+  // 1. Suntikkan CSS khusus Mobile (<= 820px) tanpa mengubah tampilan Web Desktop
+  if (!document.getElementById("mobileBottomTabBarStyle")) {
+    const styleEl = document.createElement("style");
+    styleEl.id = "mobileBottomTabBarStyle";
+    styleEl.textContent = `
+      #mobileBottomNavBar {
+        display: none;
+      }
+      @media (max-width: 820px) {
+        .sidebar {
+          display: none !important;
+        }
+        #mobileTopbar .menu-toggle,
+        #mobileTopbar .hamburger,
+        #mobileTopbar #mobileMenuBtn,
+        #mobileTopbar button[onclick*="Sidebar"],
+        #mobileTopbar button[onclick*="sidebar"] {
+          display: none !important;
+        }
+        #app, .main {
+          margin-left: 0 !important;
+          width: 100% !important;
+          padding-bottom: 84px !important;
+        }
+        #mobileCartFab {
+          bottom: 68px !important;
+          z-index: 940 !important;
+        }
+        #mobileBottomNavBar {
+          display: flex !important;
+          align-items: stretch;
+          position: fixed;
+          bottom: 0;
+          left: 0;
+          right: 0;
+          height: 60px;
+          background: rgba(255, 255, 255, 0.98);
+          backdrop-filter: blur(10px);
+          border-top: 1px solid #cbd5e1;
+          box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+          z-index: 950;
+          overflow-x: auto;
+          overflow-y: hidden;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: none;
+          padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        #mobileBottomNavBar::-webkit-scrollbar {
+          display: none;
+        }
+        .m-tab-btn {
+          position: relative;
+          flex: 1 0 56px;
+          min-width: 56px;
+          max-width: 88px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          background: transparent !important;
+          border: none !important;
+          border-radius: 0 !important;
+          padding: 4px 2px !important;
+          min-height: 56px !important;
+          color: #64748b !important;
+          cursor: pointer;
+          transition: all 0.15s ease;
+          box-shadow: none !important;
+        }
+        .m-tab-btn .m-tab-ico {
+          font-size: 16px;
+          line-height: 1.1;
+        }
+        .m-tab-btn .m-tab-lbl {
+          font-size: 10px;
+          font-weight: 600;
+          line-height: 1.1;
+          white-space: nowrap;
+          letter-spacing: -0.1px;
+        }
+        .m-tab-btn.active {
+          background: #eff6ff !important;
+          color: #1d4ed8 !important;
+          box-shadow: inset 0 2.5px 0 #2563eb !important;
+        }
+        .m-tab-btn.active .m-tab-lbl {
+          font-weight: 800;
+        }
+        .m-tab-badge {
+          position: absolute;
+          top: 4px;
+          right: 10px;
+          background: #ef4444;
+          color: #fff;
+          font-size: 9.5px;
+          font-weight: 800;
+          min-width: 16px;
+          height: 16px;
+          line-height: 16px;
+          padding: 0 4px;
+          border-radius: 999px;
+          text-align: center;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        }
+        .m-tab-badge.hidden {
+          display: none !important;
+        }
+      }
+    `;
+    document.head.appendChild(styleEl);
+  }
+
+  // 2. Pastikan tombol Keluar tetap tersedia di mobileTopbar jika sidebar disembunyikan
+  const topbar = document.getElementById("mobileTopbar");
+  if (topbar && !topbar.querySelector('[onclick*="logout"]') && !document.getElementById("mobileTopbarLogoutBtn")) {
+    const logoutBtn = document.createElement("button");
+    logoutBtn.id = "mobileTopbarLogoutBtn";
+    logoutBtn.type = "button";
+    logoutBtn.style.cssText = "background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;min-height:28px;cursor:pointer;margin-left:6px;";
+    logoutBtn.textContent = "Keluar";
+    logoutBtn.onclick = () => {
+      if (typeof logout === "function") logout();
+    };
+    topbar.appendChild(logoutBtn);
+  }
+
+  // 3. Bangun Bottom Tab Bar dari daftar menu .nav yang ada
+  let bar = document.getElementById("mobileBottomNavBar");
+  if (!bar) {
+    bar = document.createElement("nav");
+    bar.id = "mobileBottomNavBar";
+    bar.setAttribute("aria-label", "Navigasi Mobile");
+    document.body.appendChild(bar);
+  }
+
+  const tabMetaMap = {
+    pos: { icon: "🧾", label: "Kasir" },
+    tables: { icon: "🪑", label: "Meja" },
+    menu: { icon: "🍽️", label: "Menu" },
+    analytics: { icon: "📊", label: "Analisa" },
+    reports: { icon: "💰", label: "Laporan" },
+    users: { icon: "👥", label: "Akun" },
+    logs: { icon: "📋", label: "Log" },
+    settings: { icon: "⚙️", label: "Profil" }
+  };
+
+  const navButtons = Array.from(document.querySelectorAll(".nav[data-page]"));
+  bar.innerHTML = navButtons.map(btn => {
+    const page = btn.dataset.page;
+    const meta = tabMetaMap[page] || {
+      icon: "•",
+      label: (btn.dataset.title || btn.innerText || page).trim().split(/\s+/)[0]
+    };
+    const isActive = btn.classList.contains("active");
+    const badgeHtml = page === "tables" ? `<span id="mobileBottomOrderBadge" class="m-tab-badge hidden">0</span>` : "";
+    return `
+      <button type="button" class="m-tab-btn ${isActive ? "active" : ""}" data-target-page="${page}">
+        ${badgeHtml}
+        <span class="m-tab-ico">${meta.icon}</span>
+        <span class="m-tab-lbl">${meta.label}</span>
+      </button>
+    `;
+  }).join("");
+
+  bar.querySelectorAll(".m-tab-btn").forEach(mBtn => {
+    mBtn.onclick = () => {
+      const targetPage = mBtn.dataset.targetPage;
+      const origNav = document.querySelector(`.nav[data-page="${targetPage}"]`);
+      if (origNav) origNav.click();
+      syncActiveMobileBottomTab(targetPage);
+    };
+  });
+
+  const existingBadge = document.getElementById("navTableOrderBadge");
+  if (existingBadge && !existingBadge.classList.contains("hidden")) {
+    syncMobileBottomTabBadge(Number(existingBadge.textContent || 0));
+  }
+}
+
+function syncActiveMobileBottomTab(activePage) {
+  const bar = document.getElementById("mobileBottomNavBar");
+  if (!bar) return;
+  bar.querySelectorAll(".m-tab-btn").forEach(btn => {
+    const isMatch = btn.dataset.targetPage === activePage;
+    btn.classList.toggle("active", isMatch);
+    if (isMatch) {
+      try {
+        btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      } catch (e) {}
+    }
+  });
+}
+
+function syncMobileBottomTabBadge(count) {
+  const mBadge = document.getElementById("mobileBottomOrderBadge");
+  if (!mBadge) return;
+  if (count > 0) {
+    mBadge.textContent = count;
+    mBadge.classList.remove("hidden");
+  } else {
+    mBadge.classList.add("hidden");
+  }
 }
 
 function save(skipCloud = false) {
@@ -3037,7 +3248,6 @@ function syncOperationModeUI() {
 }
 
 function ensurePrepaidUiControls() {
-  // 1. Suntikkan pengaturan Mode Prabayar & Counter Display di Profil & Billing
   const taxInput = document.getElementById("setRestoTax");
   if (taxInput && !document.getElementById("prepaidSettingsInjectedBox")) {
     const parentCard = taxInput.closest(".card") || taxInput.parentElement;
@@ -3070,7 +3280,6 @@ function ensurePrepaidUiControls() {
     else parentCard.appendChild(box);
   }
 
-  // 2. Suntikkan tombol cepat "📤 Kirim QRIS" di Keranjang POS
   const cartTotalEl = document.getElementById("total");
   if (cartTotalEl && !document.getElementById("btnQuickPushQrisPos")) {
     const cartPanel = cartTotalEl.closest(".cart") || cartTotalEl.parentElement?.parentElement;
@@ -3087,7 +3296,6 @@ function ensurePrepaidUiControls() {
     }
   }
 
-  // 3. Suntikkan tombol "📤 Kirim Tagihan QRIS ke HP Pelanggan" di dalam Modal Pembayaran
   const payModal = document.getElementById("paymentModal");
   if (payModal && !document.getElementById("btnPushQrisFromPayModal")) {
     const modalBox = payModal.querySelector(".modal-box") || payModal.firstElementChild;
@@ -3103,7 +3311,6 @@ function ensurePrepaidUiControls() {
     }
   }
 
-  // 4. Suntikkan tombol akses cepat Counter Display di halaman Denah Meja
   const tableGrid = document.getElementById("tableGrid");
   if (tableGrid && !document.getElementById("btnCounterDisplayTablesBar")) {
     const bar = document.createElement("div");
@@ -3301,7 +3508,6 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
   const saleId = "TRX-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
   const itemsList = Array.isArray(bill.items) ? bill.items : Object.values(bill.items || {});
 
-  // Kurangi stok menu
   itemsList.forEach(x => {
     const p = db.products.find(prod => prod.id === x.id);
     if (p) {
@@ -3338,7 +3544,6 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
 
   if (isFirebaseConnected && fbDb && currentTenantId) {
     await fbDb.ref(`tenants/${currentTenantId}/sales/${saleId}`).set(saleData);
-    // Ubah status active_bill menjadi PAID agar layar pelanggan menampilkan E-Receipt Lunas & Nomor Antrean
     await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/active_bill`).update({
       status: "PAID",
       paidAt: saleData.time,
@@ -3934,7 +4139,6 @@ function renderTables() {
   const grid = document.getElementById("tableGrid");
   if (!grid) return;
 
-  // Kartu Virtual Counter Kasir (jika ada tagihan QRIS aktif / bell di layar depan kasir)
   const counterNode = db.tableOrders && db.tableOrders["KASIR"] ? db.tableOrders["KASIR"] : null;
   let counterCardHtml = "";
   if (counterNode && (counterNode.active_bill || (counterNode.ping && counterNode.ping.active))) {
@@ -5510,7 +5714,7 @@ function renderAll() {
   renderActivityLogs();
 }
 
-// Navigasi Halaman
+// Navigasi Halaman (Sinkron antara Sidebar Desktop & Bottom Tab Bar Mobile)
 document.querySelectorAll(".nav").forEach(b => {
   b.onclick = () => {
     const targetPage = b.dataset.page;
@@ -5519,6 +5723,7 @@ document.querySelectorAll(".nav").forEach(b => {
     document.querySelectorAll(".page").forEach(x => x.classList.add("hidden"));
     document.getElementById(targetPage)?.classList.remove("hidden");
     document.getElementById("pageTitle").textContent = b.dataset.title || b.innerText.trim();
+    syncActiveMobileBottomTab(targetPage);
     updateMobileCartFab();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
