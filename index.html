@@ -1485,14 +1485,15 @@ if (!isPlaceholderConfig && typeof firebase !== "undefined") {
 }
 
 // =========================================================
-// STATE GLOBAL & PARAMETER URL QR MEJA / STRUK DIGITAL
+// STATE GLOBAL & PARAMETER URL QR MEJA / STRUK / KDS DAPUR
 // =========================================================
 const urlParams = new URLSearchParams(window.location.search);
 const qrTenantParam = (urlParams.get("tenant") || urlParams.get("t") || "").trim();
 const qrTableParam = (urlParams.get("table") || "").trim();
 const qrReceiptParam = (urlParams.get("receipt") || urlParams.get("r") || "").trim();
 const isDigitalReceiptMode = Boolean(qrTenantParam && qrReceiptParam);
-const isCustomerSelfOrderMode = Boolean(!isDigitalReceiptMode && qrTenantParam && qrTableParam);
+const isKitchenDisplayMode = Boolean(!isDigitalReceiptMode && qrTenantParam && urlParams.get("kds") === "1");
+const isCustomerSelfOrderMode = Boolean(!isDigitalReceiptMode && !isKitchenDisplayMode && qrTenantParam && qrTableParam);
 
 let currentUser = null;
 let currentTenantId = null;
@@ -2037,7 +2038,7 @@ async function logout() {
   document.getElementById("loginOverlay").classList.remove("hidden");
 }
 
-if (!isCustomerSelfOrderMode && !isDigitalReceiptMode) {
+if (!isCustomerSelfOrderMode && !isDigitalReceiptMode && !isKitchenDisplayMode) {
   if (!isFirebaseConnected) {
     showLoginError("⚠️ Lengkapi objek firebaseConfig di dalam file index.html terlebih dahulu.");
   } else {
@@ -2948,6 +2949,9 @@ function enterTenantWorkspace(tenantId) {
   updateRestoBrandUI();
   syncPrintControlsUI();
   renderAll();
+  if (typeof initKitchenBridgeAndControls === "function") {
+    initKitchenBridgeAndControls(tenantId);
+  }
 
   if (!isFirebaseConnected || !fbDb) return;
 
@@ -6433,11 +6437,42 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
     }
   }
 
-  pushBytes([0x1B, 0x61, 0x01]);
+pushBytes([0x1B, 0x61, 0x01]);
   if (isUnpaidBill) {
     pushText("Tagihan sementara (BELUM LUNAS)\nStruk lunas dicetak setelah bayar.\n\n\n\n");
   } else {
-    pushText("Terima Kasih Atas Kunjungan Anda!\n\n\n\n");
+    pushText("Terima Kasih Atas Kunjungan Anda!\n");
+    if (typeof isKitchenTicketAutoOn === "function" && isKitchenTicketAutoOn() && !sale._skipKitchenSection) {
+      const kItems = Array.isArray(sale.items) ? sale.items : Object.values(sale.items || {});
+      const kLoc = (sale.table === "KASIR" || Number(sale.table) === 0)
+        ? "BUNGKUS / KASIR"
+        : `MEJA ${String(sale.table).padStart(2, "0")}`;
+      const kQueue = sale.queueNumber ? ` (${sale.queueNumber})` : "";
+      const kTime = new Date(sale.time || Date.now()).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+
+      pushText("\n----- POTONG UNTUK DAPUR -----\n\n");
+      pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01, 0x1D, 0x21, 0x11]);
+      pushText(`${kLoc}${kQueue}\n`);
+      pushBytes([0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00]);
+      pushText(`TIKET DAPUR · Jam ${kTime}\n`);
+      pushBytes([0x1B, 0x61, 0x00]);
+      pushText(lineDash);
+
+      kItems.forEach((it) => {
+        pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]);
+        pushText(`${it.qty}x ${it.name}\n`);
+        pushBytes([0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00]);
+      });
+
+      if (sale.note) {
+        pushText(lineDash);
+        pushBytes([0x1B, 0x45, 0x01]);
+        pushText(`CATATAN: ${sale.note}\n`);
+        pushBytes([0x1B, 0x45, 0x00]);
+      }
+      pushText(lineDash);
+    }
+    pushText("\n\n\n\n");
   }
   pushBytes([0x1D, 0x56, 0x42, 0x00]);
 
@@ -6575,6 +6610,21 @@ async function syncDigitalReceiptToCloud(sale) {
 
 async function printThermalReceipt(sale) {
   await syncDigitalReceiptToCloud(sale);
+  if (sale && !sale.isUnpaidBill && !String(sale.id || "").startsWith("PREVIEW-")) {
+    const isCounterOrTakeaway = sale.table === "KASIR" || Number(sale.table) === 0;
+    if (isCounterOrTakeaway || db.operationMode === "prepaid") {
+      if (typeof pushOrderToKitchenQueue === "function") {
+        pushOrderToKitchenQueue({
+          sourceKey: `SALE_${sale.id}`,
+          table: sale.table,
+          queueNumber: sale.queueNumber || "",
+          items: sale.items,
+          note: sale.note || "",
+          isAddon: false
+        });
+      }
+    }
+  }
   const channel = db.printChannel || "rawbt";
   const size = db.paperSize || "58";
 
@@ -7287,9 +7337,513 @@ async function initDigitalReceiptViewerMode() {
   }
 }
 
-// Inisialisasi Awal Berdasarkan URL (Struk Digital vs Pelanggan QR Meja vs Login)
+// =========================================================
+// SISTEM TIKET DAPUR (KOT) & KITCHEN DISPLAY SYSTEM (KDS)
+// =========================================================
+function getKitchenAutoStorageKey() {
+  return `samakita_kitchen_auto_${currentTenantId || "default"}`;
+}
+
+function isKitchenTicketAutoOn() {
+  return localStorage.getItem(getKitchenAutoStorageKey()) === "1";
+}
+
+function setKitchenTicketAutoOn(val) {
+  localStorage.setItem(getKitchenAutoStorageKey(), val ? "1" : "0");
+  updateKitchenControlBarUI();
+}
+
+function getKitchenDisplayUrl() {
+  const cleanPath = (window.location.pathname || "/").replace(/\/index\.html$/i, "/");
+  return `${window.location.origin}${cleanPath}?t=${encodeURIComponent(currentTenantId || "")}&kds=1`;
+}
+
+function encodeBytesToBase64(uint8Arr) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < uint8Arr.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, uint8Arr.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+async function printStandaloneKitchenTicket(ticket) {
+  const items = Array.isArray(ticket.items) ? ticket.items : Object.values(ticket.items || {});
+  if (!items.length) return;
+
+  const size = (typeof db !== "undefined" && db.paperSize) ? db.paperSize : "58";
+  const channel = (typeof db !== "undefined" && db.printChannel) ? db.printChannel : "rawbt";
+  const lineWidth = size === "80" ? 48 : 32;
+  const lineDash = "-".repeat(lineWidth) + "\n";
+  const locText = (ticket.table === "KASIR" || Number(ticket.table) === 0)
+    ? "BUNGKUS / KASIR"
+    : `MEJA ${String(ticket.table).padStart(2, "0")}`;
+  const queueText = ticket.queueNumber ? ` (${ticket.queueNumber})` : "";
+  const timeText = new Date(ticket.time || Date.now()).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+
+  if (channel === "browser") {
+    const win = window.open("", "_blank", "width=360,height=540");
+    if (win) {
+      win.document.write(`
+        <html><head><title>Tiket Dapur ${locText}</title></head>
+        <body style="font-family:'Courier New',monospace;padding:12px;max-width:300px;margin:0 auto;">
+          <div style="text-align:center;border-bottom:2px dashed #000;padding-bottom:8px;">
+            <div style="font-size:12px;font-weight:bold;">TIKET PESANAN DAPUR</div>
+            <div style="font-size:22px;font-weight:900;margin:4px 0;">${locText}${queueText}</div>
+            ${ticket.isAddon ? `<div style="background:#000;color:#fff;font-weight:bold;padding:2px 6px;display:inline-block;">*** TAMBAHAN ***</div>` : ""}
+            <div style="font-size:12px;">Jam: ${timeText}</div>
+          </div>
+          <div style="padding:10px 0;border-bottom:2px dashed #000;">
+            ${items.map(i => `<div style="font-size:17px;font-weight:bold;margin:6px 0;">${i.qty}x ${i.name}</div>`).join("")}
+          </div>
+          ${ticket.note ? `<div style="padding-top:8px;font-size:14px;font-weight:bold;">CATATAN: ${ticket.note}</div>` : ""}
+          <script>window.onload=function(){window.print();setTimeout(function(){window.close();},400);};<\/script>
+        </body></html>
+      `);
+      win.document.close();
+    }
+    return;
+  }
+
+  const encoder = new TextEncoder();
+  const chunks = [];
+  const pushBytes = (arr) => chunks.push(new Uint8Array(arr));
+  const pushText = (str) => chunks.push(encoder.encode(str));
+
+  pushBytes([0x1B, 0x40]);
+  pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
+  pushText("TIKET PESANAN DAPUR\n");
+  pushBytes([0x1D, 0x21, 0x11]);
+  pushText(`${locText}${queueText}\n`);
+  pushBytes([0x1D, 0x21, 0x00]);
+  if (ticket.isAddon) {
+    pushText("*** PESANAN TAMBAHAN ***\n");
+  }
+  pushBytes([0x1B, 0x45, 0x00]);
+  pushText(`Jam: ${timeText}\n`);
+  pushBytes([0x1B, 0x61, 0x00]);
+  pushText(lineDash);
+
+  items.forEach((it) => {
+    pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]);
+    pushText(`${it.qty}x ${it.name}\n`);
+    pushBytes([0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00]);
+  });
+
+  if (ticket.note) {
+    pushText(lineDash);
+    pushBytes([0x1B, 0x45, 0x01]);
+    pushText(`CATATAN: ${ticket.note}\n`);
+    pushBytes([0x1B, 0x45, 0x00]);
+  }
+  pushText(lineDash + "\n\n\n\n");
+
+  const totalLen = chunks.reduce((s, c) => s + c.length, 0);
+  const fullPayload = new Uint8Array(totalLen);
+  let offset = 0;
+  chunks.forEach((c) => {
+    fullPayload.set(c, offset);
+    offset += c.length;
+  });
+
+  if (channel === "bluetooth" && typeof btCharacteristic !== "undefined" && btCharacteristic) {
+    for (let i = 0; i < fullPayload.length; i += 100) {
+      await btCharacteristic.writeValue(fullPayload.slice(i, i + 100));
+    }
+  } else {
+    const b64 = encodeBytesToBase64(fullPayload);
+    window.location.href = `rawbt:base64,${b64}`;
+  }
+}
+
+async function pushOrderToKitchenQueue({ sourceKey, table, queueNumber, items, note, isAddon }) {
+  if (!isFirebaseConnected || !fbDb || !currentTenantId) return;
+  const itemsList = Array.isArray(items) ? items : Object.values(items || {});
+  if (!itemsList.length) return;
+
+  const ticketId = `KDS-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`;
+  try {
+    await fbDb.ref(`tenants/${currentTenantId}/table_orders/kitchen_queue/${ticketId}`).set({
+      id: ticketId,
+      sourceKey: sourceKey || ticketId,
+      table: table !== undefined ? table : 0,
+      queueNumber: queueNumber || "",
+      items: itemsList.map(i => ({ name: i.name, qty: Number(i.qty || 1) })),
+      note: note || "",
+      isAddon: Boolean(isAddon),
+      status: "WAITING",
+      createdAt: new Date().toISOString()
+    });
+  } catch (e) {
+    console.warn("Gagal kirim ke antrean KDS dapur:", e);
+  }
+}
+
+function updateKitchenControlBarUI() {
+  const toggleBtn = document.getElementById("btnToggleKitchenAuto");
+  if (!toggleBtn) return;
+  const isOn = isKitchenTicketAutoOn();
+  toggleBtn.textContent = isOn ? "🍳 Tiket Dapur: ON" : "🍳 Tiket Dapur: OFF";
+  toggleBtn.style.background = isOn ? "#059669" : "#e2e8f0";
+  toggleBtn.style.color = isOn ? "#ffffff" : "#334155";
+}
+
+function openManualKitchenPrintModal() {
+  // 1. Jika keranjang kasir sedang terisi, langsung cetak dari keranjang aktif
+  if (typeof cart !== "undefined" && Array.isArray(cart) && cart.length > 0) {
+    const selTableEl = document.getElementById("posTableSelect") || document.getElementById("tableSelect");
+    const chosenTable = selTableEl ? selTableEl.value : 0;
+    const noteEl = document.getElementById("orderNote") || document.getElementById("posNote");
+    printStandaloneKitchenTicket({
+      table: chosenTable || 0,
+      items: cart,
+      note: noteEl ? noteEl.value.trim() : "",
+      isAddon: false,
+      time: new Date().toISOString()
+    });
+    return;
+  }
+
+  // 2. Jika keranjang kosong, tampilkan daftar meja aktif atau transaksi terakhir
+  const tablesArr = Array.isArray(db.tables) ? db.tables : Object.values(db.tables || {});
+  const occupied = tablesArr.filter(t => t && t.status === "occupied" && Array.isArray(t.items) && t.items.length > 0);
+  const recentSales = Array.isArray(db.sales) ? db.sales.slice(0, 5) : [];
+
+  let modal = document.getElementById("manualKitchenTicketModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "manualKitchenTicketModal";
+    modal.className = "modal-backdrop";
+    modal.style.zIndex = "9998";
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:420px;width:94%;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;">🍳 Cetak Tiket Dapur Manual</h3>
+        <button type="button" onclick="document.getElementById('manualKitchenTicketModal').classList.add('hidden')" class="outline" style="padding:4px 10px;">✕</button>
+      </div>
+      <p style="font-size:12.5px;color:#64748b;margin:0 0 10px;">Pilih meja aktif atau transaksi terakhir untuk mencetak tiket dapur ringkas:</p>
+      <div style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;">
+        ${occupied.map(t => `
+          <button type="button" class="outline" style="text-align:left;padding:10px;border-radius:10px;" onclick='printManualTableKds(${JSON.stringify(t.number)})'>
+            <b>Meja ${String(t.number).padStart(2, "0")}</b> · ${t.items.length} item (${t.items.map(i => `${i.qty}x ${i.name}`).join(", ").slice(0, 42)})
+          </button>
+        `).join("")}
+        ${recentSales.map((s, idx) => `
+          <button type="button" class="outline" style="text-align:left;padding:10px;border-radius:10px;" onclick="printManualRecentSaleKds(${idx})">
+            <b>${(Number(s.table) === 0 || s.table === "KASIR") ? "Bungkus/Kasir" : "Meja " + String(s.table).padStart(2, "0")}</b> (${s.id}) · ${(s.items || []).map(i => `${i.qty}x ${i.name}`).join(", ").slice(0, 36)}
+          </button>
+        `).join("")}
+        ${(!occupied.length && !recentSales.length) ? `<div style="text-align:center;color:#94a3b8;padding:16px;">Belum ada pesanan di keranjang, meja aktif, maupun transaksi terbaru.</div>` : ""}
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+window.printManualTableKds = function(tableNum) {
+  const tablesArr = Array.isArray(db.tables) ? db.tables : Object.values(db.tables || {});
+  const t = tablesArr.find(x => String(x.number) === String(tableNum));
+  if (!t || !t.items) return;
+  document.getElementById("manualKitchenTicketModal")?.classList.add("hidden");
+  printStandaloneKitchenTicket({
+    table: t.number,
+    items: t.items,
+    note: t.note || "",
+    isAddon: false,
+    time: new Date().toISOString()
+  });
+};
+
+window.printManualRecentSaleKds = function(idx) {
+  const s = (db.sales || [])[idx];
+  if (!s) return;
+  document.getElementById("manualKitchenTicketModal")?.classList.add("hidden");
+  printStandaloneKitchenTicket({
+    table: s.table,
+    queueNumber: s.queueNumber || "",
+    items: s.items || [],
+    note: s.note || "",
+    isAddon: false,
+    time: s.time
+  });
+};
+
+function initKitchenBridgeAndControls(tenantId) {
+  // 1. Pasang Bar Kontrol Tiket Dapur & Link KDS di halaman Kasir (POS)
+  const posPage = document.getElementById("pos");
+  if (posPage && !document.getElementById("kitchenPosControlBar")) {
+    const bar = document.createElement("div");
+    bar.id = "kitchenPosControlBar";
+    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-bottom:10px;";
+    bar.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <button type="button" id="btnToggleKitchenAuto" style="border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;">🍳 Tiket Dapur: OFF</button>
+        <button type="button" id="btnManualKitchenTicket" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;">🖨️ Cetak Tiket Dapur</button>
+      </div>
+      <button type="button" id="btnOpenKdsLinkModal" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;color:#0284c7;border-color:#bae6fd;">🖥️ Layar Dapur (KDS)</button>
+    `;
+    posPage.insertBefore(bar, posPage.firstChild);
+
+    document.getElementById("btnToggleKitchenAuto").onclick = () => {
+      setKitchenTicketAutoOn(!isKitchenTicketAutoOn());
+    };
+    document.getElementById("btnManualKitchenTicket").onclick = () => openManualKitchenPrintModal();
+    document.getElementById("btnOpenKdsLinkModal").onclick = () => {
+      const kdsUrl = getKitchenDisplayUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(kdsUrl).catch(() => {});
+      }
+      const openNow = confirm(`Link Layar Dapur (KDS) berhasil disalin:\n${kdsUrl}\n\nBuka tampilan layar dapur di tab baru sekarang?`);
+      if (openNow) window.open(kdsUrl, "_blank");
+    };
+  }
+  updateKitchenControlBarUI();
+
+  if (!isFirebaseConnected || !fbDb) return;
+
+  // 2. Pantau Perubahan Pesanan Meja (Mode Pascabayar / QR Meja) -> Kirim ke KDS & Cetak Tiket Tambahan jika ON
+  let isInitialTablesLoad = true;
+  const knownTableQtyMap = {};
+
+  attachTenantListener(`tenants/${tenantId}/tables`, "value", (snap) => {
+    const val = snap.val();
+    const list = Array.isArray(val) ? val : Object.values(val || {});
+
+    list.forEach((tbl) => {
+      if (!tbl || tbl.number === undefined) return;
+      const tKey = String(tbl.number);
+      const items = (tbl.status === "occupied" && Array.isArray(tbl.items)) ? tbl.items : [];
+
+      const currentQtyByItem = {};
+      items.forEach((it) => {
+        const k = `${it.id || it.name}::${it.name}`;
+        currentQtyByItem[k] = (currentQtyByItem[k] || 0) + Number(it.qty || 1);
+      });
+
+      if (isInitialTablesLoad) {
+        knownTableQtyMap[tKey] = currentQtyByItem;
+        return;
+      }
+
+      const prevMap = knownTableQtyMap[tKey] || {};
+      const hadPreviousItems = Object.keys(prevMap).length > 0;
+      const deltaItems = [];
+
+      Object.keys(currentQtyByItem).forEach((k) => {
+        const diff = currentQtyByItem[k] - (prevMap[k] || 0);
+        if (diff > 0) {
+          const itemName = k.split("::")[1];
+          deltaItems.push({ name: itemName, qty: diff });
+        }
+      });
+
+      knownTableQtyMap[tKey] = currentQtyByItem;
+
+      if (deltaItems.length > 0) {
+        pushOrderToKitchenQueue({
+          sourceKey: `TBL_${tKey}_${Date.now()}`,
+          table: tbl.number,
+          queueNumber: tbl.queueNumber || "",
+          items: deltaItems,
+          note: tbl.note || "",
+          isAddon: hadPreviousItems
+        });
+
+        // Cetak tiket terpisah untuk pascabayar / QR meja jika sakelar Tiket Dapur ON
+        if (isKitchenTicketAutoOn() && db.operationMode !== "prepaid") {
+          printStandaloneKitchenTicket({
+            table: tbl.number,
+            queueNumber: tbl.queueNumber || "",
+            items: deltaItems,
+            note: tbl.note || "",
+            isAddon: hadPreviousItems,
+            time: new Date().toISOString()
+          });
+        }
+      }
+    });
+
+    isInitialTablesLoad = false;
+  });
+
+  // 3. Notifikasi ringan ke Kasir saat Koki menekan "Siap Antar" di Layar Dapur
+  let isInitialKdsLoad = true;
+  const knownKdsStatus = {};
+  attachTenantListener(`tenants/${tenantId}/table_orders/kitchen_queue`, "value", (snap) => {
+    const qObj = snap.val() || {};
+    Object.values(qObj).forEach((ticket) => {
+      if (!ticket || !ticket.id) return;
+      if (!isInitialKdsLoad && knownKdsStatus[ticket.id] !== "READY" && ticket.status === "READY") {
+        const locLabel = (Number(ticket.table) === 0 || ticket.table === "KASIR")
+          ? "Bungkus/Kasir"
+          : `Meja ${String(ticket.table).padStart(2, "0")}`;
+        if (typeof showToast === "function") {
+          showToast(`✅ Pesanan ${locLabel} SIAP ANTAR dari dapur!`);
+        }
+      }
+      knownKdsStatus[ticket.id] = ticket.status;
+    });
+    isInitialKdsLoad = false;
+  });
+}
+
+// =========================================================
+// MODE LAYAR DAPUR DIGITAL / KDS (?t=tenantId&kds=1)
+// =========================================================
+function playKitchenBellChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const playTone = (freq, startOffset, duration) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+      gain.gain.setValueAtTime(0.25, ctx.currentTime + startOffset);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + startOffset);
+      osc.stop(ctx.currentTime + startOffset + duration);
+    };
+    playTone(880, 0, 0.35);
+    playTone(1174.66, 0.22, 0.55);
+  } catch (e) {}
+}
+
+async function initKitchenDisplayMode() {
+  document.getElementById("loginOverlay")?.classList.add("hidden");
+  document.getElementById("app")?.classList.add("hidden");
+  document.getElementById("superadminView")?.classList.add("hidden");
+  document.getElementById("mobileTopbar")?.classList.add("hidden");
+  document.getElementById("customerOrderView")?.classList.add("hidden");
+
+  let view = document.getElementById("kitchenDisplayPublicView");
+  if (!view) {
+    view = document.createElement("div");
+    view.id = "kitchenDisplayPublicView";
+    view.style.cssText = "min-height:100vh;background:#0f172a;color:#f8fafc;padding:14px;font-family:system-ui,-apple-system,sans-serif;";
+    document.body.appendChild(view);
+  }
+
+  view.innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:#1e293b;padding:12px 16px;border-radius:14px;margin-bottom:14px;border:1px solid #334155;">
+      <div>
+        <div style="font-size:18px;font-weight:900;letter-spacing:0.5px;">👨‍🍳 LAYAR DAPUR (KDS) · <span id="kdsRestoTitle">${qrTenantParam.toUpperCase()}</span></div>
+        <div style="font-size:12px;color:#94a3b8;">Antrean pesanan masuk secara real-time</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" id="btnKdsEnableSound" style="background:#0284c7;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;">🔔 Tes / Aktifkan Suara</button>
+      </div>
+    </div>
+    <div id="kdsTicketsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;">
+      <div style="color:#94a3b8;padding:20px;">⏳ Menghubungkan antrean dapur...</div>
+    </div>
+  `;
+
+  document.getElementById("btnKdsEnableSound").onclick = () => {
+    playKitchenBellChime();
+    const btn = document.getElementById("btnKdsEnableSound");
+    btn.textContent = "🔔 Suara Aktif";
+    btn.style.background = "#059669";
+  };
+
+  if (!isFirebaseConnected || !fbDb) return;
+
+  fbDb.ref(`tenants/${qrTenantParam}/profile/name`).once("value").then((s) => {
+    if (s.val()) {
+      const el = document.getElementById("kdsRestoTitle");
+      if (el) el.textContent = String(s.val()).toUpperCase();
+    }
+  }).catch(() => {});
+
+  const queueRef = fbDb.ref(`tenants/${qrTenantParam}/table_orders/kitchen_queue`);
+  let knownIds = new Set();
+  let firstSnapshot = true;
+  let latestTickets = [];
+
+  const renderKdsCards = () => {
+    const grid = document.getElementById("kdsTicketsGrid");
+    if (!grid) return;
+    if (!latestTickets.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:48px 16px;background:#1e293b;border-radius:14px;color:#94a3b8;">✨ Semua pesanan sudah selesai! Menunggu pesanan baru...</div>`;
+      return;
+    }
+
+    grid.innerHTML = latestTickets.map((t) => {
+      const elapsedMin = Math.max(0, Math.floor((Date.now() - new Date(t.createdAt || Date.now()).getTime()) / 60000));
+      const badgeColor = elapsedMin >= 20 ? "#dc2626" : (elapsedMin >= 10 ? "#d97706" : "#059669");
+      const locTitle = (Number(t.table) === 0 || t.table === "KASIR") ? "BUNGKUS / KASIR" : `MEJA ${String(t.table).padStart(2, "0")}`;
+      const isCooking = t.status === "COOKING";
+      const items = Array.isArray(t.items) ? t.items : Object.values(t.items || {});
+
+      return `
+        <div style="background:#1e293b;border:2px solid ${isCooking ? "#f59e0b" : "#334155"};border-radius:14px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span style="font-size:20px;font-weight:900;color:#fff;">${locTitle} ${t.queueNumber ? `<span style="color:#38bdf8;">${t.queueNumber}</span>` : ""}</span>
+              <span style="background:${badgeColor};color:#fff;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;">⏱ ${elapsedMin} mnt</span>
+            </div>
+            ${t.isAddon ? `<div style="background:#7c2d12;color:#fed7aa;font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:6px;display:inline-block;margin-bottom:8px;">➕ PESANAN TAMBAHAN</div>` : ""}
+            <div style="border-top:1px dashed #475569;border-bottom:1px dashed #475569;padding:8px 0;margin-bottom:8px;">
+              ${items.map(i => `<div style="font-size:17px;font-weight:700;padding:4px 0;color:#f1f5f9;"><span style="color:#38bdf8;font-size:19px;">${i.qty}×</span> ${i.name}</div>`).join("")}
+            </div>
+            ${t.note ? `<div style="background:#334155;color:#fde047;padding:7px 10px;border-radius:8px;font-size:13px;font-weight:700;margin-bottom:10px;">📝 ${t.note}</div>` : ""}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+            ${!isCooking ? `
+              <button type="button" onclick="updateKdsTicketStatus('${t.id}','COOKING')" style="background:#d97706;color:#fff;border:none;border-radius:10px;padding:11px;font-weight:800;cursor:pointer;">🔥 Dimasak</button>
+            ` : `
+              <button type="button" disabled style="background:#78350f;color:#fde68a;border:none;border-radius:10px;padding:11px;font-weight:800;">🔥 Sedang Masak</button>
+            `}
+            <button type="button" onclick="updateKdsTicketStatus('${t.id}','READY')" style="background:#059669;color:#fff;border:none;border-radius:10px;padding:11px;font-weight:800;cursor:pointer;">✅ Siap Antar</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  };
+
+  window.updateKdsTicketStatus = async (ticketId, nextStatus) => {
+    if (nextStatus === "READY") {
+      await queueRef.child(ticketId).update({ status: "READY", readyAt: new Date().toISOString() });
+      setTimeout(() => queueRef.child(ticketId).remove(), 4000);
+    } else {
+      await queueRef.child(ticketId).update({ status: nextStatus });
+    }
+  };
+
+  queueRef.on("value", (snap) => {
+    const raw = snap.val() || {};
+    const active = Object.values(raw)
+      .filter(t => t && t.status !== "READY")
+      .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+
+    let hasNewOrder = false;
+    active.forEach((t) => {
+      if (!firstSnapshot && !knownIds.has(t.id)) {
+        hasNewOrder = true;
+      }
+      knownIds.add(t.id);
+    });
+
+    if (hasNewOrder) playKitchenBellChime();
+    firstSnapshot = false;
+    latestTickets = active;
+    renderKdsCards();
+  });
+
+  setInterval(renderKdsCards, 30000);
+}
+
+// Inisialisasi Awal Berdasarkan URL (Struk Digital vs Layar Dapur KDS vs Pelanggan QR Meja vs Login)
 if (isDigitalReceiptMode) {
   initDigitalReceiptViewerMode();
+} else if (isKitchenDisplayMode) {
+  initKitchenDisplayMode();
 } else if (isCustomerSelfOrderMode) {
   initCustomerSelfOrderMode();
 }
