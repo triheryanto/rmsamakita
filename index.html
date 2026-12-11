@@ -7488,26 +7488,97 @@ function updateKitchenControlBarUI() {
   toggleBtn.style.color = isOn ? "#ffffff" : "#334155";
 }
 
-function openManualKitchenPrintModal() {
-  // 1. Jika keranjang kasir sedang terisi, langsung cetak dari keranjang aktif
-  if (typeof cart !== "undefined" && Array.isArray(cart) && cart.length > 0) {
-    const selTableEl = document.getElementById("posTableSelect") || document.getElementById("tableSelect");
-    const chosenTable = selTableEl ? selTableEl.value : 0;
-    const noteEl = document.getElementById("orderNote") || document.getElementById("posNote");
-    printStandaloneKitchenTicket({
-      table: chosenTable || 0,
-      items: cart,
-      note: noteEl ? noteEl.value.trim() : "",
-      isAddon: false,
-      time: new Date().toISOString()
-    });
-    return;
+function normalizeItemListSafe(rawItems) {
+  if (!rawItems) return [];
+  const arr = Array.isArray(rawItems) ? rawItems : Object.values(rawItems);
+  return arr
+    .filter(it => it && it.name && Number(it.qty || 1) > 0)
+    .map(it => ({
+      id: it.id || it.name,
+      name: String(it.name),
+      qty: Number(it.qty || 1),
+      price: Number(it.price || 0)
+    }));
+}
+
+function getNormalizedOccupiedTables(rawTables) {
+  if (!rawTables) return [];
+  const entries = Array.isArray(rawTables)
+    ? rawTables.map((t, idx) => [String(t && (t.number ?? t.no ?? t.table ?? t.id) !== undefined ? (t.number ?? t.no ?? t.table ?? t.id) : idx), t])
+    : Object.entries(rawTables);
+
+  const result = [];
+  entries.forEach(([key, t]) => {
+    if (!t || typeof t !== "object") return;
+    const tNum = t.number ?? t.no ?? t.tableNumber ?? t.table ?? t.id ?? key;
+    if (tNum === undefined || tNum === null || tNum === "") return;
+    const items = normalizeItemListSafe(t.items ?? t.orders ?? t.cart ?? t.orderItems);
+    if (items.length > 0) {
+      result.push({
+        number: tNum,
+        queueNumber: t.queueNumber || "",
+        note: t.note || "",
+        items: items
+      });
+    }
+  });
+  return result;
+}
+
+function getActivePosCartSnapshot() {
+  const candidates = [
+    typeof cart !== "undefined" ? cart : null,
+    typeof currentCart !== "undefined" ? currentCart : null,
+    typeof posCart !== "undefined" ? posCart : null,
+    typeof orderCart !== "undefined" ? orderCart : null,
+    (typeof db !== "undefined" && db) ? db.cart : null
+  ];
+  let activeItems = [];
+  for (const c of candidates) {
+    const normalized = normalizeItemListSafe(c);
+    if (normalized.length > 0) {
+      activeItems = normalized;
+      break;
+    }
   }
 
-  // 2. Jika keranjang kosong, tampilkan daftar meja aktif atau transaksi terakhir
-  const tablesArr = Array.isArray(db.tables) ? db.tables : Object.values(db.tables || {});
-  const occupied = tablesArr.filter(t => t && t.status === "occupied" && Array.isArray(t.items) && t.items.length > 0);
-  const recentSales = Array.isArray(db.sales) ? db.sales.slice(0, 5) : [];
+  let tableNum = 0;
+  const tableVars = [
+    typeof activeTableNumber !== "undefined" ? activeTableNumber : null,
+    typeof selectedTable !== "undefined" ? selectedTable : null,
+    typeof currentTable !== "undefined" ? currentTable : null,
+    typeof recalledTable !== "undefined" ? recalledTable : null
+  ];
+  for (const tv of tableVars) {
+    if (tv !== null && tv !== undefined && tv !== "" && Number(tv) !== 0) {
+      tableNum = tv;
+      break;
+    }
+  }
+  if (!tableNum) {
+    const selEls = document.querySelectorAll("#pos select, #posTableSelect, #tableSelect, #cartTableSelect");
+    selEls.forEach((el) => {
+      if (!tableNum && el && el.value && el.value !== "0" && el.value !== "KASIR") {
+        const optText = el.options?.[el.selectedIndex]?.text || "";
+        if (/meja/i.test(optText) || /^\d+$/.test(String(el.value))) {
+          tableNum = el.value;
+        }
+      }
+    });
+  }
+
+  const noteEl = document.getElementById("orderNote") || document.getElementById("posNote") || document.getElementById("cartNote");
+  return {
+    items: activeItems,
+    table: tableNum || 0,
+    note: noteEl ? noteEl.value.trim() : ""
+  };
+}
+
+function openManualKitchenPrintModal() {
+  const activeCart = getActivePosCartSnapshot();
+  const occupied = getNormalizedOccupiedTables(typeof db !== "undefined" ? db.tables : null);
+  const recentSales = (typeof db !== "undefined" && Array.isArray(db.sales)) ? db.sales.slice(0, 5) : [];
 
   let modal = document.getElementById("manualKitchenTicketModal");
   if (!modal) {
@@ -7518,43 +7589,100 @@ function openManualKitchenPrintModal() {
     document.body.appendChild(modal);
   }
 
+  const cartLocLabel = (Number(activeCart.table) === 0 || activeCart.table === "KASIR")
+    ? "Keranjang Kasir / Bungkus"
+    : `Meja ${String(activeCart.table).padStart(2, "0")} (Aktif di Kasir)`;
+
   modal.innerHTML = `
-    <div class="modal-card" style="max-width:420px;width:94%;">
+    <div class="modal-card" style="max-width:430px;width:94%;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;">🍳 Cetak Tiket Dapur Manual</h3>
+        <h3 style="margin:0;">🍳 Cetak Tiket Dapur</h3>
         <button type="button" onclick="document.getElementById('manualKitchenTicketModal').classList.add('hidden')" class="outline" style="padding:4px 10px;">✕</button>
       </div>
-      <p style="font-size:12.5px;color:#64748b;margin:0 0 10px;">Pilih meja aktif atau transaksi terakhir untuk mencetak tiket dapur ringkas:</p>
-      <div style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;">
-        ${occupied.map(t => `
-          <button type="button" class="outline" style="text-align:left;padding:10px;border-radius:10px;" onclick='printManualTableKds(${JSON.stringify(t.number)})'>
-            <b>Meja ${String(t.number).padStart(2, "0")}</b> · ${t.items.length} item (${t.items.map(i => `${i.qty}x ${i.name}`).join(", ").slice(0, 42)})
+      <div style="display:flex;flex-direction:column;gap:8px;max-height:370px;overflow-y:auto;">
+        ${activeCart.items.length > 0 ? `
+          <div style="font-size:11.5px;font-weight:800;color:#059669;text-transform:uppercase;margin-top:2px;">Pesanan Aktif di Layar Kasir</div>
+          <button type="button" onclick="printActiveCartKds()" style="text-align:left;padding:11px 12px;border-radius:10px;background:#059669;color:#fff;border:none;cursor:pointer;">
+            <div style="font-weight:800;font-size:13.5px;">🖨️ Cetak Tiket — ${cartLocLabel}</div>
+            <div style="font-size:12px;opacity:0.95;margin-top:2px;">${activeCart.items.reduce((s, i) => s + i.qty, 0)} item (${activeCart.items.map(i => `${i.qty}x ${i.name}`).join(", ").slice(0, 46)})</div>
           </button>
-        `).join("")}
-        ${recentSales.map((s, idx) => `
-          <button type="button" class="outline" style="text-align:left;padding:10px;border-radius:10px;" onclick="printManualRecentSaleKds(${idx})">
-            <b>${(Number(s.table) === 0 || s.table === "KASIR") ? "Bungkus/Kasir" : "Meja " + String(s.table).padStart(2, "0")}</b> (${s.id}) · ${(s.items || []).map(i => `${i.qty}x ${i.name}`).join(", ").slice(0, 36)}
-          </button>
-        `).join("")}
-        ${(!occupied.length && !recentSales.length) ? `<div style="text-align:center;color:#94a3b8;padding:16px;">Belum ada pesanan di keranjang, meja aktif, maupun transaksi terbaru.</div>` : ""}
+        ` : ""}
+
+        ${occupied.length > 0 ? `
+          <div style="font-size:11.5px;font-weight:800;color:#0284c7;text-transform:uppercase;margin-top:6px;">Meja Aktif / Terisi (${occupied.length})</div>
+          ${occupied.map(t => `
+            <div style="border:1.5px solid #bae6fd;background:#f0f9ff;border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div style="min-width:0;">
+                <div style="font-weight:800;color:#0f172a;font-size:13px;">Meja ${String(t.number).padStart(2, "0")} · ${t.items.reduce((s, i) => s + i.qty, 0)} item</div>
+                <div style="font-size:11.5px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.items.map(i => `${i.qty}x ${i.name}`).join(", ")}</div>
+              </div>
+              <div style="display:flex;gap:5px;flex-shrink:0;">
+                <button type="button" onclick="printManualTableKds('${String(t.number)}')" style="background:#0284c7;color:#fff;border:none;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;">🖨️ Cetak</button>
+                <button type="button" onclick="syncManualTableToKds('${String(t.number)}')" class="outline" style="border-radius:8px;padding:7px 9px;font-size:12px;font-weight:700;cursor:pointer;" title="Kirim ke Layar Dapur">🖥️ KDS</button>
+              </div>
+            </div>
+          `).join("")}
+        ` : ""}
+
+        ${recentSales.length > 0 ? `
+          <div style="font-size:11.5px;font-weight:800;color:#64748b;text-transform:uppercase;margin-top:6px;">Transaksi Selesai Terakhir</div>
+          ${recentSales.map((s, idx) => `
+            <button type="button" class="outline" style="text-align:left;padding:9px 10px;border-radius:10px;" onclick="printManualRecentSaleKds(${idx})">
+              <b>${(Number(s.table) === 0 || s.table === "KASIR") ? "Bungkus/Kasir" : "Meja " + String(s.table).padStart(2, "0")}</b> (${s.id}) · ${normalizeItemListSafe(s.items).map(i => `${i.qty}x ${i.name}`).join(", ").slice(0, 36)}
+            </button>
+          `).join("")}
+        ` : ""}
+
+        ${(!activeCart.items.length && !occupied.length && !recentSales.length) ? `<div style="text-align:center;color:#94a3b8;padding:16px;">Belum ada pesanan di keranjang, meja aktif, maupun transaksi terbaru.</div>` : ""}
       </div>
     </div>
   `;
   modal.classList.remove("hidden");
 }
 
+window.printActiveCartKds = function() {
+  const activeCart = getActivePosCartSnapshot();
+  if (!activeCart.items.length) return;
+  document.getElementById("manualKitchenTicketModal")?.classList.add("hidden");
+  printStandaloneKitchenTicket({
+    table: activeCart.table,
+    items: activeCart.items,
+    note: activeCart.note,
+    isAddon: false,
+    time: new Date().toISOString()
+  });
+};
+
 window.printManualTableKds = function(tableNum) {
-  const tablesArr = Array.isArray(db.tables) ? db.tables : Object.values(db.tables || {});
-  const t = tablesArr.find(x => String(x.number) === String(tableNum));
-  if (!t || !t.items) return;
+  const occupied = getNormalizedOccupiedTables(typeof db !== "undefined" ? db.tables : null);
+  const t = occupied.find(x => String(x.number) === String(tableNum));
+  if (!t || !t.items.length) return;
   document.getElementById("manualKitchenTicketModal")?.classList.add("hidden");
   printStandaloneKitchenTicket({
     table: t.number,
+    queueNumber: t.queueNumber || "",
     items: t.items,
     note: t.note || "",
     isAddon: false,
     time: new Date().toISOString()
   });
+};
+
+window.syncManualTableToKds = async function(tableNum) {
+  const occupied = getNormalizedOccupiedTables(typeof db !== "undefined" ? db.tables : null);
+  const t = occupied.find(x => String(x.number) === String(tableNum));
+  if (!t || !t.items.length) return;
+  await pushOrderToKitchenQueue({
+    sourceKey: `MANUAL_TBL_${t.number}_${Date.now()}`,
+    table: t.number,
+    queueNumber: t.queueNumber || "",
+    items: t.items,
+    note: t.note || "",
+    isAddon: false
+  });
+  if (typeof showToast === "function") {
+    showToast(`🖥️ Pesanan Meja ${String(t.number).padStart(2, "0")} dikirim ke Layar Dapur (KDS)!`);
+  }
 };
 
 window.printManualRecentSaleKds = function(idx) {
@@ -7564,7 +7692,7 @@ window.printManualRecentSaleKds = function(idx) {
   printStandaloneKitchenTicket({
     table: s.table,
     queueNumber: s.queueNumber || "",
-    items: s.items || [],
+    items: normalizeItemListSafe(s.items),
     note: s.note || "",
     isAddon: false,
     time: s.time
@@ -7605,31 +7733,43 @@ function initKitchenBridgeAndControls(tenantId) {
   if (!isFirebaseConnected || !fbDb) return;
 
   // 2. Pantau Perubahan Pesanan Meja (Mode Pascabayar / QR Meja) -> Kirim ke KDS & Cetak Tiket Tambahan jika ON
+  const kdsSigStorageKey = `samakita_kds_pushed_sig_${tenantId}`;
+  let pushedSigMap = {};
+  try {
+    pushedSigMap = JSON.parse(localStorage.getItem(kdsSigStorageKey) || "{}");
+  } catch (e) {
+    pushedSigMap = {};
+  }
   let isInitialTablesLoad = true;
   const knownTableQtyMap = {};
 
   attachTenantListener(`tenants/${tenantId}/tables`, "value", (snap) => {
     const val = snap.val();
-    const list = Array.isArray(val) ? val : Object.values(val || {});
+    const occupiedList = getNormalizedOccupiedTables(val);
+    const activeTableKeys = new Set();
 
-    list.forEach((tbl) => {
-      if (!tbl || tbl.number === undefined) return;
+    occupiedList.forEach((tbl) => {
       const tKey = String(tbl.number);
-      const items = (tbl.status === "occupied" && Array.isArray(tbl.items)) ? tbl.items : [];
+      activeTableKeys.add(tKey);
 
       const currentQtyByItem = {};
-      items.forEach((it) => {
+      tbl.items.forEach((it) => {
         const k = `${it.id || it.name}::${it.name}`;
         currentQtyByItem[k] = (currentQtyByItem[k] || 0) + Number(it.qty || 1);
       });
 
-      if (isInitialTablesLoad) {
+      const currentSig = Object.keys(currentQtyByItem)
+        .sort()
+        .map(k => `${k}=${currentQtyByItem[k]}`)
+        .join("|");
+
+      if (pushedSigMap[tKey] === currentSig) {
         knownTableQtyMap[tKey] = currentQtyByItem;
         return;
       }
 
       const prevMap = knownTableQtyMap[tKey] || {};
-      const hadPreviousItems = Object.keys(prevMap).length > 0;
+      const hadPreviousItems = Object.keys(prevMap).length > 0 || Boolean(pushedSigMap[tKey]);
       const deltaItems = [];
 
       Object.keys(currentQtyByItem).forEach((k) => {
@@ -7640,24 +7780,26 @@ function initKitchenBridgeAndControls(tenantId) {
         }
       });
 
+      const itemsToSend = deltaItems.length > 0 ? deltaItems : tbl.items;
       knownTableQtyMap[tKey] = currentQtyByItem;
+      pushedSigMap[tKey] = currentSig;
+      try { localStorage.setItem(kdsSigStorageKey, JSON.stringify(pushedSigMap)); } catch (e) {}
 
-      if (deltaItems.length > 0) {
+      if (itemsToSend.length > 0) {
         pushOrderToKitchenQueue({
           sourceKey: `TBL_${tKey}_${Date.now()}`,
           table: tbl.number,
           queueNumber: tbl.queueNumber || "",
-          items: deltaItems,
+          items: itemsToSend,
           note: tbl.note || "",
-          isAddon: hadPreviousItems
+          isAddon: hadPreviousItems && !isInitialTablesLoad
         });
 
-        // Cetak tiket terpisah untuk pascabayar / QR meja jika sakelar Tiket Dapur ON
-        if (isKitchenTicketAutoOn() && db.operationMode !== "prepaid") {
+        if (!isInitialTablesLoad && isKitchenTicketAutoOn() && db.operationMode !== "prepaid") {
           printStandaloneKitchenTicket({
             table: tbl.number,
             queueNumber: tbl.queueNumber || "",
-            items: deltaItems,
+            items: itemsToSend,
             note: tbl.note || "",
             isAddon: hadPreviousItems,
             time: new Date().toISOString()
@@ -7665,6 +7807,19 @@ function initKitchenBridgeAndControls(tenantId) {
         }
       }
     });
+
+    // Bersihkan jejak meja yang sudah kosong/dibayar agar siap untuk tamu berikutnya
+    let sigChanged = false;
+    Object.keys(pushedSigMap).forEach((k) => {
+      if (!activeTableKeys.has(k)) {
+        delete pushedSigMap[k];
+        delete knownTableQtyMap[k];
+        sigChanged = true;
+      }
+    });
+    if (sigChanged) {
+      try { localStorage.setItem(kdsSigStorageKey, JSON.stringify(pushedSigMap)); } catch (e) {}
+    }
 
     isInitialTablesLoad = false;
   });
