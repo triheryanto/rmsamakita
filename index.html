@@ -4517,7 +4517,7 @@ function ensurePrepaidUiControls() {
       </div>
     `;
     const saveBtn = parentCard.querySelector("button");
-    if (saveBtn) parentCard.insertBefore(box, saveBtn);
+    if (saveBtn && saveBtn.parentNode) saveBtn.parentNode.insertBefore(box, saveBtn);
     else parentCard.appendChild(box);
   }
 
@@ -4543,8 +4543,8 @@ function ensurePrepaidUiControls() {
           <input type="checkbox" id="chkAutoClearTableModal" ${db.autoClearTableOnPay !== false ? "checked" : ""} onchange="toggleAutoClearTablePreference(this.checked)" style="width:16px;height:16px;accent-color:#059669;">
           <span>🪑 Auto kosongkan meja setelah pembayaran diterima</span>
         `;
-        if (completeBtn && completeBtn.parentElement) {
-          modalBox.insertBefore(autoRow, completeBtn.parentElement);
+        if (completeBtn && completeBtn.parentElement && completeBtn.parentElement.parentNode) {
+          completeBtn.parentElement.parentNode.insertBefore(autoRow, completeBtn.parentElement);
         } else {
           modalBox.appendChild(autoRow);
         }
