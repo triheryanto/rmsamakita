@@ -1443,7 +1443,7 @@
   <div id="receipt-print"></div>
   <div id="qr-batch-print-area"></div>
   <div id="qr-hidden-generator" style="display:none;"></div>
-  <script>
+<script>
 // =========================================================
 // KONFIGURASI FIREBASE (ISI SESUAI PROYEK FIREBASE ANDA)
 // =========================================================
@@ -2575,7 +2575,7 @@ async function redeemTenantVoucher(inputId) {
 
   attachBillListener();
 })();
-    // =========================================================
+// =========================================================
 // MODE 4: WORKSPACE TENANT RESTO (ISOLASI DATA & REALTIME SYNC)
 // =========================================================
 let activeStaffChatTableId = null;
@@ -2891,10 +2891,9 @@ function enterTenantWorkspace(tenantId) {
 }
 
 // =========================================================
-// TAMPILAN MOBILE APP: BOTTOM TAB BAR & LAYOUT FIT LAYAR HP
+// TAMPILAN MOBILE APP: BOTTOM TAB BAR & LAYOUT VERTIKAL PAS LAYAR
 // =========================================================
 function initMobileBottomTabBar() {
-  // 1. Suntikkan CSS khusus Mobile (<= 820px) tanpa mengubah tampilan Web Desktop
   if (!document.getElementById("mobileBottomTabBarStyle")) {
     const styleEl = document.createElement("style");
     styleEl.id = "mobileBottomTabBarStyle";
@@ -2938,49 +2937,44 @@ function initMobileBottomTabBar() {
           max-width: 100% !important;
           min-width: 0 !important;
           overflow-x: hidden !important;
-          padding: 10px 10px 16px 10px !important;
+          padding: 10px 10px 18px 10px !important;
         }
         .card {
           width: 100% !important;
           max-width: 100% !important;
           min-width: 0 !important;
           overflow-x: hidden !important;
-          padding: 12px !important;
-          margin-bottom: 12px !important;
+          padding: 11px !important;
+          margin-bottom: 10px !important;
         }
-        .card > div, .page > div {
+
+        /* Paksa seluruh container multi-kolom di Menu, Laporan, Akun, Log, Profil turun vertikal ke bawah */
+        #menu > div,
+        #reports > div,
+        #users > div,
+        #logs > div,
+        #settings > div,
+        #menu .card > div,
+        #reports .card > div,
+        #users .card > div,
+        #logs .card > div,
+        .grid-2, .grid-3, .grid-4,
+        #addUserFormBox,
+        .filter-bar, .report-filters, .fin-filters {
+          grid-template-columns: 1fr !important;
           max-width: 100% !important;
           min-width: 0 !important;
         }
-        /* Grid Kartu Ringkasan (Laporan & Analisa) agar muat 2 kolom pas di HP */
-        .stats, #reportCards, #candleSummaryCards {
-          display: grid !important;
-          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-          gap: 8px !important;
-          width: 100% !important;
-        }
-        .stats .stat, #reportCards .stat, #candleSummaryCards .stat {
-          padding: 9px 10px !important;
-          min-width: 0 !important;
-          overflow: hidden !important;
-          word-break: break-word !important;
-        }
-        .stats .stat small, #reportCards .stat small, #candleSummaryCards .stat small {
-          font-size: 10.5px !important;
-          display: block !important;
-          line-height: 1.25 !important;
-        }
-        .stats .stat b, #reportCards .stat b, #candleSummaryCards .stat b {
-          font-size: 13px !important;
-          line-height: 1.25 !important;
-        }
-        /* Formulir, Filter Laporan & Grid Multi-Kolom jadi 1 kolom penuh di HP */
-        .grid-2, .grid-3, .grid-4,
-        #addUserFormBox, .filter-bar, .report-filters, .fin-filters {
-          display: grid !important;
-          grid-template-columns: 1fr !important;
-          gap: 8px !important;
-          width: 100% !important;
+        #menu .card > div[style*="display:flex"],
+        #menu .card > div[style*="display: flex"],
+        #reports .card > div[style*="display:flex"],
+        #reports .card > div[style*="display: flex"],
+        #users .card > div[style*="display:flex"],
+        #users .card > div[style*="display: flex"],
+        #logs .card > div[style*="display:flex"],
+        #logs .card > div[style*="display: flex"] {
+          flex-wrap: wrap !important;
+          gap: 6px !important;
         }
         .page input, .page select, .page textarea,
         .card input, .card select, .card textarea {
@@ -2989,65 +2983,249 @@ function initMobileBottomTabBar() {
           min-width: 0 !important;
           font-size: 13px !important;
         }
-        .card-head, .section-head, .toolbar, .row-between {
-          flex-wrap: wrap !important;
-          gap: 8px !important;
+
+        /* Ringkasan Statistik (Laporan & Analisa): 2 kolom kompak */
+        .stats, #reportCards, #candleSummaryCards {
+          display: grid !important;
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          gap: 7px !important;
+          width: 100% !important;
         }
-        /* Isolasi Scroll Horizontal Khusus di Dalam Pembungkus Tabel */
+        .stats .stat, #reportCards .stat, #candleSummaryCards .stat {
+          padding: 8px 9px !important;
+          min-width: 0 !important;
+          word-break: break-word !important;
+        }
+        .stats .stat small, #reportCards .stat small, #candleSummaryCards .stat small {
+          font-size: 10px !important;
+          line-height: 1.2 !important;
+        }
+        .stats .stat b, #reportCards .stat b, #candleSummaryCards .stat b {
+          font-size: 12.5px !important;
+          line-height: 1.25 !important;
+        }
+
+        /* 1. TAB MENU: Kompak Pengaturan QRIS agar tidak makan tempat */
+        #qrisPreviewContainer {
+          max-width: 115px !important;
+          margin: 0 auto 6px auto !important;
+          padding: 4px !important;
+        }
+        #qrisPreviewContainer img,
+        #currentQrisPreview {
+          max-width: 105px !important;
+          max-height: 105px !important;
+          width: auto !important;
+          height: auto !important;
+          margin: 0 auto !important;
+          display: block !important;
+        }
+        .no-qris-placeholder {
+          padding: 10px 6px !important;
+          font-size: 11px !important;
+        }
+        #qrisDynamicStatusBadge .qris-dyn-badge {
+          font-size: 10.5px !important;
+          padding: 4px 7px !important;
+          display: block !important;
+          line-height: 1.3 !important;
+        }
+        #menu button {
+          padding: 6px 9px !important;
+          font-size: 11.5px !important;
+          min-height: 32px !important;
+        }
+
+        /* KONVERSI SEMUA TABEL DATA MENJADI SUSUNAN VERTIKAL KE BAWAH (TANPA LEBAR KE KANAN) */
         #menuTable,
         #paymentBreakdownTable,
         #itemRevenueTable,
         #salesTable,
         #userTableWrap,
-        #activityLogTable,
-        .table-wrap,
-        .table-responsive {
+        #activityLogTable {
           display: block !important;
           width: 100% !important;
           max-width: 100% !important;
-          overflow-x: auto !important;
-          overflow-y: hidden !important;
-          -webkit-overflow-scrolling: touch !important;
-          border: 1px solid #e2e8f0;
-          border-radius: 10px;
+          overflow: visible !important;
+          border: none !important;
         }
-        .data-table {
+        #menuTable .data-table,
+        #paymentBreakdownTable .data-table,
+        #itemRevenueTable .data-table,
+        #salesTable .data-table,
+        #userTableWrap .data-table,
+        #activityLogTable .data-table {
+          display: block !important;
           width: 100% !important;
-          border-collapse: collapse !important;
-          font-size: 11.5px !important;
+          border: none !important;
         }
-        .data-table th, .data-table td {
-          padding: 7px 6px !important;
-          font-size: 11.5px !important;
-          vertical-align: middle !important;
+        #menuTable .data-table thead,
+        #paymentBreakdownTable .data-table thead,
+        #itemRevenueTable .data-table thead,
+        #salesTable .data-table thead,
+        #userTableWrap .data-table thead,
+        #activityLogTable .data-table thead {
+          display: none !important;
         }
-        .data-table th {
-          white-space: nowrap !important;
+        #menuTable .data-table tbody,
+        #paymentBreakdownTable .data-table tbody,
+        #itemRevenueTable .data-table tbody,
+        #salesTable .data-table tbody,
+        #userTableWrap .data-table tbody,
+        #activityLogTable .data-table tbody {
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 7px !important;
+          width: 100% !important;
+        }
+        #menuTable .data-table tr,
+        #paymentBreakdownTable .data-table tr,
+        #itemRevenueTable .data-table tr,
+        #salesTable .data-table tr,
+        #userTableWrap .data-table tr,
+        #activityLogTable .data-table tr {
+          display: block !important;
+          width: 100% !important;
+          background: #ffffff !important;
+          border: 1px solid #e2e8f0 !important;
+          border-radius: 10px !important;
+          padding: 7px 9px !important;
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+        }
+        #menuTable .data-table td,
+        #paymentBreakdownTable .data-table td,
+        #itemRevenueTable .data-table td,
+        #salesTable .data-table td,
+        #userTableWrap .data-table td,
+        #activityLogTable .data-table td {
+          display: flex !important;
+          justify-content: space-between !important;
+          align-items: center !important;
+          gap: 8px !important;
+          width: 100% !important;
+          padding: 3px 0 !important;
+          border: none !important;
+          border-bottom: 1px dashed #f1f5f9 !important;
+          font-size: 12px !important;
+          line-height: 1.3 !important;
+          text-align: right !important;
+          word-break: break-word !important;
+        }
+        #menuTable .data-table td:last-child,
+        #paymentBreakdownTable .data-table td:last-child,
+        #itemRevenueTable .data-table td:last-child,
+        #salesTable .data-table td:last-child,
+        #userTableWrap .data-table td:last-child,
+        #activityLogTable .data-table td:last-child {
+          border-bottom: none !important;
+          padding-bottom: 0 !important;
+        }
+        .data-table td[data-label]::before {
+          content: attr(data-label);
           font-size: 11px !important;
+          font-weight: 600 !important;
+          color: #64748b !important;
+          text-align: left !important;
+          flex-shrink: 0 !important;
         }
-        /* Rapikan tombol aksi pada tab Menu, Laporan, Akun agar tidak memanjang ke samping */
-        .data-table .btn-group {
+        .data-table td[colspan] {
+          justify-content: center !important;
+          text-align: center !important;
+        }
+        .data-table td[colspan]::before {
+          display: none !important;
+        }
+
+        /* KHUSUS TAB MENU: Baris kompak sesuai isi (tidak lebar/tinggi berlebihan) */
+        #menuTable .data-table tr {
+          padding: 7px 9px !important;
+        }
+        #menuTable .data-table td.m-menu-title-cell {
+          justify-content: flex-start !important;
+          text-align: left !important;
+          font-size: 12.5px !important;
+          padding-bottom: 4px !important;
+          border-bottom: 1px solid #f1f5f9 !important;
+        }
+        #menuTable .data-table td.m-menu-title-cell::before {
+          display: none !important;
+        }
+        #menuTable .data-table td.m-menu-actions-cell {
+          justify-content: flex-start !important;
+          padding-top: 5px !important;
+        }
+        #menuTable .data-table td.m-menu-actions-cell::before {
+          display: none !important;
+        }
+        #menuTable .btn-group {
           display: flex !important;
           flex-wrap: wrap !important;
           gap: 4px !important;
-          min-width: 110px;
+          width: 100% !important;
         }
-        .data-table .btn-group button,
-        .data-table button {
+        #menuTable .btn-group button {
           padding: 4px 7px !important;
           font-size: 11px !important;
-          min-height: 28px !important;
-          white-space: nowrap !important;
+          min-height: 27px !important;
         }
-        #activityLogTable td {
-          min-width: 0 !important;
-          max-width: 190px !important;
-          word-break: break-word !important;
+
+        /* KHUSUS TAB LOG: Baris ramping & padat sesuai isi teks */
+        #activityLogTable .data-table tbody {
+          gap: 5px !important;
         }
+        #activityLogTable .data-table tr {
+          padding: 6px 8px !important;
+        }
+        #activityLogTable .data-table td {
+          padding: 2px 0 !important;
+          font-size: 11.5px !important;
+          line-height: 1.25 !important;
+        }
+        #activityLogTable .data-table td.m-log-head-cell {
+          justify-content: space-between !important;
+          text-align: left !important;
+          border-bottom: 1px solid #f1f5f9 !important;
+          padding-bottom: 3px !important;
+        }
+        #activityLogTable .data-table td.m-log-head-cell::before {
+          display: none !important;
+        }
+        #activityLogTable .data-table td.m-log-detail-cell {
+          justify-content: flex-start !important;
+          text-align: left !important;
+          color: #475569 !important;
+          padding-top: 3px !important;
+        }
+        #activityLogTable .data-table td.m-log-detail-cell::before {
+          display: none !important;
+        }
+
+        /* KHUSUS TAB PROFIL (#settings): Posisi kartu & tabel rata tengah rapi */
+        #settings {
+          display: flex !important;
+          flex-direction: column !important;
+          align-items: center !important;
+        }
+        #settings .card {
+          margin-left: auto !important;
+          margin-right: auto !important;
+          width: 100% !important;
+          max-width: 520px !important;
+        }
+        #settings table {
+          margin-left: auto !important;
+          margin-right: auto !important;
+          width: 100% !important;
+        }
+        #settings th, #settings td {
+          text-align: center !important;
+        }
+
         #mobileCartFab {
           bottom: 68px !important;
           z-index: 940 !important;
         }
+
         /* Bottom Tab Bar Kompak Mobile */
         #mobileBottomNavBar {
           display: flex !important;
@@ -3075,8 +3253,8 @@ function initMobileBottomTabBar() {
         }
         .m-tab-btn {
           position: relative;
-          flex: 1 0 46px;
-          min-width: 46px;
+          flex: 1 0 44px;
+          min-width: 44px;
           max-width: 84px;
           display: flex;
           flex-direction: column;
@@ -3136,7 +3314,7 @@ function initMobileBottomTabBar() {
     document.head.appendChild(styleEl);
   }
 
-  // 2. Pastikan tombol Keluar tetap tersedia di mobileTopbar jika sidebar disembunyikan
+  // Pastikan tombol Keluar tetap tersedia di mobileTopbar jika sidebar disembunyikan
   const topbar = document.getElementById("mobileTopbar");
   if (topbar && !topbar.querySelector('[onclick*="logout"]') && !document.getElementById("mobileTopbarLogoutBtn")) {
     const logoutBtn = document.createElement("button");
@@ -3150,7 +3328,7 @@ function initMobileBottomTabBar() {
     topbar.appendChild(logoutBtn);
   }
 
-  // 3. Bangun Bottom Tab Bar dari daftar menu .nav yang ada
+  // Bangun Bottom Tab Bar dari daftar menu .nav yang ada
   let bar = document.getElementById("mobileBottomNavBar");
   if (!bar) {
     bar = document.createElement("nav");
@@ -3243,7 +3421,6 @@ function save(skipCloud = false) {
     const cleanProducts = db.products || [];
     const opMode = db.operationMode || "postpaid";
 
-    // Sesuai rules firebase.txt: Admin dapat menulis seluruh node tenant
     if (currentUser && currentUser.role === "admin") {
       fbDb.ref(baseTenantPath).update({
         profile: cleanProfile,
@@ -3258,7 +3435,6 @@ function save(skipCloud = false) {
       }).catch(err => console.error("Firebase save tenant error:", err));
     }
 
-    // Sesuai rules firebase.txt: Admin & Kasir dapat memperbarui public_menu secara realtime ke layar pelanggan
     fbDb.ref(`${baseTenantPath}/public_menu`).set({
       profile: cleanProfile,
       operationMode: opMode,
@@ -3815,11 +3991,11 @@ function renderUsers() {
           const isAct = u.active !== false;
           return `
             <tr>
-              <td><b>${u.name}</b></td>
-              <td><code>${u.email}</code></td>
-              <td><span class="badge-role ${u.role === "admin" ? "role-admin" : "role-cashier"}">${u.role === "admin" ? "ADMIN RESTO" : "KASIR"}</span></td>
-              <td><span style="color:${isAct ? "#059669" : "#dc2626"};font-weight:700;">${isAct ? "● Aktif" : "● Nonaktif"}</span></td>
-              <td>
+              <td data-label="Nama Staff"><b>${u.name}</b></td>
+              <td data-label="Email Login"><code>${u.email}</code></td>
+              <td data-label="Hak Akses"><span class="badge-role ${u.role === "admin" ? "role-admin" : "role-cashier"}">${u.role === "admin" ? "ADMIN RESTO" : "KASIR"}</span></td>
+              <td data-label="Status"><span style="color:${isAct ? "#059669" : "#dc2626"};font-weight:700;">${isAct ? "● Aktif" : "● Nonaktif"}</span></td>
+              <td data-label="Aksi">
                 ${isAdmin && u.role !== "admin"
                   ? `<button class="outline" style="min-height:30px;padding:4px 10px;font-size:12px;" onclick="toggleCashierActiveStatus('${u.uid}')">${isAct ? "Nonaktifkan" : "Aktifkan"}</button>`
                   : `<small style="color:#94a3b8;">-</small>`}
@@ -4736,20 +4912,20 @@ function renderMenu() {
           const isAvail = p.available !== false && Number(p.stock || 0) > 0;
           return `
             <tr>
-              <td>
+              <td class="m-menu-title-cell">
                 ${p.image ? `<img src="${p.image}" alt="${p.name}" class="menu-mini-img">` : `${p.emoji || "🍽️"} `}
                 <b>${p.name}</b>
               </td>
-              <td>${p.cat}</td>
-              <td>${rp(p.price)}</td>
-              <td><b>${p.stock}</b></td>
-              <td>
+              <td data-label="Kategori">${p.cat}</td>
+              <td data-label="Harga"><b>${rp(p.price)}</b></td>
+              <td data-label="Stok"><b>${p.stock}</b></td>
+              <td data-label="Status Meja">
                 <span class="badge-role ${isAvail ? "role-admin" : "danger"}">${isAvail ? "TERSEDIA" : "HABIS / KOSONG"}</span>
               </td>
-              <td>
+              <td class="m-menu-actions-cell">
                 <div class="btn-group">
                   <button style="background:${isAvail ? "#fef2f2" : "#ecfdf5"};color:${isAvail ? "#dc2626" : "#059669"};border-color:${isAvail ? "#fca5a5" : "#6ee7b7"};" onclick="toggleProductAvailability(${p.id})">
-                    ${isAvail ? "🚫 Tandai Habis" : "✅ Aktifkan"}
+                    ${isAvail ? "🚫 Habis" : "✅ Aktif"}
                   </button>
                   <button onclick="adminGuard(() => editProductImage(${p.id}))">🖼️ Foto</button>
                   <button onclick="adminGuard(() => editProduct(${p.id}))">✏️ Harga</button>
@@ -5594,7 +5770,15 @@ function renderReports() {
     <table class="data-table">
       <thead><tr><th>Metode</th><th>Trx</th><th>Subtotal</th><th>Pajak</th><th>Total</th></tr></thead>
       <tbody>
-        ${stats.methodRows.map(m => `<tr><td><span class="badge-method">${m.method}</span></td><td>${m.count}</td><td>${rp(m.subtotal)}</td><td>${rp(m.tax)}</td><td><b>${rp(m.total)}</b></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Belum ada data</td></tr>`}
+        ${stats.methodRows.map(m => `
+          <tr>
+            <td data-label="Metode"><span class="badge-method">${m.method}</span></td>
+            <td data-label="Jumlah Trx">${m.count}</td>
+            <td data-label="Subtotal">${rp(m.subtotal)}</td>
+            <td data-label="Pajak">${rp(m.tax)}</td>
+            <td data-label="Total"><b>${rp(m.total)}</b></td>
+          </tr>
+        `).join("") || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Belum ada data</td></tr>`}
       </tbody>
     </table>
   `;
@@ -5603,7 +5787,13 @@ function renderReports() {
     <table class="data-table">
       <thead><tr><th>Nama Menu</th><th>Terjual</th><th>Pendapatan</th></tr></thead>
       <tbody>
-        ${stats.itemRows.map(it => `<tr><td><b>${it.name}</b></td><td>${it.qty} porsi</td><td>${rp(it.revenue)}</td></tr>`).join("") || `<tr><td colspan="3" style="text-align:center;color:#94a3b8;">Belum ada data</td></tr>`}
+        ${stats.itemRows.map(it => `
+          <tr>
+            <td data-label="Nama Menu"><b>${it.name}</b></td>
+            <td data-label="Terjual">${it.qty} porsi</td>
+            <td data-label="Pendapatan"><b>${rp(it.revenue)}</b></td>
+          </tr>
+        `).join("") || `<tr><td colspan="3" style="text-align:center;color:#94a3b8;">Belum ada data</td></tr>`}
       </tbody>
     </table>
   `;
@@ -5615,17 +5805,17 @@ function renderReports() {
       <tbody>
         ${filteredSales.slice().reverse().map(s => `
           <tr>
-            <td><small><b>${s.id}</b></small></td>
-            <td>${formatDateDDMMYY(s.time)}</td>
-            <td>${Number(s.table) === 0 ? "Counter" : `Meja ${String(s.table).padStart(2, "0")}`}</td>
-            <td>${s.kasir || "-"}</td>
-            <td><small>${(s.items || []).map(i => `${i.name} (${i.qty})`).join(", ")}</small></td>
-            <td><span class="badge-method">${s.method}</span></td>
-            <td><b>${rp(s.total)}</b></td>
-            <td>
+            <td data-label="No. Struk"><small><b>${s.id}</b></small></td>
+            <td data-label="Tanggal">${formatDateDDMMYY(s.time)}</td>
+            <td data-label="Lokasi">${Number(s.table) === 0 ? "Counter" : `Meja ${String(s.table).padStart(2, "0")}`}</td>
+            <td data-label="Kasir">${s.kasir || "-"}</td>
+            <td data-label="Menu"><small>${(s.items || []).map(i => `${i.name} (${i.qty})`).join(", ")}</small></td>
+            <td data-label="Metode"><span class="badge-method">${s.method}</span></td>
+            <td data-label="Total"><b style="color:#059669;">${rp(s.total)}</b></td>
+            <td data-label="Aksi">
               <div class="btn-group">
-                <button onclick="openReprintModal('${s.id}')">🖨️</button>
-                <button style="color:#dc2626;" onclick="adminGuard(() => deleteSingleTransaction('${s.id}'))">🗑️</button>
+                <button onclick="openReprintModal('${s.id}')">🖨️ Struk</button>
+                <button style="color:#dc2626;" onclick="adminGuard(() => deleteSingleTransaction('${s.id}'))">🗑️ Hapus</button>
               </div>
             </td>
           </tr>
@@ -5776,11 +5966,14 @@ function renderActivityLogs() {
       <tbody>
         ${filtered.slice().reverse().map(l => `
           <tr>
-            <td>${new Date(l.time).toLocaleString("id-ID")}</td>
-            <td><span class="log-badge ${badgeMap[l.type] || "log-edit"}">${l.type}</span></td>
-            <td><b>${l.actorName}</b></td>
-            <td><b>${l.action}</b></td>
-            <td style="white-space:normal;"><small>${l.detail}</small></td>
+            <td class="m-log-head-cell">
+              <span><span class="log-badge ${badgeMap[l.type] || "log-edit"}">${l.type}</span> <b>${l.action}</b></span>
+              <small style="color:#64748b;">${formatDateDDMMYY(l.time)} ${new Date(l.time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>
+            </td>
+            <td data-label="Kategori" style="display:none;"><span class="log-badge ${badgeMap[l.type] || "log-edit"}">${l.type}</span></td>
+            <td data-label="User"><b>${l.actorName}</b></td>
+            <td data-label="Aktivitas" style="display:none;"><b>${l.action}</b></td>
+            <td class="m-log-detail-cell"><small>${l.detail}</small></td>
           </tr>
         `).join("") || `<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px;">Belum ada log aktivitas.</td></tr>`}
       </tbody>
