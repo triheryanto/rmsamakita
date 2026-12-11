@@ -2733,7 +2733,7 @@ function enterTenantWorkspace(tenantId) {
         if (localTable) localTable.status = "Terisi";
       }
 
-      // A. Cek Tagihan QRIS Prabayar Aktif
+      // A. Cek Tagihan QRIS Aktif (Belum Lunas)
       if (tObj.active_bill && tObj.active_bill.status === "UNPAID") {
         unpaidBillCount++;
       }
@@ -3688,7 +3688,7 @@ function updateUserUI() {
 }
 
 // =========================================================
-// MODE PRABAYAR (KIRIM TAGIHAN QRIS KE MEJA & LAYAR KASIR)
+// MODE PRABAYAR & CETAK BILL QRIS BELUM LUNAS (PASCABAYAR)
 // =========================================================
 function buildCounterDisplayUrl() {
   const baseUrl = window.location.origin + window.location.pathname;
@@ -3731,7 +3731,7 @@ function ensurePrepaidUiControls() {
         <div>
           <label style="font-size:12px;font-weight:600;color:#334155;display:block;margin-bottom:4px;">Alur Pembayaran Restoran</label>
           <select id="setOperationMode" style="width:100%;">
-            <option value="postpaid">Pascabayar (Pesan dulu, bayar di akhir / bisa kirim QRIS ke meja)</option>
+            <option value="postpaid">Pascabayar (Pesan dulu, cetak bill QRIS / bayar di akhir)</option>
             <option value="prepaid">Prabayar / QSR (Bayar QRIS di awal, otomatis dapat nomor antrean)</option>
           </select>
         </div>
@@ -3751,31 +3751,46 @@ function ensurePrepaidUiControls() {
     else parentCard.appendChild(box);
   }
 
+  // Tambahkan tombol Cetak Bill QRIS (Belum Lunas) & Kirim QRIS ke Meja di panel Keranjang Kasir
   const cartTotalEl = document.getElementById("total");
-  if (cartTotalEl && !document.getElementById("btnQuickPushQrisPos")) {
+  if (cartTotalEl && !document.getElementById("btnPrintUnpaidQrisBill")) {
     const cartPanel = cartTotalEl.closest(".cart") || cartTotalEl.parentElement?.parentElement;
     const payBtns = cartPanel ? Array.from(cartPanel.querySelectorAll("button")) : [];
     const mainPayBtn = payBtns.find(b => (b.getAttribute("onclick") || "").includes("openPayment"));
     if (mainPayBtn && mainPayBtn.parentElement) {
-      const pushBtn = document.createElement("button");
-      pushBtn.id = "btnQuickPushQrisPos";
-      pushBtn.type = "button";
-      pushBtn.style.cssText = "background:#0284c7;color:#fff;border:none;font-weight:700;";
-      pushBtn.innerHTML = "📤 Kirim QRIS ke Meja / Pembeli";
-      pushBtn.onclick = () => openSendQrisBillModal();
-      mainPayBtn.parentElement.insertBefore(pushBtn, mainPayBtn.nextSibling);
+      const billBtn = document.createElement("button");
+      billBtn.id = "btnPrintUnpaidQrisBill";
+      billBtn.type = "button";
+      billBtn.style.cssText = "background:#d97706;color:#fff;border:none;font-weight:700;";
+      billBtn.innerHTML = "🧾 Cetak Bill QRIS (Belum Lunas)";
+      billBtn.onclick = () => printUnpaidQrisBillForTable();
+      mainPayBtn.parentElement.insertBefore(billBtn, mainPayBtn.nextSibling);
+
+      if (!document.getElementById("btnQuickPushQrisPos")) {
+        const pushBtn = document.createElement("button");
+        pushBtn.id = "btnQuickPushQrisPos";
+        pushBtn.type = "button";
+        pushBtn.style.cssText = "background:#0284c7;color:#fff;border:none;font-weight:700;";
+        pushBtn.innerHTML = "📤 Kirim QRIS ke Layar Meja / Pembeli";
+        pushBtn.onclick = () => openSendQrisBillModal();
+        billBtn.parentElement.insertBefore(pushBtn, billBtn.nextSibling);
+      }
     }
   }
 
+  // Tambahkan opsi Cetak Bill QRIS (Belum Lunas) di dalam Modal Pembayaran
   const payModal = document.getElementById("paymentModal");
   if (payModal && !document.getElementById("btnPushQrisFromPayModal")) {
     const modalBox = payModal.querySelector(".modal-box") || payModal.firstElementChild;
     if (modalBox) {
       const wrap = document.createElement("div");
-      wrap.style.cssText = "margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;";
+      wrap.style.cssText = "margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:6px;";
       wrap.innerHTML = `
+        <button type="button" id="btnPrintUnpaidQrisFromPayModal" style="width:100%;background:#d97706;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;" onclick="closePayment();printUnpaidQrisBillForTable();">
+          🧾 Cetak Struk Bill QRIS (Belum Lunas — Diantar ke Meja)
+        </button>
         <button type="button" id="btnPushQrisFromPayModal" style="width:100%;background:#0369a1;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;" onclick="closePayment();openSendQrisBillModal();">
-          📤 Kirim Tagihan QRIS ke Meja / Layar Pembeli (Prabayar)
+          📤 Kirim Tagihan QRIS ke Layar HP Meja / Counter
         </button>
       `;
       modalBox.appendChild(wrap);
@@ -3813,6 +3828,102 @@ function getNextDailyQueueNumber() {
   });
   const nextNum = todaySalesCount + activeBillsToday + 1;
   return "#A" + String(nextNum).padStart(2, "0");
+}
+
+// Cetak Struk Tagihan QRIS Sementara (BELUM LUNAS) untuk Diantar ke Meja Pascabayar
+async function printUnpaidQrisBillForTable() {
+  if (!db.cart.length) return alert("Keranjang pesanan masih kosong.");
+  if (!db.qrisImage && !(db.qrisPayload && db.qrisPayload.startsWith("000201"))) {
+    return alert("Kode/Gambar QRIS restoran belum diunggah di menu Menu & Stok!");
+  }
+
+  const targetKey = String(document.getElementById("tableSelect")?.value || "1");
+  const custNote = (document.getElementById("orderNote")?.value || "").trim();
+  const btn = document.getElementById("btnPrintUnpaidQrisBill");
+
+  const subtotal = getCartSubtotal();
+  const tax = getCartTax();
+  const total = getCartTotal();
+  const queueNumber = db.operationMode === "prepaid" ? getNextDailyQueueNumber() : "";
+  const billId = "BILL-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900);
+
+  const dynamicQrisText = (db.qrisPayload && db.qrisPayload.startsWith("000201"))
+    ? buildDynamicQrisString(db.qrisPayload, total)
+    : "";
+
+  let qrDataUrl = db.qrisImage || "";
+  if (dynamicQrisText) {
+    const generated = await generateCustomQrDataUrl(dynamicQrisText, 240);
+    if (generated) qrDataUrl = generated;
+  }
+
+  const billPayload = {
+    id: billId,
+    table: targetKey,
+    queueNumber,
+    status: "UNPAID",
+    billMode: "PRINT_BILL",
+    subtotal,
+    tax,
+    total,
+    customerNote: custNote,
+    dynamicQris: dynamicQrisText,
+    qrisImageUrl: qrDataUrl,
+    items: db.cart.map(x => ({ id: x.id, name: x.name, price: Number(x.price), qty: Number(x.qty) })),
+    sentBy: currentUser ? currentUser.name : "Kasir",
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString()
+  };
+
+  if (btn) { btn.disabled = true; btn.textContent = "Mencetak Bill..."; }
+  try {
+    if (!db.tableOrders) db.tableOrders = {};
+    db.tableOrders[targetKey] = {
+      ...(db.tableOrders[targetKey] || {}),
+      status: "Terisi",
+      active_bill: billPayload
+    };
+
+    if (targetKey !== "KASIR") {
+      const localTable = db.tables.find(x => String(x.id) === String(targetKey));
+      if (localTable) localTable.status = "Terisi";
+      save(false);
+    }
+
+    if (isFirebaseConnected && fbDb && currentTenantId) {
+      const tableRef = fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetKey}`);
+      await tableRef.child("status").set("Terisi");
+      await tableRef.child("active_bill").set(billPayload);
+    }
+
+    const targetLabel = targetKey === "KASIR" ? "Counter Kasir" : `Meja ${String(targetKey).padStart(2, "0")}`;
+    recordActivityLog("MEJA", "Cetak Bill QRIS (Belum Lunas)", `Mencetak bill QRIS ${rp(total)} untuk ${targetLabel} (Menunggu scan pelanggan)`);
+
+    // Cetak struk tagihan BELUM LUNAS dengan QRIS (tanpa notifikasi lunas & tanpa potong stok)
+    await printUnpaidBillReceipt(billPayload);
+
+    db.cart = [];
+    if (document.getElementById("orderNote")) document.getElementById("orderNote").value = "";
+    renderAll();
+
+    showQrisLiveBanner(
+      `🧾 Bill QRIS Dicetak — ${targetLabel} (BELUM LUNAS)`,
+      `Tagihan ${rp(total)} menunggu scan pembayaran pelanggan. Akan otomatis lunas saat notifikasi MacroDroid masuk.`,
+      "order",
+      targetKey
+    );
+  } catch (err) {
+    alert("Gagal mencetak bill QRIS: " + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = "🧾 Cetak Bill QRIS (Belum Lunas)"; }
+  }
+}
+
+async function reprintActiveUnpaidBill(tableKey) {
+  const tKey = String(tableKey);
+  const bill = db.tableOrders?.[tKey]?.active_bill;
+  if (!bill) return alert("Data tagihan belum lunas tidak ditemukan.");
+  await printUnpaidBillReceipt(bill);
 }
 
 function ensureSendQrisBillModal() {
@@ -3925,6 +4036,7 @@ async function confirmSendQrisBillToCustomer() {
     table: targetKey,
     queueNumber,
     status: "UNPAID",
+    billMode: "SCREEN_PUSH",
     subtotal,
     tax,
     total,
@@ -4034,7 +4146,7 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
 
   showQrisLiveBanner(
     `✅ TAGIHAN LUNAS (${bill.queueNumber || locLabel})!`,
-    `${locLabel} · ${payMethodLabel} ${rp(saleData.total)} — Struk dicetak & E-Receipt terkirim ke pembeli.`,
+    `${locLabel} · ${payMethodLabel} ${rp(saleData.total)} — Struk resmi dicetak & tercatat di laporan.`,
     "success"
   );
   playChimeAndSpeak(`Pembayaran ${locLabel} ${bill.queueNumber ? "nomor antrean " + bill.queueNumber.replace("#", "") : ""} sebesar ${Math.round(saleData.total)} rupiah telah lunas.`);
@@ -4046,6 +4158,9 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
 async function cancelActiveTableBill(tableKey) {
   const tKey = String(tableKey);
   if (!confirm("Batalkan tagihan QRIS yang sedang menunggu pembayaran ini?")) return;
+  if (db.tableOrders?.[tKey]) {
+    delete db.tableOrders[tKey].active_bill;
+  }
   if (isFirebaseConnected && fbDb && currentTenantId) {
     await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/active_bill`).remove();
     if (tKey === "KASIR") {
@@ -4053,16 +4168,21 @@ async function cancelActiveTableBill(tableKey) {
     }
   }
   recordActivityLog("MEJA", "Batal Tagihan QRIS", `Membatalkan tagihan QRIS pada ${tKey === "KASIR" ? "Counter Kasir" : "Meja " + tKey.padStart(2, "0")}`);
+  renderTables();
 }
 
 async function clearPaidTableBill(tableKey) {
   const tKey = String(tableKey);
+  if (db.tableOrders?.[tKey]) {
+    delete db.tableOrders[tKey].active_bill;
+  }
   if (isFirebaseConnected && fbDb && currentTenantId) {
     await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tKey}/active_bill`).remove();
     if (tKey === "KASIR") {
       await fbDb.ref(`tenants/${currentTenantId}/table_orders/KASIR`).remove();
     }
   }
+  renderTables();
 }
 
 // =========================================================
@@ -4366,7 +4486,7 @@ async function handleIncomingPaymentWebhook(data, channelType = "qris") {
 
   const receivedAmount = extractAmountFromNotifText(data);
 
-  // PRIORITAS 1: Cek Tagihan QRIS Prabayar (active_bill UNPAID) di seluruh Meja & Counter Kasir
+  // PRIORITAS 1: Cek Tagihan QRIS Belum Lunas (active_bill UNPAID — baik dari Cetak Bill Kertas maupun Layar Meja)
   if (receivedAmount > 0 && db.tableOrders) {
     const matchingBills = [];
     Object.entries(db.tableOrders).forEach(([tKey, tObj]) => {
@@ -4574,20 +4694,22 @@ function renderActiveBillBoxHtml(tKey, bill) {
   if (!bill) return "";
   const itemsList = Array.isArray(bill.items) ? bill.items : Object.values(bill.items || {});
   if (bill.status === "UNPAID") {
+    const isPrintedBill = bill.billMode === "PRINT_BILL";
     return `
-      <div style="background:#eff6ff;border:1.5px solid #3b82f6;border-radius:10px;padding:9px 10px;margin-bottom:8px;">
+      <div style="background:${isPrintedBill ? "#fffbeb" : "#eff6ff"};border:1.5px solid ${isPrintedBill ? "#f59e0b" : "#3b82f6"};border-radius:10px;padding:9px 10px;margin-bottom:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-          <b style="color:#1d4ed8;font-size:12px;">💳 TAGIHAN QRIS TERKIRIM</b>
-          <span class="badge-role" style="background:#dbeafe;color:#1e40af;font-size:10.5px;">${bill.queueNumber || "#A01"}</span>
+          <b style="color:${isPrintedBill ? "#b45309" : "#1d4ed8"};font-size:11.5px;">${isPrintedBill ? "🧾 BILL QRIS DICETAK (BELUM LUNAS)" : "💳 TAGIHAN QRIS TERKIRIM"}</b>
+          ${bill.queueNumber ? `<span class="badge-role" style="background:#dbeafe;color:#1e40af;font-size:10.5px;">${bill.queueNumber}</span>` : ""}
         </div>
         <div style="font-size:11.5px;color:#334155;margin-bottom:4px;">
           ${itemsList.map(i => `${i.name} ×${i.qty}`).join(", ")}
           ${bill.customerNote ? `<br><i style="color:#b45309;">Ket: ${bill.customerNote}</i>` : ""}
         </div>
         <div style="font-weight:800;color:#059669;font-size:13.5px;margin-bottom:6px;">Tagihan: ${rp(bill.total)}</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" style="flex:1;background:#059669;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11.5px;font-weight:700;cursor:pointer;" onclick="settleActiveTableBill('${tKey}', 'QRIS', false)">✅ Lunasi &amp; Cetak</button>
-          <button type="button" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:6px;padding:5px 8px;font-size:11.5px;cursor:pointer;" onclick="cancelActiveTableBill('${tKey}')">✕ Batal</button>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button type="button" style="flex:1;background:#059669;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;" onclick="settleActiveTableBill('${tKey}', 'QRIS', false)">✅ Lunasi</button>
+          <button type="button" style="background:#f59e0b;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;" onclick="reprintActiveUnpaidBill('${tKey}')">🖨️ Cetak Bill</button>
+          <button type="button" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:6px;padding:5px 8px;font-size:11px;cursor:pointer;" onclick="cancelActiveTableBill('${tKey}')">✕</button>
         </div>
       </div>
     `;
@@ -4596,10 +4718,10 @@ function renderActiveBillBoxHtml(tKey, bill) {
     return `
       <div style="background:#ecfdf5;border:1.5px solid #10b981;border-radius:10px;padding:9px 10px;margin-bottom:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <b style="color:#047857;font-size:12px;">✅ LUNAS (${bill.queueNumber || "#A01"})</b>
+          <b style="color:#047857;font-size:12px;">✅ LUNAS ${bill.queueNumber ? `(${bill.queueNumber})` : ""}</b>
           <button type="button" style="background:#059669;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;" onclick="clearPaidTableBill('${tKey}')">Selesai</button>
         </div>
-        <small style="color:#065f46;display:block;margin-top:3px;">Total ${rp(bill.total)} sudah dibayar. E-Receipt tampil di layar pembeli.</small>
+        <small style="color:#065f46;display:block;margin-top:3px;">Total ${rp(bill.total)} sudah dibayar.</small>
       </div>
     `;
   }
@@ -4937,8 +5059,11 @@ async function toggleTable(id) {
   t.status = nextStatus;
   save();
 
-  if (nextStatus === "Kosong" && isFirebaseConnected && fbDb && currentTenantId) {
-    await fbDb.ref(`tenants/${currentTenantId}/table_orders/${id}`).remove();
+  if (nextStatus === "Kosong") {
+    if (db.tableOrders?.[id]) delete db.tableOrders[id];
+    if (isFirebaseConnected && fbDb && currentTenantId) {
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${id}`).remove();
+    }
   }
   renderTables();
 }
@@ -5378,7 +5503,7 @@ function removeQrisImage() {
 }
 
 // =========================================================
-// PEMBAYARAN KASIR & CETAK STRUK THERMAL (RAWBT / BT / USB)
+// PEMBAYARAN KASIR & CETAK STRUK / BILL QRIS (RAWBT / BT / USB)
 // =========================================================
 function changePaperSize(size) { db.paperSize = size === "80" ? "80" : "58"; save(); syncPrintControlsUI(); }
 function onPrintChannelChange(channel) {
@@ -5531,64 +5656,76 @@ async function completePayment(fromWebhook = false) {
   renderAll();
 }
 
-async function buildReceiptHtmlMarkup(sale) {
+async function buildReceiptHtmlMarkup(sale, options = {}) {
+  const isUnpaidBill = options.isUnpaidBill === true;
   const rName = (db.profile?.name || "RESTORAN").toUpperCase();
   const rAddr = db.profile?.address || "";
   const rPhone = db.profile?.phone || "";
   const taxRate = db.profile?.taxPercent !== undefined ? Number(db.profile.taxPercent) : 10;
-  const isQris = sale.method && sale.method.includes("QRIS");
-  const tableDisplay = Number(sale.table) === 0 ? "Counter Kasir" : `Meja ${String(sale.table).padStart(2, "0")}`;
+  const isQris = isUnpaidBill || (sale.method && sale.method.includes("QRIS"));
+  const tableDisplay = (sale.table === "KASIR" || Number(sale.table) === 0)
+    ? "Counter Kasir"
+    : `Meja ${String(sale.table).padStart(2, "0")}`;
 
-  let qrisSrc = db.qrisImage || "";
+  let qrisSrc = sale.qrisImageUrl || db.qrisImage || "";
   const dynQris = sale.dynamicQris || ((isQris && db.qrisPayload && db.qrisPayload.startsWith("000201"))
     ? buildDynamicQrisString(db.qrisPayload, sale.total) : "");
   if (isQris && dynQris) {
-    const dynUrl = await generateCustomQrDataUrl(dynQris, 180);
+    const dynUrl = await generateCustomQrDataUrl(dynQris, 190);
     if (dynUrl) qrisSrc = dynUrl;
   }
+
+  const itemsList = Array.isArray(sale.items) ? sale.items : Object.values(sale.items || {});
+  const displayTime = sale.time || sale.createdAt || new Date().toISOString();
+  const displayKasir = sale.kasir || sale.sentBy || "Kasir";
+  const displayNote = sale.note || sale.customerNote || "";
 
   return `
     <div class="receipt-header">
       <h3>${rName}</h3>
       ${rAddr && rAddr !== "-" ? `<div class="sub">${rAddr}</div>` : ""}
       ${rPhone && rPhone !== "-" ? `<div class="sub">Telp: ${rPhone}</div>` : ""}
+      ${isUnpaidBill ? `<div style="margin-top:5px;padding:3px 6px;border:1.5px solid #000;font-weight:bold;font-size:13px;">TAGIHAN / BILL (BELUM LUNAS)</div>` : ""}
       ${sale.queueNumber ? `<div style="margin-top:4px;font-weight:bold;font-size:15px;">ANTREAN: ${sale.queueNumber}</div>` : ""}
     </div>
     <div class="receipt-divider-double"></div>
     <div class="receipt-meta">
-      <div class="receipt-meta-row"><span>No:</span><b>${sale.id}</b></div>
-      <div class="receipt-meta-row"><span>Tgl:</span><span>${new Date(sale.time).toLocaleString("id-ID")}</span></div>
+      <div class="receipt-meta-row"><span>${isUnpaidBill ? "No Bill:" : "No:"}</span><b>${sale.id}</b></div>
+      <div class="receipt-meta-row"><span>Tgl:</span><span>${new Date(displayTime).toLocaleString("id-ID")}</span></div>
       <div class="receipt-meta-row"><span>Lokasi:</span><span>${tableDisplay}</span></div>
-      <div class="receipt-meta-row"><span>Kasir:</span><span>${sale.kasir}</span></div>
-      <div class="receipt-meta-row"><span>Bayar:</span><b>${sale.method}</b></div>
+      <div class="receipt-meta-row"><span>Kasir:</span><span>${displayKasir}</span></div>
+      <div class="receipt-meta-row"><span>Status:</span><b>${isUnpaidBill ? "BELUM LUNAS (QRIS)" : `LUNAS (${sale.method})`}</b></div>
     </div>
     <div class="receipt-divider"></div>
     <table class="receipt-table">
-      ${sale.items.map(i => `
+      ${itemsList.map(i => `
         <tr><td colspan="2" class="item-name">${i.name}</td></tr>
         <tr><td>${i.qty} x ${rp(i.price)}</td><td class="num">${rp(i.qty * i.price)}</td></tr>
       `).join("")}
     </table>
-    ${sale.note ? `<div class="receipt-note">Catatan: ${sale.note}</div>` : ""}
+    ${displayNote ? `<div class="receipt-note">Catatan: ${displayNote}</div>` : ""}
     <div class="receipt-divider"></div>
     <table class="receipt-table">
       <tr><td>Subtotal</td><td class="num">${rp(sale.subtotal)}</td></tr>
       <tr><td>Pajak (${taxRate}%)</td><td class="num">${rp(sale.tax)}</td></tr>
-      <tr class="receipt-total-row"><td>TOTAL</td><td class="num">${rp(sale.total)}</td></tr>
-      <tr><td>Dibayar</td><td class="num">${rp(sale.paid)}</td></tr>
-      <tr><td>Kembalian</td><td class="num">${rp(sale.change)}</td></tr>
+      <tr class="receipt-total-row"><td>${isUnpaidBill ? "TOTAL TAGIHAN" : "TOTAL"}</td><td class="num">${rp(sale.total)}</td></tr>
+      ${!isUnpaidBill ? `
+        <tr><td>Dibayar</td><td class="num">${rp(sale.paid)}</td></tr>
+        <tr><td>Kembalian</td><td class="num">${rp(sale.change)}</td></tr>
+      ` : ""}
     </table>
     <div class="receipt-divider-double"></div>
     ${(isQris && qrisSrc) ? `
       <div class="receipt-qris">
-        <div><b>Scan QRIS Bayar (${rp(sale.total)}):</b></div>
+        <div><b>${isUnpaidBill ? `Scan QRIS untuk Bayar (${rp(sale.total)}):` : `Scan QRIS (${rp(sale.total)}):`}</b></div>
         <img src="${qrisSrc}" alt="QRIS">
       </div>
       <div class="receipt-divider"></div>
     ` : ""}
     <div class="receipt-footer">
-      <div>Terima Kasih Atas Kunjungan Anda!</div>
-      <div>~ Selamat Menikmati ~</div>
+      ${isUnpaidBill
+        ? `<div><b>TAGIHAN SEMENTARA (BELUM LUNAS)</b></div><div>Struk resmi dicetak setelah pembayaran diterima.</div>`
+        : `<div>Terima Kasih Atas Kunjungan Anda!</div><div>~ Selamat Menikmati ~</div>`}
     </div>
   `;
 }
@@ -5642,7 +5779,26 @@ function formatEscPosLine(left, right, width) {
   return left + " ".repeat(Math.max(1, width - left.length - right.length)) + right + "\n";
 }
 
-function buildEscPosBinaryPayload(sale) {
+function appendEscPosQrBytes(chunks, qrText) {
+  if (!qrText) return;
+  const encoder = new TextEncoder();
+  const dataBytes = encoder.encode(String(qrText));
+  const storeLen = dataBytes.length + 3;
+  const pL = storeLen & 0xFF;
+  const pH = (storeLen >> 8) & 0xFF;
+
+  // ESC/POS Native QR Code (Model 2, Size 6, Error Correction M)
+  chunks.push(new Uint8Array([0x1B, 0x61, 0x01]));
+  chunks.push(new Uint8Array([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]));
+  chunks.push(new Uint8Array([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x06]));
+  chunks.push(new Uint8Array([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31]));
+  chunks.push(new Uint8Array([0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30]));
+  chunks.push(dataBytes);
+  chunks.push(new Uint8Array([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]));
+}
+
+function buildEscPosBinaryPayload(sale, options = {}) {
+  const isUnpaidBill = options.isUnpaidBill === true;
   const size = db.paperSize || "58";
   const cols = size === "80" ? 48 : 32;
   const lineDash = "-".repeat(cols) + "\n";
@@ -5651,7 +5807,11 @@ function buildEscPosBinaryPayload(sale) {
   const rName = (db.profile?.name || "RESTORAN").toUpperCase();
   const rAddr = db.profile?.address || "";
   const rPhone = db.profile?.phone || "";
-  const locCode = Number(sale.table) === 0 ? "COUNTER" : `M-${String(sale.table).padStart(2, "0")}`;
+  const locCode = (sale.table === "KASIR" || Number(sale.table) === 0) ? "COUNTER" : `M-${String(sale.table).padStart(2, "0")}`;
+  const itemsList = Array.isArray(sale.items) ? sale.items : Object.values(sale.items || {});
+  const displayTime = sale.time || sale.createdAt || new Date().toISOString();
+  const displayKasir = sale.kasir || sale.sentBy || "Kasir";
+  const displayNote = sale.note || sale.customerNote || "";
 
   const encoder = new TextEncoder();
   const chunks = [];
@@ -5660,6 +5820,10 @@ function buildEscPosBinaryPayload(sale) {
 
   pushBytes([0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
   pushText(`${rName}\n`);
+  if (isUnpaidBill) {
+    pushText("=== TAGIHAN / BILL ===\n");
+    pushText("*** BELUM LUNAS ***\n");
+  }
   if (sale.queueNumber) pushText(`ANTREAN: ${sale.queueNumber}\n`);
   pushBytes([0x1B, 0x45, 0x00]);
   if (rAddr && rAddr !== "-") pushText(`${rAddr}\n`);
@@ -5667,17 +5831,17 @@ function buildEscPosBinaryPayload(sale) {
   pushText(lineEq);
 
   pushBytes([0x1B, 0x61, 0x00]);
-  pushText(formatEscPosLine("No Struk", sale.id, cols));
-  pushText(formatEscPosLine("Tanggal", new Date(sale.time).toLocaleString("id-ID"), cols));
-  pushText(formatEscPosLine("Meja / Kasir", `${locCode} / ${sale.kasir}`, cols));
-  pushText(formatEscPosLine("Pembayaran", sale.method, cols));
+  pushText(formatEscPosLine(isUnpaidBill ? "No Bill" : "No Struk", sale.id, cols));
+  pushText(formatEscPosLine("Tanggal", new Date(displayTime).toLocaleString("id-ID"), cols));
+  pushText(formatEscPosLine("Meja / Kasir", `${locCode} / ${displayKasir}`, cols));
+  pushText(formatEscPosLine("Status", isUnpaidBill ? "BELUM LUNAS" : `LUNAS (${sale.method})`, cols));
   pushText(lineDash);
 
-  for (const item of sale.items) {
+  for (const item of itemsList) {
     pushText(item.name + "\n");
     pushText(formatEscPosLine(`  ${item.qty} x ${rp(item.price)}`, rp(item.qty * item.price), cols));
   }
-  if (sale.note) pushText(`Catatan: ${sale.note}\n`);
+  if (displayNote) pushText(`Catatan: ${displayNote}\n`);
   pushText(lineDash);
 
   pushText(formatEscPosLine("Subtotal", rp(sale.subtotal), cols));
@@ -5685,12 +5849,29 @@ function buildEscPosBinaryPayload(sale) {
   pushBytes([0x1B, 0x45, 0x01]);
   pushText(formatEscPosLine("TOTAL TAGIHAN", rp(sale.total), cols));
   pushBytes([0x1B, 0x45, 0x00]);
-  pushText(formatEscPosLine("Dibayar", rp(sale.paid), cols));
-  pushText(formatEscPosLine("Kembalian", rp(sale.change), cols));
+  if (!isUnpaidBill) {
+    pushText(formatEscPosLine("Dibayar", rp(sale.paid), cols));
+    pushText(formatEscPosLine("Kembalian", rp(sale.change), cols));
+  }
   pushText(lineEq);
 
+  const dynQris = sale.dynamicQris || ((db.qrisPayload && db.qrisPayload.startsWith("000201"))
+    ? buildDynamicQrisString(db.qrisPayload, sale.total) : "");
+
+  if (isUnpaidBill && dynQris) {
+    pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
+    pushText(`SCAN QRIS BAYAR (${rp(sale.total)})\n`);
+    pushBytes([0x1B, 0x45, 0x00]);
+    appendEscPosQrBytes(chunks, dynQris);
+    pushText("\n" + lineDash);
+  }
+
   pushBytes([0x1B, 0x61, 0x01]);
-  pushText("Terima Kasih Atas Kunjungan Anda!\n\n\n\n");
+  if (isUnpaidBill) {
+    pushText("Tagihan sementara (BELUM LUNAS)\nStruk lunas dicetak setelah bayar.\n\n\n\n");
+  } else {
+    pushText("Terima Kasih Atas Kunjungan Anda!\n\n\n\n");
+  }
   pushBytes([0x1D, 0x56, 0x42, 0x00]);
 
   const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
@@ -5700,8 +5881,8 @@ function buildEscPosBinaryPayload(sale) {
   return payload;
 }
 
-function printViaRawBT(sale) {
-  const payload = buildEscPosBinaryPayload(sale);
+function printViaRawBT(sale, options = {}) {
+  const payload = buildEscPosBinaryPayload(sale, options);
   let binary = "";
   for (let i = 0; i < payload.length; i += 0x8000) {
     binary += String.fromCharCode.apply(null, payload.subarray(i, i + 0x8000));
@@ -5709,10 +5890,10 @@ function printViaRawBT(sale) {
   window.location.href = "rawbt:base64," + btoa(binary);
 }
 
-async function printViaBluetoothEscPos(sale) {
+async function printViaBluetoothEscPos(sale, options = {}) {
   if (!btCharacteristic) await connectBluetoothPrinter();
   if (!btCharacteristic) return false;
-  const payload = buildEscPosBinaryPayload(sale);
+  const payload = buildEscPosBinaryPayload(sale, options);
   for (let i = 0; i < payload.length; i += 100) {
     const slice = payload.slice(i, i + 100);
     if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(slice);
@@ -5720,6 +5901,30 @@ async function printViaBluetoothEscPos(sale) {
     await new Promise(r => setTimeout(r, 25));
   }
   return true;
+}
+
+async function printUnpaidBillReceipt(bill) {
+  const channel = db.printChannel || "rawbt";
+  const size = db.paperSize || "58";
+  const hasQrText = Boolean(bill.dynamicQris || (db.qrisPayload && db.qrisPayload.startsWith("000201")));
+
+  // Jika menggunakan RawBT / Bluetooth dan tersedia string QRIS Dinamis, cetak langsung QR via ESC/POS
+  if (hasQrText && channel === "rawbt") {
+    try { printViaRawBT(bill, { isUnpaidBill: true }); return; } catch (e) {}
+  } else if (hasQrText && channel === "bluetooth") {
+    try { if (await printViaBluetoothEscPos(bill, { isUnpaidBill: true })) return; } catch (e) {}
+  }
+
+  // Fallback atau mode gambar statis: gunakan HTML print agar gambar QRIS tercetak jelas
+  const container = document.getElementById("receipt-print");
+  const qrArea = document.getElementById("qr-batch-print-area");
+  qrArea.classList.remove("active-print-target");
+  container.className = `${size === "80" ? "paper-80" : "paper-58"} active-print-target`;
+  container.innerHTML = await buildReceiptHtmlMarkup(bill, { isUnpaidBill: true });
+  setTimeout(() => {
+    window.print();
+    container.classList.remove("active-print-target");
+  }, 250);
 }
 
 async function printThermalReceipt(sale) {
