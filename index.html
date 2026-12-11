@@ -2765,6 +2765,55 @@ async function markPushedQrisBillAsPaid(paidMethod = "QRIS") {
           countdownInterval = setInterval(updateClock, 1000);
         }
       } else if (bill.status === "PAID") {
+        const cleanQueue = String(bill.queueNumber || "A01").replace(/[^a-zA-Z0-9]/g, "");
+        const timeStampSuffix = bill.paidAt
+          ? String(new Date(bill.paidAt).getTime()).slice(-6)
+          : String(bill.createdAt ? new Date(bill.createdAt).getTime() : Date.now()).slice(-6);
+        const receiptId = bill.saleId || bill.receiptId || bill.id || `TRX-${cleanQueue}-${timeStampSuffix}`;
+
+        const syncReceiptPromise = (async () => {
+          const receiptRef = fbDb.ref(`tenants/${tId}/table_orders/receipts/${receiptId}`);
+          const existingSnap = await receiptRef.once("value");
+          if (existingSnap.exists()) return existingSnap.val();
+
+          let prof = {};
+          try {
+            const profSnap = await fbDb.ref(`tenants/${tId}/profile`).once("value");
+            prof = profSnap.val() || {};
+          } catch (e) {}
+
+          const calcSubtotal = bill.subtotal !== undefined
+            ? Number(bill.subtotal)
+            : itemsList.reduce((sum, it) => sum + (Number(it.price || 0) * Number(it.qty || 1)), 0);
+          const calcTotal = Number(bill.total || calcSubtotal);
+          const calcTax = bill.tax !== undefined ? Number(bill.tax) : Math.max(0, calcTotal - calcSubtotal);
+          const calcTaxPct = prof.taxPercent !== undefined
+            ? Number(prof.taxPercent)
+            : (calcSubtotal > 0 && calcTax > 0 ? Math.round((calcTax / calcSubtotal) * 100) : 0);
+
+          const receiptData = {
+            id: receiptId,
+            time: bill.paidAt || bill.updatedAt || new Date().toISOString(),
+            table: tblId,
+            queueNumber: bill.queueNumber || "#A01",
+            method: bill.paidMethod || bill.method || "QRIS",
+            subtotal: calcSubtotal,
+            tax: calcTax,
+            total: calcTotal,
+            paid: Number(bill.paid || calcTotal),
+            change: Number(bill.change || 0),
+            kasir: bill.kasir || "Self-Order / Kasir",
+            note: bill.note || "",
+            items: itemsList,
+            restoName: prof.name || "Restoran",
+            restoAddress: prof.address || "-",
+            restoPhone: prof.phone || "-",
+            taxPercent: calcTaxPct
+          };
+          await receiptRef.set(receiptData);
+          return receiptData;
+        })();
+
         card.innerHTML = `
           <div style="background:#ecfdf5;border:2px solid #10b981;border-radius:14px;padding:16px 12px;margin-bottom:12px;">
             <div style="font-size:36px;margin-bottom:4px;">✅</div>
@@ -2776,9 +2825,48 @@ async function markPushedQrisBillAsPaid(paidMethod = "QRIS") {
             </div>
             <div style="font-size:13px;color:#0f172a;font-weight:700;">Total Lunas: ${formatRpCust(bill.total)} (${bill.paidMethod || "QRIS"})</div>
           </div>
-          <button type="button" id="btnCustCloseReceipt" style="width:100%;background:#059669;color:#fff;border:none;border-radius:10px;padding:11px;font-weight:700;cursor:pointer;">✓ Selesai &amp; Tutup Struk</button>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button type="button" id="btnCustDownloadDigitalPng" style="width:100%;background:#0284c7;color:#fff;border:none;border-radius:10px;padding:11px;font-weight:700;cursor:pointer;">📥 Download Struk Digital (PNG)</button>
+            <button type="button" id="btnCustOpenDigitalPage" class="outline" style="width:100%;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;">🧾 Lihat Detail Struk</button>
+            <button type="button" id="btnCustCloseReceipt" style="width:100%;background:#059669;color:#fff;border:none;border-radius:10px;padding:11px;font-weight:700;cursor:pointer;">✓ Selesai &amp; Tutup Struk</button>
+          </div>
         `;
         modal.classList.remove("hidden");
+
+        const dlPngBtn = document.getElementById("btnCustDownloadDigitalPng");
+        if (dlPngBtn) {
+          dlPngBtn.onclick = async () => {
+            dlPngBtn.disabled = true;
+            dlPngBtn.textContent = "⏳ Menyiapkan gambar struk...";
+            try {
+              const rData = await syncReceiptPromise;
+              if (typeof downloadDigitalReceiptAsPng === "function") {
+                downloadDigitalReceiptAsPng(rData);
+              } else {
+                const cleanPath = (window.location.pathname || "/").replace(/\/index\.html$/i, "/");
+                window.open(`${window.location.origin}${cleanPath}?t=${encodeURIComponent(tId)}&r=${encodeURIComponent(receiptId)}`, "_blank");
+              }
+            } finally {
+              dlPngBtn.disabled = false;
+              dlPngBtn.textContent = "📥 Download Struk Digital (PNG)";
+            }
+          };
+        }
+
+        const openPageBtn = document.getElementById("btnCustOpenDigitalPage");
+        if (openPageBtn) {
+          openPageBtn.onclick = async () => {
+            openPageBtn.disabled = true;
+            try {
+              await syncReceiptPromise;
+              const cleanPath = (window.location.pathname || "/").replace(/\/index\.html$/i, "/");
+              window.open(`${window.location.origin}${cleanPath}?t=${encodeURIComponent(tId)}&r=${encodeURIComponent(receiptId)}`, "_blank");
+            } finally {
+              openPageBtn.disabled = false;
+            }
+          };
+        }
+
         const closeBtn = document.getElementById("btnCustCloseReceipt");
         if (closeBtn) closeBtn.onclick = () => dismissCustomerPaidReceipt();
       }
