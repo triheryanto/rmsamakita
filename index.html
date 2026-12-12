@@ -1227,12 +1227,40 @@
       <section id="settings" class="page hidden admin-only-el">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;">
           <div class="card">
-            <h3>🏪 Identitas &amp; Pajak Restoran (Struk &amp; QR Menu)</h3>
+            <h3>🏪 Identitas, Logo &amp; Tema QR Restoran</h3>
             <div class="field"><label>Nama Restoran</label><input type="text" id="setRestoName" /></div>
             <div class="field"><label>Alamat Restoran</label><input type="text" id="setRestoAddress" /></div>
             <div class="field"><label>No. Telepon Restoran</label><input type="text" id="setRestoPhone" /></div>
             <div class="field"><label>Pajak Restoran / PB1 (%)</label><input type="number" id="setRestoTax" min="0" max="100" /></div>
-            <button class="primary" style="width:100%;" onclick="adminGuard(() => saveRestoProfileSettings())">💾 Simpan Profil Restoran</button>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+
+            <div class="field">
+              <label>🖼️ Logo Restoran (Full Color di QR &amp; Struk Digital · Monokrom di Kertas)</label>
+              <input type="file" id="setRestoLogoFile" accept="image/*" onchange="handleRestoLogoUpload(event)" />
+              <div id="restoLogoPreviewBox" style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:10px;">
+                <span style="font-size:12px;color:#64748b;">Belum ada logo diunggah.</span>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;font-weight:600;cursor:pointer;">
+                <input type="checkbox" id="setPrintLogoThermal" checked style="width:auto;" />
+                Cetak logo hitam-putih pada struk kertas thermal
+              </label>
+            </div>
+
+            <div class="field">
+              <label>🎨 Tema Warna Layar Menu QR Meja &amp; Struk Digital</label>
+              <input type="hidden" id="setRestoQrTheme" value="blue" />
+              <div id="qrThemeSwatchGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px;">
+                <button type="button" class="qr-theme-opt" data-theme="blue" onclick="selectRestoQrTheme('blue')" style="padding:7px 8px;border-radius:8px;border:2px solid #2563eb;background:#eff6ff;color:#1e3a8a;font-size:11.5px;font-weight:700;cursor:pointer;">🔵 Biru Klasik</button>
+                <button type="button" class="qr-theme-opt" data-theme="emerald" onclick="selectRestoQrTheme('emerald')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#ecfdf5;color:#065f46;font-size:11.5px;font-weight:700;cursor:pointer;">🟢 Hijau Segar</button>
+                <button type="button" class="qr-theme-opt" data-theme="amber" onclick="selectRestoQrTheme('amber')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fffbeb;color:#92400e;font-size:11.5px;font-weight:700;cursor:pointer;">🟠 Oranye Hangat</button>
+                <button type="button" class="qr-theme-opt" data-theme="rose" onclick="selectRestoQrTheme('rose')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fff1f2;color:#9f1239;font-size:11.5px;font-weight:700;cursor:pointer;">🔴 Merah Marun</button>
+                <button type="button" class="qr-theme-opt" data-theme="violet" onclick="selectRestoQrTheme('violet')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#f5f3ff;color:#5b21b6;font-size:11.5px;font-weight:700;cursor:pointer;">🟣 Ungu Kafe</button>
+                <button type="button" class="qr-theme-opt" data-theme="slate" onclick="selectRestoQrTheme('slate')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">⚫ Hitam Elegan</button>
+              </div>
+            </div>
+
+            <button class="primary" style="width:100%;" onclick="adminGuard(() => saveRestoProfileSettings())">💾 Simpan Profil, Logo &amp; Tema</button>
           </div>
 
           <div class="card">
@@ -2993,7 +3021,7 @@ function enterTenantWorkspace(tenantId) {
 
   const baseTenantPath = `tenants/${tenantId}`;
 
-  // 1. Listener Profil Restoran (Nama, Alamat, Telp, Pajak)
+  // 1. Listener Profil Restoran (Nama, Alamat, Telp, Pajak, Logo & Tema QR)
   attachTenantListener(`${baseTenantPath}/profile`, "value", (snap) => {
     const val = snap.val();
     if (val) {
@@ -3001,7 +3029,11 @@ function enterTenantWorkspace(tenantId) {
         name: val.name || "Restoran",
         address: val.address || "-",
         phone: val.phone || "-",
-        taxPercent: val.taxPercent !== undefined ? Number(val.taxPercent) : 10
+        taxPercent: val.taxPercent !== undefined ? Number(val.taxPercent) : 10,
+        logoUrl: val.logoUrl || "",
+        logoMonoUrl: val.logoMonoUrl || "",
+        printLogoOnThermal: val.printLogoOnThermal !== false,
+        qrTheme: val.qrTheme || "blue"
       };
       save(true);
       updateRestoBrandUI();
@@ -4095,21 +4127,37 @@ function saveRestoProfileSettings() {
   if (!name) return alert("Nama Restoran tidak boleh kosong!");
   if (isNaN(taxVal) || taxVal < 0 || taxVal > 100) return alert("Persentase pajak harus antara 0% - 100%.");
 
+  const printLogoCheck = document.getElementById("setPrintLogoThermal");
+  const themeInput = document.getElementById("setRestoQrTheme");
+
   db.profile = {
+    ...(db.profile || {}),
     name,
     address: address || "-",
     phone: phone || "-",
-    taxPercent: taxVal
+    taxPercent: taxVal,
+    logoUrl: window._pendingRestoLogoColor !== undefined ? window._pendingRestoLogoColor : (db.profile?.logoUrl || ""),
+    logoMonoUrl: window._pendingRestoLogoMono !== undefined ? window._pendingRestoLogoMono : (db.profile?.logoMonoUrl || ""),
+    printLogoOnThermal: printLogoCheck ? printLogoCheck.checked : (db.profile?.printLogoOnThermal !== false),
+    qrTheme: themeInput ? (themeInput.value || "blue") : (db.profile?.qrTheme || "blue")
   };
+  window._pendingRestoLogoColor = undefined;
+  window._pendingRestoLogoMono = undefined;
+
   db.operationMode = opMode;
   db.autoClearTableOnPay = autoClear;
+
+  if (isFirebaseConnected && fbDb && currentTenantId) {
+    fbDb.ref(`tenants/${currentTenantId}/profile`).set(db.profile).catch(() => {});
+    fbDb.ref(`tenants/${currentTenantId}/public_menu/profile`).set(db.profile).catch(() => {});
+  }
 
   save();
   updateRestoBrandUI();
   renderCart();
   renderReports();
-  recordActivityLog("MASTER", "Ubah Profil Restoran", `Profil: ${name} | Pajak: ${taxVal}% | Auto Kosongkan Meja: ${autoClear ? "Aktif" : "Nonaktif"}`);
-  alert("✅ Profil restoran & pengaturan operasional berhasil disimpan!");
+  recordActivityLog("MASTER", "Ubah Profil Restoran", `Profil: ${name} | Pajak: ${taxVal}% | Tema QR: ${db.profile.qrTheme}`);
+  alert("✅ Profil restoran, logo & tema QR berhasil disimpan!");
 }
 
 function updateUserUI() {
@@ -5577,19 +5625,24 @@ function buildTableSelfOrderUrl(tableId) {
 
 async function renderQrTicketsHtml(tableIds) {
   const rName = db.profile?.name || "Restoran";
-  const rAddr = db.profile?.address || "";
+  const rAddr = (db.profile?.address && db.profile.address !== "-") ? db.profile.address : "";
+  const logoUrl = db.profile?.logoUrl || "";
+  const pal = typeof getQrThemePalette === "function"
+    ? getQrThemePalette(db.profile?.qrTheme)
+    : { primary: "#2563eb", dark: "#1e3a8a", soft: "#eff6ff", border: "#bfdbfe" };
   const cards = [];
 
   for (const tId of tableIds) {
     const orderUrl = buildTableSelfOrderUrl(tId);
-    const qrDataUrl = await generateCustomQrDataUrl(orderUrl, 220);
+    const qrDataUrl = await generateCustomQrDataUrl(orderUrl, 190);
     cards.push(`
-      <div class="table-qr-ticket">
-        <h4>${rName}</h4>
-        <div class="t-addr">${rAddr}</div>
-        <div class="t-badge">MEJA ${String(tId).padStart(2, "0")}</div>
-        <img src="${qrDataUrl}" alt="QR Meja ${tId}">
-        <div class="t-foot">📱 Scan QR untuk Lihat Menu &amp; Pesan</div>
+      <div class="table-qr-ticket" style="width:fit-content;max-width:236px;margin:0 auto;padding:12px 14px;border:2px dashed #64748b;border-radius:14px;background:#ffffff;text-align:center;box-sizing:border-box;page-break-inside:avoid;break-inside:avoid;">
+        ${logoUrl ? `<img src="${logoUrl}" alt="Logo" style="width:46px;height:46px;object-fit:contain;margin:0 auto 4px;display:block;border-radius:8px;">` : ""}
+        <h4 style="margin:0 0 2px;font-size:14px;font-weight:900;color:#0f172a;line-height:1.2;">${rName}</h4>
+        ${rAddr ? `<div class="t-addr" style="font-size:10.5px;color:#64748b;margin-bottom:6px;line-height:1.25;">${rAddr}</div>` : `<div style="height:4px;"></div>`}
+        <div class="t-badge" style="display:inline-block;background:${pal.soft};color:${pal.dark};border:1px solid ${pal.border};font-weight:900;font-size:12px;padding:3px 12px;border-radius:999px;margin-bottom:8px;letter-spacing:0.5px;">MEJA ${String(tId).padStart(2, "0")}</div>
+        <img src="${qrDataUrl}" alt="QR Meja ${tId}" style="width:186px;height:186px;display:block;margin:0 auto;border-radius:8px;border:1px solid #e2e8f0;">
+        <div class="t-foot" style="margin-top:8px;font-size:11px;font-weight:700;color:${pal.primary};line-height:1.25;">📱 Scan QR untuk Menu &amp; Pesan</div>
       </div>
     `);
   }
@@ -5599,7 +5652,10 @@ async function renderQrTicketsHtml(tableIds) {
 async function openSingleTableQrModal(tableId) {
   document.getElementById("tableQrModalTitle").textContent = `📱 QR Code Meja ${String(tableId).padStart(2, "0")}`;
   const container = document.getElementById("tableQrCardsContainer");
-  container.style.gridTemplateColumns = "1fr";
+  container.style.display = "flex";
+  container.style.flexWrap = "wrap";
+  container.style.justifyContent = "center";
+  container.style.gap = "12px";
   container.innerHTML = `<div class="empty">Membuat QR Meja...</div>`;
   document.getElementById("tableQrModal").classList.remove("hidden");
   container.innerHTML = await renderQrTicketsHtml([tableId]);
@@ -5608,8 +5664,11 @@ async function openSingleTableQrModal(tableId) {
 async function openAllTablesQrModal() {
   document.getElementById("tableQrModalTitle").textContent = `📱 Semua QR Code Meja (${db.tables.length} Meja)`;
   const container = document.getElementById("tableQrCardsContainer");
-  container.style.gridTemplateColumns = "repeat(2, 1fr)";
-  container.innerHTML = `<div class="empty" style="grid-column:1/-1;">Membuat semua QR Meja...</div>`;
+  container.style.display = "flex";
+  container.style.flexWrap = "wrap";
+  container.style.justifyContent = "center";
+  container.style.gap = "12px";
+  container.innerHTML = `<div class="empty" style="width:100%;">Membuat semua QR Meja...</div>`;
   document.getElementById("tableQrModal").classList.remove("hidden");
   container.innerHTML = await renderQrTicketsHtml(db.tables.map(t => t.id));
 }
@@ -5623,7 +5682,7 @@ function printTableQrBatch() {
   const receiptArea = document.getElementById("receipt-print");
   receiptArea.classList.remove("active-print-target");
   printArea.classList.add("active-print-target");
-  printArea.innerHTML = `<div class="qr-cards-print-grid">${document.getElementById("tableQrCardsContainer").innerHTML}</div>`;
+  printArea.innerHTML = `<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:12px;padding:8px;">${document.getElementById("tableQrCardsContainer").innerHTML}</div>`;
   setTimeout(() => {
     window.print();
     printArea.classList.remove("active-print-target");
@@ -6402,7 +6461,16 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
   const pushBytes = arr => chunks.push(new Uint8Array(arr));
   const pushText = str => chunks.push(encoder.encode(str));
 
-  pushBytes([0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
+  pushBytes([0x1B, 0x40, 0x1B, 0x61, 0x01]);
+  if (db.profile?.printLogoOnThermal !== false && (db.profile?.logoMonoUrl || db.profile?.logoUrl)) {
+    const logoSrc = db.profile.logoMonoUrl || db.profile.logoUrl;
+    const logoBytes = await imageToEscPosRasterBytes(logoSrc, size === "80" ? 210 : 170);
+    if (logoBytes) {
+      chunks.push(logoBytes);
+      pushText("\n");
+    }
+  }
+  pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
   pushText(`${rName}\n`);
   if (isUnpaidBill) {
     pushText("=== TAGIHAN / BILL ===\n");
@@ -6637,6 +6705,8 @@ async function syncDigitalReceiptToCloud(sale) {
       restoName: db.profile?.name || "Restoran",
       restoAddress: db.profile?.address || "-",
       restoPhone: db.profile?.phone || "-",
+      restoLogoUrl: db.profile?.logoUrl || "",
+      qrTheme: db.profile?.qrTheme || "blue",
       taxPercent: db.profile?.taxPercent !== undefined ? Number(db.profile.taxPercent) : 10
     });
   } catch (e) {
@@ -9068,14 +9138,270 @@ window.reprintClosedShiftByIndex = function(idx) {
   }
 };
 
+// =========================================================
+// KONVERSI LOGO (FULL COLOR & MONOKROM THERMAL) + TEMA QR MEJA
+// =========================================================
+const QR_THEME_PALETTES = {
+  blue:    { label: "Biru Klasik",   primary: "#2563eb", dark: "#1e3a8a", soft: "#eff6ff", border: "#bfdbfe" },
+  emerald: { label: "Hijau Segar",   primary: "#059669", dark: "#065f46", soft: "#ecfdf5", border: "#a7f3d0" },
+  amber:   { label: "Oranye Hangat", primary: "#d97706", dark: "#92400e", soft: "#fffbeb", border: "#fde68a" },
+  rose:    { label: "Merah Marun",   primary: "#e11d48", dark: "#9f1239", soft: "#fff1f2", border: "#fecdd3" },
+  violet:  { label: "Ungu Kafe",     primary: "#7c3aed", dark: "#5b21b6", soft: "#f5f3ff", border: "#ddd6fe" },
+  slate:   { label: "Hitam Elegan",  primary: "#1e293b", dark: "#0f172a", soft: "#f8fafc", border: "#cbd5e1" }
+};
+
+function getQrThemePalette(themeKey) {
+  return QR_THEME_PALETTES[themeKey] || QR_THEME_PALETTES.blue;
+}
+
+function selectRestoQrTheme(themeKey) {
+  const key = QR_THEME_PALETTES[themeKey] ? themeKey : "blue";
+  const hiddenInput = document.getElementById("setRestoQrTheme");
+  if (hiddenInput) hiddenInput.value = key;
+
+  document.querySelectorAll(".qr-theme-opt").forEach((btn) => {
+    const t = btn.getAttribute("data-theme");
+    const pal = getQrThemePalette(t);
+    if (t === key) {
+      btn.style.border = `2.5px solid ${pal.primary}`;
+      btn.style.boxShadow = `0 0 0 2px ${pal.border}`;
+    } else {
+      btn.style.border = "1.5px solid #cbd5e1";
+      btn.style.boxShadow = "none";
+    }
+  });
+}
+
+function renderRestoLogoSettingsPreview() {
+  const box = document.getElementById("restoLogoPreviewBox");
+  if (!box) return;
+  const colorUrl = window._pendingRestoLogoColor !== undefined
+    ? window._pendingRestoLogoColor
+    : (typeof db !== "undefined" ? (db.profile?.logoUrl || "") : "");
+  const monoUrl = window._pendingRestoLogoMono !== undefined
+    ? window._pendingRestoLogoMono
+    : (typeof db !== "undefined" ? (db.profile?.logoMonoUrl || "") : "");
+
+  if (!colorUrl) {
+    box.innerHTML = `<span style="font-size:12px;color:#64748b;">Belum ada logo diunggah.</span>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div style="text-align:center;">
+      <img src="${colorUrl}" alt="Logo Full Color" style="width:58px;height:58px;object-fit:contain;border-radius:8px;border:1px solid #cbd5e1;background:#fff;padding:3px;">
+      <div style="font-size:10px;color:#475569;margin-top:2px;">Layar QR &amp; Digital</div>
+    </div>
+    ${monoUrl ? `
+      <div style="text-align:center;">
+        <img src="${monoUrl}" alt="Logo Thermal" style="width:58px;height:58px;object-fit:contain;border-radius:8px;border:1px solid #cbd5e1;background:#fff;padding:3px;">
+        <div style="font-size:10px;color:#475569;margin-top:2px;">Struk Thermal</div>
+      </div>
+    ` : ""}
+    <button type="button" onclick="clearRestoLogoSelection()" style="margin-left:auto;background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">🗑️ Hapus Logo</button>
+  `;
+}
+
+function clearRestoLogoSelection() {
+  window._pendingRestoLogoColor = "";
+  window._pendingRestoLogoMono = "";
+  const fileInp = document.getElementById("setRestoLogoFile");
+  if (fileInp) fileInp.value = "";
+  renderRestoLogoSettingsPreview();
+}
+
+function handleRestoLogoUpload(event) {
+  const file = event.target?.files?.[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      // 1. Versi Full Color (max 220px) untuk QR Meja, Struk Digital & Preview
+      const maxColor = 220;
+      const scaleC = Math.min(1, maxColor / Math.max(img.width, img.height));
+      const wC = Math.max(24, Math.round(img.width * scaleC));
+      const hC = Math.max(24, Math.round(img.height * scaleC));
+      const cColor = document.createElement("canvas");
+      cColor.width = wC;
+      cColor.height = hC;
+      const ctxC = cColor.getContext("2d");
+      ctxC.drawImage(img, 0, 0, wC, hC);
+      let colorDataUrl = cColor.toDataURL("image/png");
+      if (colorDataUrl.length > 95000) {
+        ctxC.fillStyle = "#ffffff";
+        ctxC.fillRect(0, 0, wC, hC);
+        ctxC.drawImage(img, 0, 0, wC, hC);
+        colorDataUrl = cColor.toDataURL("image/jpeg", 0.82);
+      }
+
+      // 2. Versi Monokrom 1-Bit Kontras Tinggi (max 176x110px, latar putih) untuk Printer Thermal
+      const scaleM = Math.min(1, 176 / img.width, 110 / img.height);
+      const wM = Math.max(32, Math.round(img.width * scaleM));
+      const hM = Math.max(24, Math.round(img.height * scaleM));
+      const cMono = document.createElement("canvas");
+      cMono.width = wM;
+      cMono.height = hM;
+      const ctxM = cMono.getContext("2d");
+      ctxM.fillStyle = "#ffffff";
+      ctxM.fillRect(0, 0, wM, hM);
+      ctxM.drawImage(img, 0, 0, wM, hM);
+
+      const imgData = ctxM.getImageData(0, 0, wM, hM);
+      const px = imgData.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const alpha = px[i + 3];
+        const lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+        const bw = (alpha < 128 || lum >= 155) ? 255 : 0;
+        px[i] = bw;
+        px[i + 1] = bw;
+        px[i + 2] = bw;
+        px[i + 3] = 255;
+      }
+      ctxM.putImageData(imgData, 0, 0);
+      const monoDataUrl = cMono.toDataURL("image/png");
+
+      window._pendingRestoLogoColor = colorDataUrl;
+      window._pendingRestoLogoMono = monoDataUrl;
+      renderRestoLogoSettingsPreview();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// Hook ke updateRestoBrandUI & buildReceiptHtmlMarkup agar Logo & Tema sinkron otomatis
+(function hookBrandLogoAndReceiptPreview() {
+  if (typeof window.updateRestoBrandUI === "function" && !window.updateRestoBrandUI._logoHooked) {
+    const origUpdateBrand = window.updateRestoBrandUI;
+    window.updateRestoBrandUI = function(...args) {
+      const res = origUpdateBrand.apply(this, args);
+      if (typeof db !== "undefined" && db && db.profile) {
+        const chk = document.getElementById("setPrintLogoThermal");
+        if (chk) chk.checked = db.profile.printLogoOnThermal !== false;
+        selectRestoQrTheme(db.profile.qrTheme || "blue");
+        renderRestoLogoSettingsPreview();
+
+        // Tampilkan logo di Sidebar Kasir/Admin jika ada
+        const brandTitle = document.querySelector(".sidebar .brand h2, .brand-header h2, #sidebarRestoName");
+        if (brandTitle && brandTitle.parentElement) {
+          let sideLogo = document.getElementById("sidebarRestoLogoImg");
+          if (db.profile.logoUrl) {
+            if (!sideLogo) {
+              sideLogo = document.createElement("img");
+              sideLogo.id = "sidebarRestoLogoImg";
+              sideLogo.style.cssText = "width:42px;height:42px;object-fit:contain;border-radius:10px;background:#fff;padding:3px;margin-bottom:6px;display:block;";
+              brandTitle.parentElement.insertBefore(sideLogo, brandTitle);
+            }
+            sideLogo.src = db.profile.logoUrl;
+          } else if (sideLogo) {
+            sideLogo.remove();
+          }
+        }
+      }
+      return res;
+    };
+    window.updateRestoBrandUI._logoHooked = true;
+  }
+
+  if (typeof window.buildReceiptHtmlMarkup === "function" && !window.buildReceiptHtmlMarkup._logoHooked) {
+    const origBuildReceipt = window.buildReceiptHtmlMarkup;
+    window.buildReceiptHtmlMarkup = async function(...args) {
+      const html = await origBuildReceipt.apply(this, args);
+      if (typeof db !== "undefined" && db && db.profile && db.profile.printLogoOnThermal !== false && db.profile.logoUrl) {
+        const logoHtml = `<div style="text-align:center;margin-bottom:4px;"><img src="${db.profile.logoUrl}" alt="Logo" style="max-width:68px;max-height:54px;object-fit:contain;filter:grayscale(100%) contrast(150%);"></div>`;
+        return logoHtml + html;
+      }
+      return html;
+    };
+    window.buildReceiptHtmlMarkup._logoHooked = true;
+  }
+})();
+
+async function applyBrandLogoAndThemeToPublicPage(tenantId, mode) {
+  if (typeof fbDb === "undefined" || !fbDb || !tenantId) return;
+  try {
+    let prof = null;
+    const pubSnap = await fbDb.ref(`tenants/${tenantId}/public_menu/profile`).once("value");
+    prof = pubSnap.val();
+    if (!prof) {
+      const mainSnap = await fbDb.ref(`tenants/${tenantId}/profile`).once("value");
+      prof = mainSnap.val();
+    }
+    if (!prof) return;
+
+    const pal = getQrThemePalette(prof.qrTheme || "blue");
+    let styleEl = document.getElementById("samakitaQrThemeStyle");
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = "samakitaQrThemeStyle";
+      document.head.appendChild(styleEl);
+    }
+
+    styleEl.textContent = `
+      :root {
+        --primary: ${pal.primary} !important;
+        --primary-dark: ${pal.dark} !important;
+      }
+      body button.primary,
+      body .primary,
+      body .cat-pill.active,
+      body .btn-order-submit {
+        background-color: ${pal.primary} !important;
+        border-color: ${pal.primary} !important;
+      }
+      body .cust-header-banner,
+      body .qr-cust-header {
+        background: linear-gradient(135deg, ${pal.dark}, ${pal.primary}) !important;
+        color: #ffffff !important;
+      }
+    `;
+
+    if (prof.logoUrl) {
+      const injectLogo = () => {
+        if (document.getElementById("publicBrandLogoImg")) return true;
+        const target = mode === "receipt"
+          ? document.querySelector("#digitalReceiptView h2, #digitalReceiptView h3, .receipt-paper-card h2, .receipt-paper-card h3")
+          : document.querySelector("#customerOrderView h1, #customerOrderView h2, #customerOrderView h3, .cust-header-banner h2, .cust-header-banner h3, header h1, header h2");
+
+        if (target && target.parentElement) {
+          const img = document.createElement("img");
+          img.id = "publicBrandLogoImg";
+          img.src = prof.logoUrl;
+          img.alt = prof.name || "Logo Restoran";
+          img.style.cssText = mode === "receipt"
+            ? "width:60px;height:60px;object-fit:contain;border-radius:10px;display:block;margin:0 auto 6px;"
+            : "width:52px;height:52px;object-fit:contain;border-radius:12px;background:#ffffff;padding:4px;box-shadow:0 2px 6px rgba(0,0,0,0.12);display:block;margin:0 auto 6px;";
+          target.parentElement.insertBefore(img, target);
+          return true;
+        }
+        return false;
+      };
+
+      if (!injectLogo()) {
+        const obs = new MutationObserver(() => {
+          if (injectLogo()) obs.disconnect();
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+        setTimeout(() => obs.disconnect(), 8000);
+      }
+    }
+  } catch (e) {}
+}
+
 // Inisialisasi Awal Berdasarkan URL (Struk Digital vs Layar Dapur KDS vs Pelanggan QR Meja vs Login)
 if (isDigitalReceiptMode) {
+  applyBrandLogoAndThemeToPublicPage(qrTenantParam, "receipt");
   initDigitalReceiptViewerMode();
 } else if (isKitchenDisplayMode) {
   initKitchenDisplayMode();
 } else if (isCustomerSelfOrderMode) {
   verifyCustomerWithinRestaurantRadius(qrTenantParam).then((allowed) => {
-    if (allowed) initCustomerSelfOrderMode();
+    if (allowed) {
+      applyBrandLogoAndThemeToPublicPage(qrTenantParam, "qr_menu");
+      initCustomerSelfOrderMode();
+    }
   });
 }
 </script>
