@@ -6213,22 +6213,26 @@ async function completePayment(fromWebhook = false) {
   save(false);
 
   if (isFirebaseConnected && fbDb && currentTenantId) {
-    fbDb.ref(`tenants/${currentTenantId}/sales/${saleData.id}`).set(saleData);
-    if (pushedBill) {
-      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/active_bill`).update({
+    await fbDb.ref(`tenants/${currentTenantId}/sales/${saleData.id}`).set(saleData);
+    await syncDigitalReceiptToCloud(saleData);
+
+    const targetTableOrderKey = pushedBill ? billTargetKey : (tableNum > 0 ? String(tableNum) : "");
+    if (targetTableOrderKey) {
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetTableOrderKey}/active_bill`).update({
         status: "PAID",
         paidMethod: method,
         queueNumber: queueNumber || "#A01",
         total,
         paidAt: saleData.time,
-        saleId: saleData.id
+        saleId: saleData.id,
+        items: itemsList
       });
-      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/orders`).remove();
-      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/ping`).remove();
-      if (wasTableAutoCleared && billTargetKey !== "KASIR") {
-        await fbDb.ref(`tenants/${currentTenantId}/table_orders/${billTargetKey}/status`).set("Kosong");
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetTableOrderKey}/orders`).remove();
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetTableOrderKey}/ping`).remove();
+      if (wasTableAutoCleared && targetTableOrderKey !== "KASIR") {
+        await fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetTableOrderKey}/status`).set("Kosong");
       }
-      if (billTargetKey !== String(tableNum)) {
+      if (targetTableOrderKey !== String(tableNum) && tableNum > 0) {
         await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tableNum}`).remove();
       }
     } else {
@@ -8035,6 +8039,41 @@ function initKitchenBridgeAndControls(tenantId) {
   let isFirstScan = true;
   let isEvaluatingKds = false;
   const knownTableQtyMap = {};
+  const kdsLedgerKey = `samakita_kds_ledger_${tenantId}`;
+  let sentKdsLedger = {};
+  try {
+    sentKdsLedger = JSON.parse(localStorage.getItem(kdsLedgerKey) || "{}") || {};
+  } catch (e) {
+    sentKdsLedger = {};
+  }
+
+  function hashSignatureShort(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  async function writeSingleDeterministicKdsTicket(docId, payload) {
+    if (!isFirebaseConnected || !fbDb || !tenantId) return;
+    const safeDocId = String(docId).replace(/[.#$\[\]\/]/g, "_");
+    const ticketRef = fbDb.ref(`tenants/${tenantId}/table_orders/kitchen_queue/${safeDocId}`);
+    const snap = await ticketRef.once("value");
+    if (snap.exists()) return; // Cegah timpa/duplikat jika tiket sudah ada
+    await ticketRef.set({
+      id: safeDocId,
+      sourceKey: safeDocId,
+      table: payload.table,
+      queueNumber: payload.queueNumber || "",
+      items: payload.items || [],
+      note: payload.note || "",
+      isAddon: Boolean(payload.isAddon),
+      status: "NEW",
+      createdAt: new Date().toISOString()
+    });
+  }
 
   async function evaluateOccupiedTablesForKds(forceAll = false) {
     if (!isFirebaseConnected || !fbDb || typeof db === "undefined" || !db) return;
@@ -8044,23 +8083,14 @@ function initKitchenBridgeAndControls(tenantId) {
     try {
       const occupiedList = getNormalizedOccupiedTables(db.tables);
       const activeTableKeys = new Set();
-      const existingActiveSourceKeys = new Set();
+      const nowMs = Date.now();
 
-      if (isFirstScan || forceAll) {
-        try {
-          const qSnap = await fbDb.ref(`tenants/${tenantId}/table_orders/kitchen_queue`).once("value");
-          const qVal = qSnap.val();
-          if (!qVal) {
-            pushedSigMap = {};
-          } else {
-            Object.values(qVal).forEach((tk) => {
-              if (tk && tk.sourceKey && tk.status !== "DONE") {
-                existingActiveSourceKeys.add(String(tk.sourceKey));
-              }
-            });
-          }
-        } catch (e) {}
-      }
+      // Bersihkan ledger lama (> 6 jam)
+      Object.keys(sentKdsLedger).forEach((lk) => {
+        if (nowMs - Number(sentKdsLedger[lk] || 0) > 6 * 3600 * 1000) {
+          delete sentKdsLedger[lk];
+        }
+      });
 
       for (const tbl of occupiedList) {
         const tKey = String(tbl.number);
@@ -8077,17 +8107,13 @@ function initKitchenBridgeAndControls(tenantId) {
           .map(k => `${k}=${currentQtyByItem[k]}`)
           .join("|");
 
-        const deterministicKey = `TBL_${tKey}_${currentSig}`;
+        const ledgerEntryKey = `${tKey}::${currentSig}`;
+        const docId = `TBL_${tKey}_${hashSignatureShort(currentSig)}`;
 
-        if (!forceAll && pushedSigMap[tKey] === currentSig) {
-          knownTableQtyMap[tKey] = currentQtyByItem;
-          continue;
-        }
-
-        if (forceAll && existingActiveSourceKeys.has(deterministicKey)) {
+        // Jika komposisi pesanan meja ini sudah pernah dikirim (termasuk saat ditarik ke kasir), lewati!
+        if (sentKdsLedger[ledgerEntryKey] || pushedSigMap[tKey] === currentSig) {
           knownTableQtyMap[tKey] = currentQtyByItem;
           pushedSigMap[tKey] = currentSig;
-          try { localStorage.setItem(kdsSigStorageKey, JSON.stringify(pushedSigMap)); } catch (e) {}
           continue;
         }
 
@@ -8105,13 +8131,16 @@ function initKitchenBridgeAndControls(tenantId) {
 
         const itemsToSend = (!forceAll && deltaItems.length > 0) ? deltaItems : tbl.items;
         if (itemsToSend.length > 0) {
-          // Kunci tanda tangan sebelum await agar tidak diproses ganda oleh interval/hook save
+          // Kunci di memori & localStorage sebelum menulis ke Firebase
           knownTableQtyMap[tKey] = currentQtyByItem;
           pushedSigMap[tKey] = currentSig;
-          try { localStorage.setItem(kdsSigStorageKey, JSON.stringify(pushedSigMap)); } catch (e) {}
+          sentKdsLedger[ledgerEntryKey] = nowMs;
+          try {
+            localStorage.setItem(kdsSigStorageKey, JSON.stringify(pushedSigMap));
+            localStorage.setItem(kdsLedgerKey, JSON.stringify(sentKdsLedger));
+          } catch (e) {}
 
-          await pushOrderToKitchenQueue({
-            sourceKey: deterministicKey,
+          await writeSingleDeterministicKdsTicket(docId, {
             table: tbl.number,
             queueNumber: tbl.queueNumber || "",
             items: itemsToSend,
@@ -8132,24 +8161,11 @@ function initKitchenBridgeAndControls(tenantId) {
         }
       }
 
-      let sigChanged = false;
-      Object.keys(pushedSigMap).forEach((k) => {
-        if (!activeTableKeys.has(k)) {
-          delete pushedSigMap[k];
-          delete knownTableQtyMap[k];
-          sigChanged = true;
-        }
-      });
-      if (sigChanged) {
-        try { localStorage.setItem(kdsSigStorageKey, JSON.stringify(pushedSigMap)); } catch (e) {}
-      }
-
       isFirstScan = false;
     } finally {
       isEvaluatingKds = false;
     }
   }
-
   window.syncAllOccupiedTablesToKdsNow = async function(silent = false) {
     await evaluateOccupiedTablesForKds(true);
     document.getElementById("manualKitchenTicketModal")?.classList.add("hidden");
