@@ -7338,6 +7338,75 @@ async function initDigitalReceiptViewerMode() {
 }
 
 // =========================================================
+// =========================================================
+// PENGAMAN AUTOSPEECH ANDROID CHROME & ANTI-DUPLIKAT 2X
+// =========================================================
+(function installSafeAutoSpeechGuard() {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  const synth = window.speechSynthesis;
+  if (synth._samakitaGuarded) return;
+  synth._samakitaGuarded = true;
+
+  const origSpeak = synth.speak.bind(synth);
+  const origCancel = synth.cancel.bind(synth);
+  const origResume = synth.resume.bind(synth);
+  let lastSpokenKey = "";
+  let lastSpokenAt = 0;
+
+  // Buka kunci audio TTS di Chrome Android pada sentuhan pertama layar
+  const unlockTtsOnTouch = () => {
+    try {
+      origResume();
+      synth.getVoices();
+    } catch (e) {}
+  };
+  window.addEventListener("pointerdown", unlockTtsOnTouch, { passive: true });
+  window.addEventListener("keydown", unlockTtsOnTouch, { passive: true });
+
+  synth.speak = function(utterance) {
+    if (!utterance) return;
+    const rawText = String(utterance.text || "").trim();
+    const normKey = rawText.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const now = Date.now();
+
+    // Blokir pengulangan kalimat/nominal yang sama dalam rentang 12 detik
+    if (normKey && normKey === lastSpokenKey && (now - lastSpokenAt) < 12000) {
+      return;
+    }
+    lastSpokenKey = normKey;
+    lastSpokenAt = now;
+
+    // Simpan ke variabel global agar tidak dihapus Garbage Collector Chrome Android
+    window._samakitaActiveUtterance = utterance;
+    utterance.lang = utterance.lang || "id-ID";
+    if (!utterance.rate || utterance.rate <= 0) utterance.rate = 0.98;
+    utterance.volume = 1;
+
+    try {
+      const voices = synth.getVoices() || [];
+      const idVoice = voices.find(v => /id[-_]ID/i.test(v.lang));
+      if (idVoice) utterance.voice = idVoice;
+    } catch (e) {}
+
+    try {
+      if (synth.speaking || synth.pending) {
+        origCancel();
+      }
+      origResume();
+    } catch (e) {}
+
+    setTimeout(() => {
+      try {
+        origResume();
+        origSpeak(utterance);
+      } catch (e) {
+        console.warn("TTS speak fallback:", e);
+      }
+    }, 60);
+  };
+})();
+
+// =========================================================
 // SISTEM TIKET DAPUR (KOT) & KITCHEN DISPLAY SYSTEM (KDS)
 // =========================================================
 function getKitchenAutoStorageKey() {
@@ -7609,7 +7678,10 @@ function openManualKitchenPrintModal() {
         ` : ""}
 
         ${occupied.length > 0 ? `
-          <div style="font-size:11.5px;font-weight:800;color:#0284c7;text-transform:uppercase;margin-top:6px;">Meja Aktif / Terisi (${occupied.length})</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+            <span style="font-size:11.5px;font-weight:800;color:#0284c7;text-transform:uppercase;">Meja Aktif / Terisi (${occupied.length})</span>
+            <button type="button" onclick="syncAllOccupiedTablesToKdsNow()" style="background:#0f172a;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">🔄 Kirim Semua ke KDS</button>
+          </div>
           ${occupied.map(t => `
             <div style="border:1.5px solid #bae6fd;background:#f0f9ff;border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <div style="min-width:0;">
@@ -7732,7 +7804,7 @@ function initKitchenBridgeAndControls(tenantId) {
 
   if (!isFirebaseConnected || !fbDb) return;
 
-  // 2. Pantau Perubahan Pesanan Meja (Mode Pascabayar / QR Meja) -> Kirim ke KDS & Cetak Tiket Tambahan jika ON
+  // 2. Pantau Perubahan Pesanan Meja dari Memori POS (db.tables) -> Kirim ke KDS & Cetak Tiket jika ON
   const kdsSigStorageKey = `samakita_kds_pushed_sig_${tenantId}`;
   let pushedSigMap = {};
   try {
@@ -7740,15 +7812,25 @@ function initKitchenBridgeAndControls(tenantId) {
   } catch (e) {
     pushedSigMap = {};
   }
-  let isInitialTablesLoad = true;
+  let isFirstScan = true;
   const knownTableQtyMap = {};
 
-  attachTenantListener(`tenants/${tenantId}/tables`, "value", (snap) => {
-    const val = snap.val();
-    const occupiedList = getNormalizedOccupiedTables(val);
+  async function evaluateOccupiedTablesForKds(forceAll = false) {
+    if (!isFirebaseConnected || !fbDb || typeof db === "undefined" || !db) return;
+    const occupiedList = getNormalizedOccupiedTables(db.tables);
     const activeTableKeys = new Set();
 
-    occupiedList.forEach((tbl) => {
+    // Jika antrean KDS di server kosong tapi di POS ada meja terisi, paksa sinkronisasi awal
+    if (isFirstScan && occupiedList.length > 0) {
+      try {
+        const qSnap = await fbDb.ref(`tenants/${tenantId}/table_orders/kitchen_queue`).once("value");
+        if (!qSnap.exists()) {
+          pushedSigMap = {};
+        }
+      } catch (e) {}
+    }
+
+    for (const tbl of occupiedList) {
       const tKey = String(tbl.number);
       activeTableKeys.add(tKey);
 
@@ -7763,13 +7845,13 @@ function initKitchenBridgeAndControls(tenantId) {
         .map(k => `${k}=${currentQtyByItem[k]}`)
         .join("|");
 
-      if (pushedSigMap[tKey] === currentSig) {
+      if (!forceAll && pushedSigMap[tKey] === currentSig) {
         knownTableQtyMap[tKey] = currentQtyByItem;
-        return;
+        continue;
       }
 
       const prevMap = knownTableQtyMap[tKey] || {};
-      const hadPreviousItems = Object.keys(prevMap).length > 0 || Boolean(pushedSigMap[tKey]);
+      const hadPreviousItems = !forceAll && (Object.keys(prevMap).length > 0 || Boolean(pushedSigMap[tKey]));
       const deltaItems = [];
 
       Object.keys(currentQtyByItem).forEach((k) => {
@@ -7780,22 +7862,22 @@ function initKitchenBridgeAndControls(tenantId) {
         }
       });
 
-      const itemsToSend = deltaItems.length > 0 ? deltaItems : tbl.items;
-      knownTableQtyMap[tKey] = currentQtyByItem;
-      pushedSigMap[tKey] = currentSig;
-      try { localStorage.setItem(kdsSigStorageKey, JSON.stringify(pushedSigMap)); } catch (e) {}
-
+      const itemsToSend = (!forceAll && deltaItems.length > 0) ? deltaItems : tbl.items;
       if (itemsToSend.length > 0) {
-        pushOrderToKitchenQueue({
+        await pushOrderToKitchenQueue({
           sourceKey: `TBL_${tKey}_${Date.now()}`,
           table: tbl.number,
           queueNumber: tbl.queueNumber || "",
           items: itemsToSend,
           note: tbl.note || "",
-          isAddon: hadPreviousItems && !isInitialTablesLoad
+          isAddon: hadPreviousItems && !isFirstScan
         });
 
-        if (!isInitialTablesLoad && isKitchenTicketAutoOn() && db.operationMode !== "prepaid") {
+        knownTableQtyMap[tKey] = currentQtyByItem;
+        pushedSigMap[tKey] = currentSig;
+        try { localStorage.setItem(kdsSigStorageKey, JSON.stringify(pushedSigMap)); } catch (e) {}
+
+        if (!isFirstScan && !forceAll && isKitchenTicketAutoOn() && db.operationMode !== "prepaid") {
           printStandaloneKitchenTicket({
             table: tbl.number,
             queueNumber: tbl.queueNumber || "",
@@ -7806,9 +7888,8 @@ function initKitchenBridgeAndControls(tenantId) {
           });
         }
       }
-    });
+    }
 
-    // Bersihkan jejak meja yang sudah kosong/dibayar agar siap untuk tamu berikutnya
     let sigChanged = false;
     Object.keys(pushedSigMap).forEach((k) => {
       if (!activeTableKeys.has(k)) {
@@ -7821,8 +7902,32 @@ function initKitchenBridgeAndControls(tenantId) {
       try { localStorage.setItem(kdsSigStorageKey, JSON.stringify(pushedSigMap)); } catch (e) {}
     }
 
-    isInitialTablesLoad = false;
-  });
+    isFirstScan = false;
+  }
+
+  window.syncAllOccupiedTablesToKdsNow = async function() {
+    await evaluateOccupiedTablesForKds(true);
+    document.getElementById("manualKitchenTicketModal")?.classList.add("hidden");
+    if (typeof showToast === "function") {
+      showToast("🖥️ Semua meja aktif berhasil dikirim ke Layar Dapur (KDS)!");
+    }
+  };
+
+  // Hook ke fungsi save() bawaan aplikasi agar setiap klik "Simpan ke Meja" langsung masuk KDS
+  if (typeof window.save === "function" && !window.save._kdsHooked) {
+    const origSave = window.save;
+    window.save = function(...args) {
+      const res = origSave.apply(this, args);
+      setTimeout(() => evaluateOccupiedTablesForKds(false), 150);
+      return res;
+    };
+    window.save._kdsHooked = true;
+  }
+
+  // Jalankan pengecekan awal & pantau berkala tiap 2,5 detik sebagai cadangan
+  setTimeout(() => evaluateOccupiedTablesForKds(false), 700);
+  if (window._kdsPollInterval) clearInterval(window._kdsPollInterval);
+  window._kdsPollInterval = setInterval(() => evaluateOccupiedTablesForKds(false), 2500);
 
   // 3. Notifikasi ringan ke Kasir saat Koki menekan "Siap Antar" di Layar Dapur
   let isInitialKdsLoad = true;
