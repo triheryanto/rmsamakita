@@ -8488,43 +8488,6 @@ async function initKitchenDisplayMode() {
     document.head.appendChild(meta2);
   } catch (e) {}
 
-  // 2. Masuk Fullscreen otomatis pada sentuhan layar pertama + Tombol melayang jika keluar fullscreen
-  const requestFull = () => {
-    const el = document.documentElement;
-    if (document.fullscreenElement || document.webkitFullscreenElement) return;
-    if (el.requestFullscreen) {
-      el.requestFullscreen().catch(() => {});
-    } else if (el.webkitRequestFullscreen) {
-      el.webkitRequestFullscreen();
-    }
-  };
-
-  const onFirstInteraction = () => {
-    requestFull();
-    window.removeEventListener("pointerdown", onFirstInteraction);
-  };
-  window.addEventListener("pointerdown", onFirstInteraction, { passive: true });
-
-  // Tombol kecil melayang di pojok kanan atas (otomatis sembunyi saat sudah fullscreen)
-  window.addEventListener("DOMContentLoaded", () => {
-    if (document.getElementById("floatingFullscreenBtn")) return;
-    const btn = document.createElement("button");
-    btn.id = "floatingFullscreenBtn";
-    btn.type = "button";
-    btn.title = "Tampilan Layar Penuh";
-    btn.textContent = "⛶";
-    btn.style.cssText = "position:fixed;top:10px;right:10px;z-index:9997;width:34px;height:34px;border-radius:999px;border:1px solid rgba(255,255,255,0.25);background:rgba(15,23,42,0.72);color:#fff;font-size:15px;cursor:pointer;backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;";
-    btn.onclick = () => requestFull();
-    document.body.appendChild(btn);
-
-    const syncBtnVis = () => {
-      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-      btn.style.display = isFs ? "none" : "flex";
-    };
-    document.addEventListener("fullscreenchange", syncBtnVis);
-    document.addEventListener("webkitfullscreenchange", syncBtnVis);
-  });
-
   // 3. Jaga layar tetap menyala (WakeLock) pada Kasir & Layar Dapur (KDS)
   let wakeLockObj = null;
   const keepScreenAwake = async () => {
