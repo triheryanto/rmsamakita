@@ -7907,6 +7907,7 @@ function initKitchenBridgeAndControls(tenantId) {
         <button type="button" id="btnManualKitchenTicket" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;">🖨️ Cetak Tiket Dapur</button>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <button type="button" id="btnCashierShift" style="background:#fef3c7;border:1.5px solid #fcd34d;color:#92400e;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;">💰 Kas Shift</button>
         <button type="button" id="btnSetupQrGeofence" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;color:#059669;border-color:#a7f3d0;">📍 Kunci GPS QR</button>
         <button type="button" id="btnOpenKdsLinkModal" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;color:#0284c7;border-color:#bae6fd;">🖥️ Layar Dapur (KDS)</button>
       </div>
@@ -7914,6 +7915,9 @@ function initKitchenBridgeAndControls(tenantId) {
     posPage.insertBefore(bar, posPage.firstChild);
 
     document.getElementById("btnSetupQrGeofence").onclick = () => configureRestaurantQrGeofence(tenantId);
+    if (typeof initCashierShiftManager === "function") {
+      initCashierShiftManager(tenantId);
+    }
 
     document.getElementById("btnToggleKitchenAuto").onclick = () => {
       setKitchenTicketAutoOn(!isKitchenTicketAutoOn());
@@ -8459,6 +8463,610 @@ async function verifyCustomerWithinRestaurantRadius(tenantId) {
     return true;
   }
 }
+
+// =========================================================
+// MANAJEMEN SHIFT KASIR (KAS AWAL, KAS KELUAR LACI & KAS AKHIR)
+// =========================================================
+function formatRpShift(amount) {
+  const num = Number(amount || 0);
+  const absFormatted = Math.abs(Math.round(num)).toLocaleString("id-ID");
+  return num < 0 ? `-Rp ${absFormatted}` : `Rp ${absFormatted}`;
+}
+
+function getShiftLocalStorageKey(tenantId) {
+  return `samakita_active_shift_${tenantId || currentTenantId || "default"}`;
+}
+
+function getShiftHistoryLocalStorageKey(tenantId) {
+  return `samakita_shift_history_${tenantId || currentTenantId || "default"}`;
+}
+
+function getCurrentActiveShift(tenantId) {
+  const tId = tenantId || currentTenantId;
+  if (!tId) return null;
+  try {
+    const raw = localStorage.getItem(getShiftLocalStorageKey(tId));
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveCurrentActiveShift(shiftObj, tenantId) {
+  const tId = tenantId || currentTenantId;
+  if (!tId) return;
+  try {
+    if (shiftObj) {
+      localStorage.setItem(getShiftLocalStorageKey(tId), JSON.stringify(shiftObj));
+    } else {
+      localStorage.removeItem(getShiftLocalStorageKey(tId));
+    }
+  } catch (e) {}
+
+  if (isFirebaseConnected && fbDb && shiftObj && shiftObj.id) {
+    fbDb.ref(`tenants/${tId}/shifts/${shiftObj.id}`).set(shiftObj).catch(() => {});
+  }
+  updateCashierShiftButtonUI(tId);
+}
+
+function getClosedShiftHistory(tenantId) {
+  const tId = tenantId || currentTenantId;
+  if (!tId) return [];
+  try {
+    const raw = localStorage.getItem(getShiftHistoryLocalStorageKey(tId));
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function computeLiveShiftMetrics(shift) {
+  if (!shift) return null;
+  const openedMs = new Date(shift.openedAt || 0).getTime();
+  const closedMs = shift.closedAt ? new Date(shift.closedAt).getTime() : Date.now();
+  const allSales = (typeof db !== "undefined" && Array.isArray(db.sales)) ? db.sales : [];
+
+  const shiftSales = allSales.filter((s) => {
+    if (!s || s.isUnpaidBill) return false;
+    const t = new Date(s.time || 0).getTime();
+    return t >= openedMs && t <= closedMs;
+  });
+
+  let cashSales = 0;
+  let cashCount = 0;
+  let qrisSales = 0;
+  let transferSales = 0;
+
+  shiftSales.forEach((s) => {
+    const total = Number(s.total || 0);
+    const method = String(s.method || "Tunai");
+    if (/tunai|cash/i.test(method)) {
+      cashSales += total;
+      cashCount++;
+    } else if (/qris/i.test(method)) {
+      qrisSales += total;
+    } else {
+      transferSales += total;
+    }
+  });
+
+  const movements = Array.isArray(shift.movements) ? shift.movements : [];
+  let cashIn = 0;
+  let cashOut = 0;
+  movements.forEach((m) => {
+    const amt = Number(m.amount || 0);
+    if (m.type === "IN") cashIn += amt;
+    else cashOut += amt;
+  });
+
+  const openingCash = Number(shift.openingCash || 0);
+  const expectedDrawerCash = openingCash + cashSales + cashIn - cashOut;
+  const totalSales = cashSales + qrisSales + transferSales;
+
+  return {
+    openingCash,
+    cashSales,
+    cashCount,
+    qrisSales,
+    transferSales,
+    totalSales,
+    totalTxCount: shiftSales.length,
+    cashIn,
+    cashOut,
+    movements,
+    expectedDrawerCash
+  };
+}
+
+function updateCashierShiftButtonUI(tenantId) {
+  const btn = document.getElementById("btnCashierShift");
+  if (!btn) return;
+  const active = getCurrentActiveShift(tenantId);
+  if (active && active.status === "OPEN") {
+    const metrics = computeLiveShiftMetrics(active);
+    btn.textContent = `🟢 Shift: ${formatRpShift(metrics ? metrics.expectedDrawerCash : active.openingCash)}`;
+    btn.style.background = "#ecfdf5";
+    btn.style.borderColor = "#6ee7b7";
+    btn.style.color = "#065f46";
+  } else {
+    btn.textContent = "💰 Kas Shift";
+    btn.style.background = "#fef3c7";
+    btn.style.borderColor = "#fcd34d";
+    btn.style.color = "#92400e";
+  }
+}
+
+function initCashierShiftManager(tenantId) {
+  const btn = document.getElementById("btnCashierShift");
+  if (btn) {
+    btn.onclick = () => openCashierShiftModal(tenantId);
+  }
+  updateCashierShiftButtonUI(tenantId);
+
+  if (isFirebaseConnected && fbDb && tenantId) {
+    attachTenantListener(`tenants/${tenantId}/shifts`, "value", (snap) => {
+      const val = snap.val();
+      if (!val || typeof val !== "object") return;
+      const list = Object.values(val).filter(x => x && x.id);
+
+      const openRemote = list
+        .filter(x => x.status === "OPEN")
+        .sort((a, b) => new Date(b.openedAt || 0) - new Date(a.openedAt || 0))[0];
+
+      if (openRemote) {
+        try {
+          localStorage.setItem(getShiftLocalStorageKey(tenantId), JSON.stringify(openRemote));
+        } catch (e) {}
+      }
+
+      const closedList = list
+        .filter(x => x.status === "CLOSED")
+        .sort((a, b) => new Date(b.closedAt || 0) - new Date(a.closedAt || 0))
+        .slice(0, 20);
+      try {
+        localStorage.setItem(getShiftHistoryLocalStorageKey(tenantId), JSON.stringify(closedList));
+      } catch (e) {}
+
+      updateCashierShiftButtonUI(tenantId);
+    });
+  }
+
+  if (window._shiftBadgeInterval) clearInterval(window._shiftBadgeInterval);
+  window._shiftBadgeInterval = setInterval(() => updateCashierShiftButtonUI(tenantId), 5000);
+}
+
+async function printShiftSummaryReceipt(shiftRecord) {
+  if (!shiftRecord) return;
+  const metrics = shiftRecord.summary || computeLiveShiftMetrics(shiftRecord);
+  const size = (typeof db !== "undefined" && db.paperSize) ? db.paperSize : "58";
+  const channel = (typeof db !== "undefined" && db.printChannel) ? db.printChannel : "rawbt";
+  const restoName = (typeof db !== "undefined" && db.profile?.name) ? db.profile.name : "Restoran";
+  const lineWidth = size === "80" ? 48 : 32;
+  const lineDash = "-".repeat(lineWidth) + "\n";
+
+  const padRow = (left, right) => {
+    const l = String(left);
+    const r = String(right);
+    const space = Math.max(1, lineWidth - l.length - r.length);
+    return l + " ".repeat(space) + r + "\n";
+  };
+
+  const openStr = new Date(shiftRecord.openedAt).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" });
+  const closeStr = shiftRecord.closedAt
+    ? new Date(shiftRecord.closedAt).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })
+    : "Masih Berjalan";
+
+  const actualCash = shiftRecord.closingCash !== undefined ? Number(shiftRecord.closingCash) : metrics.expectedDrawerCash;
+  const diffCash = shiftRecord.difference !== undefined ? Number(shiftRecord.difference) : (actualCash - metrics.expectedDrawerCash);
+
+  if (channel === "browser") {
+    const win = window.open("", "_blank", "width=360,height=600");
+    if (win) {
+      win.document.write(`
+        <html><head><title>Rekap Shift Kasir</title></head>
+        <body style="font-family:'Courier New',monospace;padding:12px;max-width:300px;margin:0 auto;font-size:12px;">
+          <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;">
+            <div style="font-weight:bold;font-size:14px;">${restoName}</div>
+            <div style="font-weight:bold;">REKAP TUTUP SHIFT KASIR</div>
+            <div>Kasir: ${shiftRecord.cashierName || "-"}</div>
+            <div>Buka : ${openStr}</div>
+            <div>Tutup: ${closeStr}</div>
+          </div>
+          <div style="padding:8px 0;border-bottom:1px dashed #000;">
+            <div style="display:flex;justify-content:space-between;"><span>Kas Awal</span><b>${formatRpShift(metrics.openingCash)}</b></div>
+            <div style="display:flex;justify-content:space-between;"><span>+ Jual Tunai (${metrics.cashCount}x)</span><b>${formatRpShift(metrics.cashSales)}</b></div>
+            <div style="display:flex;justify-content:space-between;"><span>+ Tambah Modal</span><b>${formatRpShift(metrics.cashIn)}</b></div>
+            <div style="display:flex;justify-content:space-between;"><span>- Kas Keluar</span><b>${formatRpShift(metrics.cashOut)}</b></div>
+            <div style="display:flex;justify-content:space-between;border-top:1px dashed #000;margin-top:4px;padding-top:4px;"><span>Kas Sistem</span><b>${formatRpShift(metrics.expectedDrawerCash)}</b></div>
+            <div style="display:flex;justify-content:space-between;"><span>Kas Fisik Laci</span><b>${formatRpShift(actualCash)}</b></div>
+            <div style="display:flex;justify-content:space-between;"><span>Selisih Kas</span><b>${formatRpShift(diffCash)}</b></div>
+          </div>
+          <div style="padding:8px 0;border-bottom:1px dashed #000;">
+            <div style="display:flex;justify-content:space-between;"><span>Omzet QRIS</span><span>${formatRpShift(metrics.qrisSales)}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>Omzet Transfer</span><span>${formatRpShift(metrics.transferSales)}</span></div>
+            <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>TOTAL OMZET</span><span>${formatRpShift(metrics.totalSales)}</span></div>
+          </div>
+          ${(metrics.movements || []).length ? `
+            <div style="padding:6px 0;border-bottom:1px dashed #000;">
+              <b>Rincian Kas Laci:</b>
+              ${metrics.movements.map(m => `<div>${m.type === "IN" ? "[+]" : "[-]"} ${m.note}: ${formatRpShift(m.amount)}</div>`).join("")}
+            </div>
+          ` : ""}
+          ${shiftRecord.closeNote ? `<div style="padding-top:6px;">Catatan: ${shiftRecord.closeNote}</div>` : ""}
+          <script>window.onload=function(){window.print();setTimeout(function(){window.close();},400);};<\/script>
+        </body></html>
+      `);
+      win.document.close();
+    }
+    return;
+  }
+
+  const encoder = new TextEncoder();
+  const chunks = [];
+  const pushBytes = (arr) => chunks.push(new Uint8Array(arr));
+  const pushText = (str) => chunks.push(encoder.encode(str));
+
+  pushBytes([0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
+  pushText(`${restoName}\n`);
+  pushText("REKAP TUTUP SHIFT KASIR\n");
+  pushBytes([0x1B, 0x45, 0x00, 0x1B, 0x61, 0x00]);
+  pushText(lineDash);
+  pushText(`Kasir : ${shiftRecord.cashierName || "-"}\n`);
+  pushText(`Buka  : ${openStr}\n`);
+  pushText(`Tutup : ${closeStr}\n`);
+  pushText(lineDash);
+  pushText(padRow("Kas Awal:", formatRpShift(metrics.openingCash)));
+  pushText(padRow(`+ Tunai (${metrics.cashCount}x):`, formatRpShift(metrics.cashSales)));
+  pushText(padRow("+ Tambah Modal:", formatRpShift(metrics.cashIn)));
+  pushText(padRow("- Kas Keluar:", formatRpShift(metrics.cashOut)));
+  pushText(lineDash);
+  pushBytes([0x1B, 0x45, 0x01]);
+  pushText(padRow("Kas Sistem:", formatRpShift(metrics.expectedDrawerCash)));
+  pushText(padRow("Kas Fisik Laci:", formatRpShift(actualCash)));
+  pushText(padRow("Selisih Kas:", formatRpShift(diffCash)));
+  pushBytes([0x1B, 0x45, 0x00]);
+  pushText(lineDash);
+  pushText(padRow("Omzet QRIS:", formatRpShift(metrics.qrisSales)));
+  pushText(padRow("Omzet Transfer:", formatRpShift(metrics.transferSales)));
+  pushBytes([0x1B, 0x45, 0x01]);
+  pushText(padRow("TOTAL OMZET:", formatRpShift(metrics.totalSales)));
+  pushBytes([0x1B, 0x45, 0x00]);
+
+  if ((metrics.movements || []).length > 0) {
+    pushText(lineDash);
+    pushText("Rincian Kas Keluar/Masuk:\n");
+    metrics.movements.forEach((m) => {
+      const sign = m.type === "IN" ? "+" : "-";
+      pushText(`${sign}${formatRpShift(m.amount)} (${m.note})\n`);
+    });
+  }
+
+  if (shiftRecord.closeNote) {
+    pushText(lineDash);
+    pushText(`Catatan: ${shiftRecord.closeNote}\n`);
+  }
+  pushText(lineDash + "\n\n\n\n");
+
+  const totalLen = chunks.reduce((s, c) => s + c.length, 0);
+  const fullPayload = new Uint8Array(totalLen);
+  let offset = 0;
+  chunks.forEach((c) => {
+    fullPayload.set(c, offset);
+    offset += c.length;
+  });
+
+  if (channel === "bluetooth" && typeof btCharacteristic !== "undefined" && btCharacteristic) {
+    for (let i = 0; i < fullPayload.length; i += 100) {
+      await btCharacteristic.writeValue(fullPayload.slice(i, i + 100));
+    }
+  } else {
+    const b64 = encodeBytesToBase64(fullPayload);
+    window.location.href = `rawbt:base64,${b64}`;
+  }
+}
+
+function openCashierShiftModal(tenantId) {
+  const tId = tenantId || currentTenantId;
+  let modal = document.getElementById("cashierShiftModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "cashierShiftModal";
+    modal.className = "modal-backdrop";
+    modal.style.zIndex = "9998";
+    document.body.appendChild(modal);
+  }
+
+  const activeShift = getCurrentActiveShift(tId);
+  const historyList = getClosedShiftHistory(tId);
+  const defaultCashier = (typeof currentUser !== "undefined" && currentUser)
+    ? (currentUser.name || currentUser.displayName || currentUser.email || "Kasir")
+    : "Kasir";
+
+  if (!activeShift || activeShift.status !== "OPEN") {
+    modal.innerHTML = `
+      <div class="modal-card" style="max-width:450px;width:95%;max-height:90vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;">💰 Buka Shift Kasir (Kas Awal)</h3>
+          <button type="button" onclick="document.getElementById('cashierShiftModal').classList.add('hidden')" class="outline" style="padding:4px 10px;">✕</button>
+        </div>
+        <p style="font-size:12.5px;color:#64748b;margin:0 0 12px;">Catat modal uang kembalian awal di laci sebelum mulai transaksi agar perhitungan kas akhir otomatis akurat.</p>
+
+        <div style="display:flex;flex-direction:column;gap:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;">
+          <div>
+            <label style="font-size:12px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Nama Kasir Bertugas</label>
+            <input type="text" id="shiftOpenCashierName" value="${defaultCashier}" style="width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Nominal Kas Awal di Laci (Rp)</label>
+            <input type="number" id="shiftOpeningCashInput" placeholder="0" value="0" min="0" style="width:100%;padding:10px;border:1.5px solid #059669;border-radius:8px;font-size:16px;font-weight:800;">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+              ${[100000, 200000, 300000, 500000].map(amt => `
+                <button type="button" class="outline" style="padding:4px 8px;font-size:11.5px;border-radius:6px;" onclick="document.getElementById('shiftOpeningCashInput').value=${amt}">${formatRpShift(amt)}</button>
+              `).join("")}
+            </div>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Catatan Buka Shift (Opsional)</label>
+            <input type="text" id="shiftOpenNoteInput" placeholder="Contoh: Shift Pagi" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;">
+          </div>
+          <button type="button" id="btnConfirmOpenShift" style="width:100%;background:#059669;color:#fff;border:none;border-radius:10px;padding:11px;font-weight:800;font-size:14px;cursor:pointer;">🟢 Mulai Shift &amp; Simpan Kas Awal</button>
+        </div>
+
+        ${historyList.length > 0 ? `
+          <div style="margin-top:16px;">
+            <div style="font-size:12px;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:8px;">Riwayat Shift Selesai (${historyList.length})</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${historyList.slice(0, 6).map((h, idx) => {
+                const diff = Number(h.difference || 0);
+                const diffColor = diff === 0 ? "#059669" : (diff < 0 ? "#dc2626" : "#0284c7");
+                return `
+                  <div style="border:1px solid #e2e8f0;border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div style="font-size:12px;">
+                      <b>${h.cashierName || "Kasir"}</b> · ${new Date(h.closedAt).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}
+                      <div style="color:#64748b;">Fisik: <b>${formatRpShift(h.closingCash)}</b> · Selisih: <b style="color:${diffColor};">${formatRpShift(diff)}</b></div>
+                    </div>
+                    <button type="button" class="outline" style="padding:6px 9px;font-size:11.5px;border-radius:8px;flex-shrink:0;" onclick="reprintClosedShiftByIndex(${idx})">🖨️ Rekap</button>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+    modal.classList.remove("hidden");
+
+    document.getElementById("btnConfirmOpenShift").onclick = () => {
+      const cashierName = (document.getElementById("shiftOpenCashierName").value || "Kasir").trim();
+      const openingCash = Math.max(0, Number(document.getElementById("shiftOpeningCashInput").value || 0));
+      const openNote = (document.getElementById("shiftOpenNoteInput").value || "").trim();
+
+      const newShift = {
+        id: `SHF-${Date.now()}`,
+        status: "OPEN",
+        cashierName,
+        openingCash,
+        openNote,
+        openedAt: new Date().toISOString(),
+        movements: []
+      };
+      saveCurrentActiveShift(newShift, tId);
+      if (typeof showToast === "function") {
+        showToast(`🟢 Shift dibuka (${cashierName}) dengan kas awal ${formatRpShift(openingCash)}`);
+      }
+      openCashierShiftModal(tId);
+    };
+    return;
+  }
+
+  // Tampilan saat Shift sedang AKTIF (Ringkasan Kas, Kas Keluar/Masuk Laci, & Tutup Shift)
+  const metrics = computeLiveShiftMetrics(activeShift);
+  const openTimeStr = new Date(activeShift.openedAt).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" });
+
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:470px;width:95%;max-height:92vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div>
+          <h3 style="margin:0;">🟢 Shift Aktif · ${activeShift.cashierName}</h3>
+          <small style="color:#64748b;">Dibuka: ${openTimeStr}${activeShift.openNote ? ` · ${activeShift.openNote}` : ""}</small>
+        </div>
+        <button type="button" onclick="document.getElementById('cashierShiftModal').classList.add('hidden')" class="outline" style="padding:4px 10px;">✕</button>
+      </div>
+
+      <!-- 1. Ringkasan Kas Laci -->
+      <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:11px;margin-bottom:12px;font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;padding:2px 0;"><span>Kas Awal (Modal Laci)</span><b>${formatRpShift(metrics.openingCash)}</b></div>
+        <div style="display:flex;justify-content:space-between;padding:2px 0;color:#047857;"><span>+ Penjualan Tunai (${metrics.cashCount} transaksi)</span><b>${formatRpShift(metrics.cashSales)}</b></div>
+        <div style="display:flex;justify-content:space-between;padding:2px 0;color:#0369a1;"><span>+ Tambah Modal Laci</span><b>${formatRpShift(metrics.cashIn)}</b></div>
+        <div style="display:flex;justify-content:space-between;padding:2px 0;color:#b91c1c;"><span>- Kas Keluar Laci</span><b>${formatRpShift(metrics.cashOut)}</b></div>
+        <div style="border-top:1.5px dashed #16a34a;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-size:15px;color:#065f46;">
+          <b>KAS SEHARUSNYA DI LACI</b>
+          <b>${formatRpShift(metrics.expectedDrawerCash)}</b>
+        </div>
+        <div style="border-top:1px solid #bbf7d0;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-size:11.5px;color:#475569;">
+          <span>Non-Tunai: QRIS <b>${formatRpShift(metrics.qrisSales)}</b> · Transfer <b>${formatRpShift(metrics.transferSales)}</b></span>
+          <span>Total Omzet: <b>${formatRpShift(metrics.totalSales)}</b></span>
+        </div>
+      </div>
+
+      <!-- 2. Catat Kas Keluar / Tambah Modal Laci -->
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:11px;margin-bottom:12px;">
+        <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:8px;">💸 Catat Kas Keluar / Tambah Modal Laci</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+          <select id="shiftMoveType" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;font-weight:700;">
+            <option value="OUT">➖ Kas Keluar (Belanja)</option>
+            <option value="IN">➕ Tambah Modal Laci</option>
+          </select>
+          <input type="number" id="shiftMoveAmount" placeholder="Nominal (Rp)" min="1" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:700;">
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="shiftMoveNote" placeholder="Keterangan (mis: beli es batu, galon, gas)" style="flex:1;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;">
+          <button type="button" id="btnAddShiftMovement" style="background:#0284c7;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:700;font-size:12.5px;cursor:pointer;">Simpan</button>
+        </div>
+
+        ${metrics.movements.length > 0 ? `
+          <div style="margin-top:8px;max-height:110px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
+            ${metrics.movements.map((m, idx) => `
+              <div style="display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:5px 8px;font-size:12px;">
+                <span>
+                  <b style="color:${m.type === "IN" ? "#059669" : "#dc2626"};">${m.type === "IN" ? "+" : "-"}${formatRpShift(m.amount)}</b> · ${m.note}
+                </span>
+                <button type="button" onclick="deleteShiftMovementByIndex(${idx})" style="background:none;border:none;color:#94a3b8;font-weight:800;cursor:pointer;" title="Hapus">✕</button>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+      </div>
+
+      <!-- 3. Tutup Shift (Kas Akhir) -->
+      <div style="background:#fff1f2;border:1.5px solid #fecdd3;border-radius:12px;padding:11px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:12.5px;font-weight:800;color:#9f1239;">🔒 Tutup Shift &amp; Hitung Kas Akhir</span>
+          <button type="button" onclick="document.getElementById('shiftClosingCashInput').value=${metrics.expectedDrawerCash};document.getElementById('shiftClosingCashInput').dispatchEvent(new Event('input'));" style="background:#fff;border:1px solid #fda4af;color:#9f1239;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:700;cursor:pointer;">Isi Sesuai Sistem</button>
+        </div>
+        <input type="number" id="shiftClosingCashInput" placeholder="Masukkan total uang tunai fisik di laci (Rp)" min="0" style="width:100%;padding:10px;border:1.5px solid #f43f5e;border-radius:8px;font-size:15px;font-weight:800;margin-bottom:6px;">
+        <div id="shiftDiffPreviewBox" style="font-size:12.5px;font-weight:800;padding:6px 9px;border-radius:8px;background:#fff;color:#475569;margin-bottom:6px;">
+          Masukkan jumlah uang fisik di laci untuk melihat selisih...
+        </div>
+        <input type="text" id="shiftCloseNoteInput" placeholder="Catatan tutup shift / keterangan selisih (opsional)" style="width:100%;padding:8px;border:1px solid #fecdd3;border-radius:8px;font-size:12.5px;margin-bottom:8px;">
+        <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;">
+          <button type="button" id="btnPrintCurrentShiftPreview" class="outline" style="border-radius:10px;padding:10px;font-weight:700;font-size:12.5px;cursor:pointer;">🖨️ Cetak Sementara</button>
+          <button type="button" id="btnConfirmCloseShift" style="background:#e11d48;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:800;font-size:13px;cursor:pointer;">🔒 Tutup Shift Sekarang</button>
+        </div>
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+
+  document.getElementById("btnAddShiftMovement").onclick = () => {
+    const moveType = document.getElementById("shiftMoveType").value;
+    const moveAmt = Math.max(0, Number(document.getElementById("shiftMoveAmount").value || 0));
+    const moveNote = (document.getElementById("shiftMoveNote").value || "").trim();
+    if (!moveAmt) {
+      alert("Masukkan nominal uang terlebih dahulu.");
+      return;
+    }
+    if (!moveNote) {
+      alert("Isi keterangan singkat (misalnya: beli es batu / tambah kembalian).");
+      return;
+    }
+    const cur = getCurrentActiveShift(tId);
+    if (!cur) return;
+    if (!Array.isArray(cur.movements)) cur.movements = [];
+    cur.movements.push({
+      id: `MOV-${Date.now()}`,
+      type: moveType,
+      amount: moveAmt,
+      note: moveNote,
+      time: new Date().toISOString()
+    });
+    saveCurrentActiveShift(cur, tId);
+    if (typeof showToast === "function") {
+      showToast(`${moveType === "IN" ? "➕ Modal laci ditambah" : "💸 Kas keluar dicatat"}: ${formatRpShift(moveAmt)}`);
+    }
+    openCashierShiftModal(tId);
+  };
+
+  const closeCashInput = document.getElementById("shiftClosingCashInput");
+  const diffBox = document.getElementById("shiftDiffPreviewBox");
+  closeCashInput.addEventListener("input", () => {
+    if (closeCashInput.value === "") {
+      diffBox.style.background = "#fff";
+      diffBox.style.color = "#475569";
+      diffBox.textContent = "Masukkan jumlah uang fisik di laci untuk melihat selisih...";
+      return;
+    }
+    const actual = Number(closeCashInput.value || 0);
+    const diff = actual - metrics.expectedDrawerCash;
+    if (diff === 0) {
+      diffBox.style.background = "#dcfce7";
+      diffBox.style.color = "#166534";
+      diffBox.textContent = "✅ KAS PAS / SEIMBANG (Selisih Rp 0)";
+    } else if (diff < 0) {
+      diffBox.style.background = "#fee2e2";
+      diffBox.style.color = "#991b1b";
+      diffBox.textContent = `⚠️ KAS KURANG: ${formatRpShift(diff)} dari hitungan sistem`;
+    } else {
+      diffBox.style.background = "#dbeafe";
+      diffBox.style.color = "#1e40af";
+      diffBox.textContent = `ℹ️ KAS LEBIH: +${formatRpShift(diff)} dari hitungan sistem`;
+    }
+  });
+
+  document.getElementById("btnPrintCurrentShiftPreview").onclick = () => {
+    const cur = getCurrentActiveShift(tId);
+    if (!cur) return;
+    const actualVal = closeCashInput.value !== "" ? Number(closeCashInput.value) : metrics.expectedDrawerCash;
+    printShiftSummaryReceipt({
+      ...cur,
+      closingCash: actualVal,
+      difference: actualVal - metrics.expectedDrawerCash,
+      summary: metrics
+    });
+  };
+
+  document.getElementById("btnConfirmCloseShift").onclick = async () => {
+    if (closeCashInput.value === "") {
+      alert("Masukkan total uang tunai fisik di laci terlebih dahulu sebelum menutup shift.");
+      closeCashInput.focus();
+      return;
+    }
+    const closingCash = Math.max(0, Number(closeCashInput.value || 0));
+    const closeNote = (document.getElementById("shiftCloseNoteInput").value || "").trim();
+    const cur = getCurrentActiveShift(tId);
+    if (!cur) return;
+
+    const finalMetrics = computeLiveShiftMetrics(cur);
+    const difference = closingCash - finalMetrics.expectedDrawerCash;
+    const closedRecord = {
+      ...cur,
+      status: "CLOSED",
+      closedAt: new Date().toISOString(),
+      closingCash,
+      expectedCash: finalMetrics.expectedDrawerCash,
+      difference,
+      closeNote,
+      summary: finalMetrics
+    };
+
+    const hist = getClosedShiftHistory(tId);
+    hist.unshift(closedRecord);
+    try {
+      localStorage.setItem(getShiftHistoryLocalStorageKey(tId), JSON.stringify(hist.slice(0, 20)));
+    } catch (e) {}
+
+    if (isFirebaseConnected && fbDb) {
+      await fbDb.ref(`tenants/${tId}/shifts/${closedRecord.id}`).set(closedRecord).catch(() => {});
+    }
+    saveCurrentActiveShift(null, tId);
+
+    document.getElementById("cashierShiftModal")?.classList.add("hidden");
+    if (typeof showToast === "function") {
+      showToast(`🔒 Shift ditutup! Selisih kas: ${formatRpShift(difference)}`);
+    }
+
+    const doPrint = confirm(`Shift berhasil ditutup.\nKas Sistem: ${formatRpShift(finalMetrics.expectedDrawerCash)}\nKas Fisik: ${formatRpShift(closingCash)}\nSelisih: ${formatRpShift(difference)}\n\nCetak struk rekap tutup shift sekarang?`);
+    if (doPrint) {
+      printShiftSummaryReceipt(closedRecord);
+    }
+  };
+}
+
+window.deleteShiftMovementByIndex = function(idx) {
+  const cur = getCurrentActiveShift(currentTenantId);
+  if (!cur || !Array.isArray(cur.movements)) return;
+  cur.movements.splice(idx, 1);
+  saveCurrentActiveShift(cur, currentTenantId);
+  openCashierShiftModal(currentTenantId);
+};
+
+window.reprintClosedShiftByIndex = function(idx) {
+  const hist = getClosedShiftHistory(currentTenantId);
+  if (hist[idx]) {
+    printShiftSummaryReceipt(hist[idx]);
+  }
+};
 
 // Inisialisasi Awal Berdasarkan URL (Struk Digital vs Layar Dapur KDS vs Pelanggan QR Meja vs Login)
 if (isDigitalReceiptMode) {
