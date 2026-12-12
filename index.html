@@ -2671,11 +2671,47 @@ async function markPushedQrisBillAsPaid(paidMethod = "QRIS") {
     alert("✅ Konfirmasi pembayaran sudah dikirim ke kasir!");
   }
 
+  function lockAndClearCustomerBrowserSession() {
+    try {
+      sessionStorage.clear();
+      Object.keys(localStorage).forEach((k) => {
+        if (/cart|order|samakita_cust|table/i.test(k)) {
+          localStorage.removeItem(k);
+        }
+      });
+    } catch (e) {}
+
+    // Hapus parameter ?tenant=...&table=... dari URL tab aktif agar refresh/back tidak membuka menu lagi
+    try {
+      const cleanUrl = window.location.origin + window.location.pathname;
+      window.history.replaceState(null, "", cleanUrl);
+    } catch (e) {}
+
+    // Coba tutup tab browser jika diizinkan sistem, sekaligus kunci layar sesi selesai
+    try { window.close(); } catch (e) {}
+
+    document.body.innerHTML = `
+      <div style="min-height:100vh;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;text-align:center;">
+        <div style="max-width:380px;background:#1e293b;border:1px solid #334155;border-radius:18px;padding:28px 20px;">
+          <div style="font-size:48px;margin-bottom:10px;">✅</div>
+          <h2 style="margin:0 0 8px;font-size:20px;">Sesi Pemesanan Selesai</h2>
+          <p style="margin:0 0 18px;font-size:13.5px;color:#94a3b8;line-height:1.5;">
+            Terima kasih atas kunjungan Anda. Riwayat sesi meja telah dihapus dan dikunci demi keamanan. Silakan tutup halaman browser ini.
+          </p>
+          <button type="button" onclick="window.close()" style="width:100%;background:#059669;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;">Tutup Halaman</button>
+        </div>
+      </div>
+    `;
+  }
+
   async function dismissCustomerPaidReceipt() {
     document.getElementById("custPushQrisModal")?.classList.add("hidden");
     if (typeof fbDb !== "undefined" && fbDb) {
-      await fbDb.ref(`tenants/${tId}/table_orders/${tblId}/active_bill`).remove();
+      try {
+        await fbDb.ref(`tenants/${tId}/table_orders/${tblId}/active_bill`).remove();
+      } catch (e) {}
     }
+    lockAndClearCustomerBrowserSession();
   }
 
   function ensureCustomerPushQrisModal() {
@@ -7866,13 +7902,19 @@ function initKitchenBridgeAndControls(tenantId) {
     bar.id = "kitchenPosControlBar";
     bar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-bottom:10px;";
     bar.innerHTML = `
+      bar.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
         <button type="button" id="btnToggleKitchenAuto" style="border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;">🍳 Tiket Dapur: OFF</button>
         <button type="button" id="btnManualKitchenTicket" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;">🖨️ Cetak Tiket Dapur</button>
       </div>
-      <button type="button" id="btnOpenKdsLinkModal" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;color:#0284c7;border-color:#bae6fd;">🖥️ Layar Dapur (KDS)</button>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <button type="button" id="btnSetupQrGeofence" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;color:#059669;border-color:#a7f3d0;">📍 Kunci GPS QR</button>
+        <button type="button" id="btnOpenKdsLinkModal" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;color:#0284c7;border-color:#bae6fd;">🖥️ Layar Dapur (KDS)</button>
+      </div>
     `;
     posPage.insertBefore(bar, posPage.firstChild);
+
+    document.getElementById("btnSetupQrGeofence").onclick = () => configureRestaurantQrGeofence(tenantId);
 
     document.getElementById("btnToggleKitchenAuto").onclick = () => {
       setKitchenTicketAutoOn(!isKitchenTicketAutoOn());
@@ -8228,13 +8270,206 @@ async function initKitchenDisplayMode() {
   setInterval(renderKdsCards, 30000);
 }
 
+// =========================================================
+// MODE NATIVE FULLSCREEN, SCREEN WAKELOCK & KUNCI RADIUS GPS QR
+// =========================================================
+(function initNativeFullscreenAndWakeLock() {
+  if (typeof document === "undefined") return;
+
+  // 1. Pasang PWA Manifest Dinamis agar saat "Add to Home Screen" terbuka 100% fullscreen native
+  try {
+    const manifestObj = {
+      name: "Samakita POS & Menu",
+      short_name: "Samakita",
+      start_url: window.location.href,
+      display: "standalone",
+      background_color: "#0f172a",
+      theme_color: "#0f172a"
+    };
+    const blob = new Blob([JSON.stringify(manifestObj)], { type: "application/json" });
+    const link = document.createElement("link");
+    link.rel = "manifest";
+    link.href = URL.createObjectURL(blob);
+    document.head.appendChild(link);
+
+    const meta1 = document.createElement("meta");
+    meta1.name = "mobile-web-app-capable";
+    meta1.content = "yes";
+    document.head.appendChild(meta1);
+
+    const meta2 = document.createElement("meta");
+    meta2.name = "apple-mobile-web-app-capable";
+    meta2.content = "yes";
+    document.head.appendChild(meta2);
+  } catch (e) {}
+
+  // 2. Masuk Fullscreen otomatis pada sentuhan layar pertama + Tombol melayang jika keluar fullscreen
+  const requestFull = () => {
+    const el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (el.requestFullscreen) {
+      el.requestFullscreen().catch(() => {});
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    }
+  };
+
+  const onFirstInteraction = () => {
+    requestFull();
+    window.removeEventListener("pointerdown", onFirstInteraction);
+  };
+  window.addEventListener("pointerdown", onFirstInteraction, { passive: true });
+
+  // Tombol kecil melayang di pojok kanan atas (otomatis sembunyi saat sudah fullscreen)
+  window.addEventListener("DOMContentLoaded", () => {
+    if (document.getElementById("floatingFullscreenBtn")) return;
+    const btn = document.createElement("button");
+    btn.id = "floatingFullscreenBtn";
+    btn.type = "button";
+    btn.title = "Tampilan Layar Penuh";
+    btn.textContent = "⛶";
+    btn.style.cssText = "position:fixed;top:10px;right:10px;z-index:9997;width:34px;height:34px;border-radius:999px;border:1px solid rgba(255,255,255,0.25);background:rgba(15,23,42,0.72);color:#fff;font-size:15px;cursor:pointer;backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;";
+    btn.onclick = () => requestFull();
+    document.body.appendChild(btn);
+
+    const syncBtnVis = () => {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      btn.style.display = isFs ? "none" : "flex";
+    };
+    document.addEventListener("fullscreenchange", syncBtnVis);
+    document.addEventListener("webkitfullscreenchange", syncBtnVis);
+  });
+
+  // 3. Jaga layar tetap menyala (WakeLock) pada Kasir & Layar Dapur (KDS)
+  let wakeLockObj = null;
+  const keepScreenAwake = async () => {
+    if (isCustomerSelfOrderMode || isDigitalReceiptMode) return;
+    try {
+      if ("wakeLock" in navigator && !wakeLockObj) {
+        wakeLockObj = await navigator.wakeLock.request("screen");
+        wakeLockObj.addEventListener("release", () => { wakeLockObj = null; });
+      }
+    } catch (e) {}
+  };
+  window.addEventListener("pointerdown", keepScreenAwake, { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") keepScreenAwake();
+  });
+})();
+
+function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (deg) => deg * (Math.PI / 180);
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+async function configureRestaurantQrGeofence(tenantId) {
+  if (!isFirebaseConnected || !fbDb) return;
+  const geoRef = fbDb.ref(`tenants/${tenantId}/table_orders/_geofence`);
+  const snap = await geoRef.once("value");
+  const cur = snap.val();
+
+  if (cur && cur.enabled) {
+    const turnOff = confirm(`Kunci GPS QR Meja saat ini AKTIF (Radius ${cur.radiusMeters || 100} meter dari restoran).\n\nKlik OK untuk MEMATIKAN kunci GPS, atau Batal untuk memperbarui titik lokasi.`);
+    if (turnOff) {
+      await geoRef.set({ enabled: false });
+      if (typeof showToast === "function") showToast("🔓 Kunci GPS QR Meja dimatikan.");
+      return;
+    }
+  }
+
+  if (!("geolocation" in navigator)) {
+    alert("Browser perangkat ini tidak mendukung GPS.");
+    return;
+  }
+
+  if (typeof showToast === "function") showToast("📡 Mengambil titik koordinat GPS restoran...");
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const radiusInput = prompt("Masukkan radius maksimal jarak pemesanan QR dari titik ini (dalam meter):", "100");
+      if (radiusInput === null) return;
+      const radiusMeters = Math.max(20, Number(radiusInput) || 100);
+      await geoRef.set({
+        enabled: true,
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+        radiusMeters: radiusMeters,
+        updatedAt: new Date().toISOString()
+      });
+      if (typeof showToast === "function") {
+        showToast(`📍 Kunci GPS Aktif! Pelanggan harus berada dalam radius ${radiusMeters}m untuk order QR.`);
+      }
+    },
+    (err) => {
+      alert(`Gagal mengambil lokasi GPS: ${err.message}. Pastikan izin Lokasi/GPS browser aktif.`);
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+async function verifyCustomerWithinRestaurantRadius(tenantId) {
+  if (typeof fbDb === "undefined" || !fbDb) return true;
+  try {
+    const snap = await fbDb.ref(`tenants/${tenantId}/table_orders/_geofence`).once("value");
+    const geo = snap.val();
+    if (!geo || !geo.enabled || !geo.lat || !geo.lng) return true;
+
+    const showGeoBlock = (reasonText) => {
+      document.body.innerHTML = `
+        <div style="min-height:100vh;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;text-align:center;">
+          <div style="max-width:390px;background:#1e293b;border:1px solid #dc2626;border-radius:18px;padding:28px 20px;">
+            <div style="font-size:46px;margin-bottom:10px;">📍</div>
+            <h2 style="margin:0 0 8px;font-size:19px;color:#fca5a5;">Pemesanan Hanya di Area Restoran</h2>
+            <p style="margin:0 0 18px;font-size:13.5px;color:#cbd5e1;line-height:1.5;">${reasonText}</p>
+            <button type="button" onclick="window.location.reload()" style="width:100%;background:#0284c7;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:700;cursor:pointer;">🔄 Cek Ulang Lokasi GPS</button>
+          </div>
+        </div>
+      `;
+    };
+
+    if (!("geolocation" in navigator)) {
+      showGeoBlock("Perangkat Anda tidak mendukung GPS untuk memverifikasi lokasi meja.");
+      return false;
+    }
+
+    return await new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const dist = Math.round(calcDistanceMeters(geo.lat, geo.lng, pos.coords.latitude, pos.coords.longitude));
+          const maxDist = Number(geo.radiusMeters || 100);
+          if (dist <= maxDist) {
+            resolve(true);
+          } else {
+            showGeoBlock(`Anda terdeteksi berada sekitar <b>${dist} meter</b> dari restoran (maksimal ${maxDist}m). Pemesanan mandiri hanya dapat dilakukan langsung di meja restoran.`);
+            resolve(false);
+          }
+        },
+        () => {
+          showGeoBlock("Mohon izinkan akses <b>Lokasi (GPS)</b> pada browser HP Anda untuk memverifikasi bahwa Anda sedang berada di meja restoran.");
+          resolve(false);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+  } catch (e) {
+    return true;
+  }
+}
+
 // Inisialisasi Awal Berdasarkan URL (Struk Digital vs Layar Dapur KDS vs Pelanggan QR Meja vs Login)
 if (isDigitalReceiptMode) {
   initDigitalReceiptViewerMode();
 } else if (isKitchenDisplayMode) {
   initKitchenDisplayMode();
 } else if (isCustomerSelfOrderMode) {
-  initCustomerSelfOrderMode();
+  verifyCustomerWithinRestaurantRadius(qrTenantParam).then((allowed) => {
+    if (allowed) initCustomerSelfOrderMode();
+  });
 }
 </script>
 </body>
