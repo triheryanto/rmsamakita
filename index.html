@@ -7624,7 +7624,7 @@ function getNormalizedOccupiedTables(rawTables) {
         Object.values(tObj.orders).forEach((ord) => {
           if (!ord || typeof ord !== "object") return;
           const st = String(ord.status || "");
-          if (/batal|cancel|lunas|paid|selesai/i.test(st)) return;
+          if (/menunggu|pending|batal|cancel|lunas|paid|selesai/i.test(st)) return;
           const ordItems = normalizeItemListSafe(ord.items);
           ordItems.forEach((it) => {
             const existing = aggregatedItems.find(x => x.name === it.name);
