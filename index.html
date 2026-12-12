@@ -6216,23 +6216,69 @@ async function completePayment(fromWebhook = false) {
     await fbDb.ref(`tenants/${currentTenantId}/sales/${saleData.id}`).set(saleData);
     await syncDigitalReceiptToCloud(saleData);
 
-    const targetTableOrderKey = pushedBill ? billTargetKey : (tableNum > 0 ? String(tableNum) : "");
-    if (targetTableOrderKey) {
-      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetTableOrderKey}/active_bill`).update({
+    // Deteksi nomor meja asal pesanan secara akurat (baik dari pushedBill, tableSelect, getPushQrisTargetTable, maupun node table_orders aktif)
+    let resolvedTableKey = "";
+    if (pushedBill && pushedBill.table && String(pushedBill.table) !== "0") {
+      resolvedTableKey = String(pushedBill.table);
+    } else if (tableNum > 0) {
+      resolvedTableKey = String(tableNum);
+    } else if (typeof getPushQrisTargetTable === "function") {
+      const qrisTbl = String(getPushQrisTargetTable() || "");
+      if (qrisTbl && qrisTbl !== "0" && qrisTbl !== "KASIR") {
+        resolvedTableKey = qrisTbl;
+      }
+    }
+
+    // Jika tableSelect masih 0 karena pesanan ditarik dari meja, cari meja aktif di table_orders yang itemnya cocok
+    if (!resolvedTableKey) {
+      try {
+        const toSnap = await fbDb.ref(`tenants/${currentTenantId}/table_orders`).once("value");
+        const toVal = toSnap.val() || {};
+        const cartNames = new Set(itemsList.map(it => String(it.name || "").trim().toLowerCase()));
+        for (const [k, node] of Object.entries(toVal)) {
+          if (k === "kitchen_queue" || k === "receipts" || k === "0" || !node) continue;
+          const nodeOrders = node.orders ? (Array.isArray(node.orders) ? node.orders : Object.values(node.orders)) : [];
+          if (nodeOrders.length > 0) {
+            const hasMatch = nodeOrders.some(o => {
+              const oItems = Array.isArray(o.items) ? o.items : Object.values(o.items || {});
+              return oItems.some(oi => cartNames.has(String(oi.name || "").trim().toLowerCase()));
+            });
+            if (hasMatch) {
+              resolvedTableKey = String(k);
+              break;
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (!resolvedTableKey && pushedBill && String(pushedBill.table) === "KASIR") {
+      resolvedTableKey = "KASIR";
+    }
+
+    if (resolvedTableKey) {
+      const finalQueueNum = queueNumber || (typeof getNextDailyQueueNumber === "function" ? getNextDailyQueueNumber() : "#A01");
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${resolvedTableKey}/active_bill`).set({
         status: "PAID",
         paidMethod: method,
-        queueNumber: queueNumber || "#A01",
+        queueNumber: finalQueueNum,
+        subtotal: saleData.subtotal,
+        tax: saleData.tax,
         total,
+        paid: saleData.paid,
+        change: saleData.change,
+        kasir: saleData.kasir,
+        note: saleData.note,
         paidAt: saleData.time,
         saleId: saleData.id,
         items: itemsList
       });
-      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetTableOrderKey}/orders`).remove();
-      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetTableOrderKey}/ping`).remove();
-      if (wasTableAutoCleared && targetTableOrderKey !== "KASIR") {
-        await fbDb.ref(`tenants/${currentTenantId}/table_orders/${targetTableOrderKey}/status`).set("Kosong");
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${resolvedTableKey}/orders`).remove();
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${resolvedTableKey}/ping`).remove();
+      if (wasTableAutoCleared && resolvedTableKey !== "KASIR") {
+        await fbDb.ref(`tenants/${currentTenantId}/table_orders/${resolvedTableKey}/status`).set("Kosong");
       }
-      if (targetTableOrderKey !== String(tableNum) && tableNum > 0) {
+      if (resolvedTableKey !== String(tableNum) && tableNum > 0) {
         await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tableNum}`).remove();
       }
     } else {
@@ -8174,21 +8220,12 @@ function initKitchenBridgeAndControls(tenantId) {
     }
   };
 
-  // Hook ke fungsi save() bawaan aplikasi agar setiap klik "Simpan ke Meja" langsung masuk KDS
-  if (typeof window.save === "function" && !window.save._kdsHooked) {
-    const origSave = window.save;
-    window.save = function(...args) {
-      const res = origSave.apply(this, args);
-      setTimeout(() => evaluateOccupiedTablesForKds(false), 150);
-      return res;
-    };
-    window.save._kdsHooked = true;
+  // Mode Pause di Kasir: Pesanan meja TIDAK otomatis dikirim ke KDS saat masuk atau ditarik ke kasir.
+  // Pesanan hanya masuk ke KDS ketika kasir menekan tombol Kirim ke Dapur / Layar Dapur (KDS).
+  if (window._kdsPollInterval) {
+    clearInterval(window._kdsPollInterval);
+    window._kdsPollInterval = null;
   }
-
-  // Jalankan pengecekan awal & pantau berkala tiap 2,5 detik sebagai cadangan
-  setTimeout(() => evaluateOccupiedTablesForKds(false), 700);
-  if (window._kdsPollInterval) clearInterval(window._kdsPollInterval);
-  window._kdsPollInterval = setInterval(() => evaluateOccupiedTablesForKds(false), 2500);
 
   // 3. Notifikasi ringan ke Kasir saat Koki menekan "Siap Antar" di Layar Dapur
   let isInitialKdsLoad = true;
