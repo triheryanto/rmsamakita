@@ -1250,13 +1250,13 @@
             <div class="field">
               <label>🎨 Tema Warna Layar Menu QR Meja &amp; Struk Digital</label>
               <input type="hidden" id="setRestoQrTheme" value="blue" />
-              <div id="qrThemeSwatchGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px;">
-                <button type="button" class="qr-theme-opt" data-theme="blue" onclick="selectRestoQrTheme('blue')" style="padding:7px 8px;border-radius:8px;border:2px solid #2563eb;background:#eff6ff;color:#1e3a8a;font-size:11.5px;font-weight:700;cursor:pointer;">🔵 Biru Klasik</button>
-                <button type="button" class="qr-theme-opt" data-theme="emerald" onclick="selectRestoQrTheme('emerald')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#ecfdf5;color:#065f46;font-size:11.5px;font-weight:700;cursor:pointer;">🟢 Hijau Segar</button>
-                <button type="button" class="qr-theme-opt" data-theme="amber" onclick="selectRestoQrTheme('amber')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fffbeb;color:#92400e;font-size:11.5px;font-weight:700;cursor:pointer;">🟠 Oranye Hangat</button>
-                <button type="button" class="qr-theme-opt" data-theme="rose" onclick="selectRestoQrTheme('rose')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fff1f2;color:#9f1239;font-size:11.5px;font-weight:700;cursor:pointer;">🔴 Merah Marun</button>
-                <button type="button" class="qr-theme-opt" data-theme="violet" onclick="selectRestoQrTheme('violet')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#f5f3ff;color:#5b21b6;font-size:11.5px;font-weight:700;cursor:pointer;">🟣 Ungu Kafe</button>
-                <button type="button" class="qr-theme-opt" data-theme="slate" onclick="selectRestoQrTheme('slate')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">⚫ Hitam Elegan</button>
+              <div id="qrThemeSwatchGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px;text-align:center;">
+                <div role="button" tabindex="0" class="qr-theme-opt" data-theme="blue" onclick="selectRestoQrTheme('blue')" style="padding:7px 8px;border-radius:8px;border:2px solid #2563eb;background:#eff6ff;color:#1e3a8a;font-size:11.5px;font-weight:700;cursor:pointer;">🔵 Biru Klasik</div>
+                <div role="button" tabindex="0" class="qr-theme-opt" data-theme="emerald" onclick="selectRestoQrTheme('emerald')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#ecfdf5;color:#065f46;font-size:11.5px;font-weight:700;cursor:pointer;">🟢 Hijau Segar</div>
+                <div role="button" tabindex="0" class="qr-theme-opt" data-theme="amber" onclick="selectRestoQrTheme('amber')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fffbeb;color:#92400e;font-size:11.5px;font-weight:700;cursor:pointer;">🟠 Oranye Hangat</div>
+                <div role="button" tabindex="0" class="qr-theme-opt" data-theme="rose" onclick="selectRestoQrTheme('rose')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fff1f2;color:#9f1239;font-size:11.5px;font-weight:700;cursor:pointer;">🔴 Merah Marun</div>
+                <div role="button" tabindex="0" class="qr-theme-opt" data-theme="violet" onclick="selectRestoQrTheme('violet')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#f5f3ff;color:#5b21b6;font-size:11.5px;font-weight:700;cursor:pointer;">🟣 Ungu Kafe</div>
+                <div role="button" tabindex="0" class="qr-theme-opt" data-theme="slate" onclick="selectRestoQrTheme('slate')" style="padding:7px 8px;border-radius:8px;border:1.5px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">⚫ Hitam Elegan</div>
               </div>
             </div>
 
@@ -9198,8 +9198,20 @@ function renderRestoLogoSettingsPreview() {
         <div style="font-size:10px;color:#475569;margin-top:2px;">Struk Thermal</div>
       </div>
     ` : ""}
-    <button type="button" onclick="clearRestoLogoSelection()" style="margin-left:auto;background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">🗑️ Hapus Logo</button>
+    <span role="button" tabindex="0" onclick="clearRestoLogoSelection()" style="margin-left:auto;background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;">🗑️ Hapus Logo</span>
   `;
+}
+
+if (typeof window.ensurePrepaidUiControls === "function" && !window.ensurePrepaidUiControls._safeWrapped) {
+  const origEnsurePrepaid = window.ensurePrepaidUiControls;
+  window.ensurePrepaidUiControls = function(...args) {
+    try {
+      return origEnsurePrepaid.apply(this, args);
+    } catch (err) {
+      console.warn("Bypass DOM ensurePrepaidUiControls:", err);
+    }
+  };
+  window.ensurePrepaidUiControls._safeWrapped = true;
 }
 
 function clearRestoLogoSelection() {
