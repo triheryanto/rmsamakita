@@ -9460,22 +9460,21 @@ async function applyBrandLogoAndThemeToPublicPage(tenantId, mode) {
   if (typeof fbDb === "undefined" || !fbDb || !tenantId) return;
   try {
     let prof = {};
-    try {
-      const pubSnap = await fbDb.ref(`tenants/${tenantId}/public_menu/profile`).once("value");
-      if (pubSnap.val()) prof = { ...prof, ...pubSnap.val() };
-    } catch (e) {}
-    try {
-      const brandSnap = await fbDb.ref(`tenants/${tenantId}/table_orders/_branding`).once("value");
-      if (brandSnap.val()) prof = { ...prof, ...brandSnap.val() };
-    } catch (e) {}
-    if (!prof.name) {
+    const paths = [
+      `tenants/${tenantId}/public_menu/profile`,
+      `tenants/${tenantId}/public_menu/branding`,
+      `tenants/${tenantId}/branding`,
+      `tenants/${tenantId}/profile`
+    ];
+    for (const p of paths) {
       try {
-        const mainSnap = await fbDb.ref(`tenants/${tenantId}/profile`).once("value");
-        if (mainSnap.val()) prof = { ...mainSnap.val(), ...prof };
+        const snap = await fbDb.ref(p).once("value");
+        if (snap.val() && typeof snap.val() === "object") {
+          prof = { ...prof, ...snap.val() };
+        }
       } catch (e) {}
     }
     if (!prof || (!prof.qrTheme && !prof.logoUrl && !prof.name)) return;
-
     const pal = getQrThemePalette(prof.qrTheme || "blue");
     let styleEl = document.getElementById("samakitaQrThemeStyle");
     if (!styleEl) {
@@ -9726,6 +9725,199 @@ if (!isCustomerSelfOrderMode && !isDigitalReceiptMode) {
 
   startRealtimeDeviceNotifWatcher();
 }
+
+// =========================================================
+// PENYIMPANAN & SINKRONISASI PERMANEN PROFIL, LOGO & TEMA QR
+// =========================================================
+function getLocalTenantBranding(tId) {
+  if (!tId) return null;
+  try {
+    return JSON.parse(localStorage.getItem(`samakita_branding_${tId}`) || "null");
+  } catch (e) {
+    return null;
+  }
+}
+
+function setLocalTenantBranding(tId, payload) {
+  if (!tId || !payload) return;
+  try {
+    localStorage.setItem(`samakita_branding_${tId}`, JSON.stringify(payload));
+  } catch (e) {}
+}
+
+function applyBrandingToMemoryAndUi(b) {
+  if (!b || typeof db === "undefined" || !db) return;
+  window._cachedTenantBranding = b;
+  db.profile = {
+    ...(db.profile || {}),
+    logoUrl: b.logoUrl !== undefined ? b.logoUrl : (db.profile?.logoUrl || ""),
+    logoMonoUrl: b.logoMonoUrl !== undefined ? b.logoMonoUrl : (db.profile?.logoMonoUrl || ""),
+    printLogoOnThermal: b.printLogoOnThermal !== false,
+    qrTheme: b.qrTheme || db.profile?.qrTheme || "blue"
+  };
+  if (typeof updateRestoBrandUI === "function") updateRestoBrandUI();
+}
+
+// Pasang listener otomatis begitu currentTenantId tersedia
+(function watchTenantBrandingNodes() {
+  let boundTenant = "";
+  setInterval(() => {
+    if (typeof currentTenantId === "undefined" || !currentTenantId || currentTenantId === boundTenant) return;
+    boundTenant = currentTenantId;
+
+    const localCached = getLocalTenantBranding(boundTenant);
+    if (localCached) applyBrandingToMemoryAndUi(localCached);
+
+    if (typeof fbDb !== "undefined" && fbDb) {
+      const onBrandSnap = (snap) => {
+        const val = snap.val();
+        if (val && (val.qrTheme || val.logoUrl !== undefined)) {
+          const merged = {
+            logoUrl: val.logoUrl || "",
+            logoMonoUrl: val.logoMonoUrl || "",
+            printLogoOnThermal: val.printLogoOnThermal !== false,
+            qrTheme: val.qrTheme || "blue"
+          };
+          setLocalTenantBranding(boundTenant, merged);
+          applyBrandingToMemoryAndUi(merged);
+        }
+      };
+      fbDb.ref(`tenants/${boundTenant}/public_menu/branding`).on("value", onBrandSnap);
+      fbDb.ref(`tenants/${boundTenant}/branding`).on("value", onBrandSnap);
+    }
+  }, 800);
+})();
+
+// Override langsung fungsi simpan agar tidak tertimpa deklarasi fungsi lain
+window.saveRestoProfileSettings = async function() {
+  if (typeof isAdminUser === "function" && !isAdminUser()) {
+    alert("⛔ Hanya Administrator Restoran yang dapat mengubah profil restoran.");
+    return;
+  }
+
+  const name = (document.getElementById("setRestoName")?.value || "").trim();
+  const address = (document.getElementById("setRestoAddress")?.value || "").trim();
+  const phone = (document.getElementById("setRestoPhone")?.value || "").trim();
+  const taxVal = Number(document.getElementById("setRestoTax")?.value);
+  const opModeEl = document.getElementById("setOperationMode");
+  const opMode = opModeEl ? opModeEl.value : (db.operationMode || "postpaid");
+  const autoClearEl = document.getElementById("setAutoClearTable");
+  const autoClear = autoClearEl ? (autoClearEl.value === "true") : (db.autoClearTableOnPay !== false);
+
+  if (!name) {
+    alert("Nama Restoran tidak boleh kosong!");
+    return;
+  }
+  if (isNaN(taxVal) || taxVal < 0 || taxVal > 100) {
+    alert("Persentase pajak harus antara 0% - 100%.");
+    return;
+  }
+
+  const saveBtn = document.querySelector("#settings button.primary");
+  const origBtnText = saveBtn ? saveBtn.textContent : "💾 Simpan Profil, Logo & Tema";
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "⏳ Menyimpan ke server...";
+  }
+
+  try {
+    const printLogoCheck = document.getElementById("setPrintLogoThermal");
+    const themeInput = document.getElementById("setRestoQrTheme");
+
+    const nextLogoColor = window._pendingRestoLogoColor !== undefined
+      ? window._pendingRestoLogoColor
+      : (db.profile?.logoUrl || "");
+    const nextLogoMono = window._pendingRestoLogoMono !== undefined
+      ? window._pendingRestoLogoMono
+      : (db.profile?.logoMonoUrl || "");
+    const nextPrintThermal = printLogoCheck ? printLogoCheck.checked : (db.profile?.printLogoOnThermal !== false);
+    const nextQrTheme = themeInput ? (themeInput.value || "blue") : (db.profile?.qrTheme || "blue");
+
+    const brandingPayload = {
+      logoUrl: nextLogoColor,
+      logoMonoUrl: nextLogoMono,
+      printLogoOnThermal: nextPrintThermal,
+      qrTheme: nextQrTheme,
+      updatedAt: new Date().toISOString()
+    };
+
+    window._cachedTenantBranding = brandingPayload;
+    if (typeof currentTenantId !== "undefined" && currentTenantId) {
+      setLocalTenantBranding(currentTenantId, brandingPayload);
+    }
+
+    db.profile = {
+      ...(db.profile || {}),
+      name,
+      address: address || "-",
+      phone: phone || "-",
+      taxPercent: taxVal,
+      ...brandingPayload
+    };
+    window._pendingRestoLogoColor = undefined;
+    window._pendingRestoLogoMono = undefined;
+
+    db.operationMode = opMode;
+    db.autoClearTableOnPay = autoClear;
+
+    if (typeof save === "function") save();
+    if (typeof updateRestoBrandUI === "function") updateRestoBrandUI();
+    if (typeof renderCart === "function") renderCart();
+    if (typeof renderReports === "function") renderReports();
+
+    let cloudSaved = false;
+    let lastErrMsg = "";
+
+    if (typeof isFirebaseConnected !== "undefined" && isFirebaseConnected && typeof fbDb !== "undefined" && fbDb && currentTenantId) {
+      const baseProfile = {
+        name,
+        address: address || "-",
+        phone: phone || "-",
+        taxPercent: taxVal
+      };
+
+      const tasks = [
+        fbDb.ref(`tenants/${currentTenantId}/profile`).update(baseProfile),
+        fbDb.ref(`tenants/${currentTenantId}/operationMode`).set(opMode),
+        fbDb.ref(`tenants/${currentTenantId}/autoClearTableOnPay`).set(autoClear),
+        fbDb.ref(`tenants/${currentTenantId}/public_menu/branding`).set(brandingPayload),
+        fbDb.ref(`tenants/${currentTenantId}/public_menu/profile`).update({ ...baseProfile, ...brandingPayload }),
+        fbDb.ref(`tenants/${currentTenantId}/branding`).set(brandingPayload)
+      ];
+
+      const results = await Promise.allSettled(tasks);
+      const brandResults = results.slice(3);
+      cloudSaved = brandResults.some(r => r.status === "fulfilled");
+      const firstRejected = brandResults.find(r => r.status === "rejected");
+      if (firstRejected && firstRejected.reason) {
+        lastErrMsg = firstRejected.reason.code || firstRejected.reason.message || "";
+      }
+    }
+
+    if (typeof recordActivityLog === "function") {
+      recordActivityLog("MASTER", "Ubah Profil Restoran", `Profil: ${name} | Pajak: ${taxVal}% | Tema QR: ${nextQrTheme}`);
+    }
+
+    if (saveBtn) {
+      saveBtn.style.background = cloudSaved ? "#059669" : "#d97706";
+      saveBtn.textContent = cloudSaved
+        ? "✅ Tersimpan ke Server!"
+        : `⚠️ Tersimpan Lokal (${lastErrMsg || "Cek Rules Firebase"})`;
+      setTimeout(() => {
+        saveBtn.style.background = "";
+        saveBtn.textContent = origBtnText;
+      }, 3500);
+    }
+
+    if (typeof showToast === "function") {
+      showToast(cloudSaved
+        ? "✅ Profil, logo & tema QR berhasil disimpan!"
+        : "⚠️ Profil tersimpan di perangkat ini.");
+    }
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+};
 
 // Inisialisasi Awal Berdasarkan URL (Struk Digital vs Layar Dapur KDS vs Pelanggan QR Meja vs Login)
 if (isDigitalReceiptMode) {
