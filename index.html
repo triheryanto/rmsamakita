@@ -1152,13 +1152,32 @@
     new MutationObserver(applyMobileLayoutClasses).observe(document.body, { childList: true, subtree: true });
   });
 </script>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
+<script>
+  // Pastikan favicon tab browser memakai icon-192.png yang sama dengan logo aplikasi
+  document.querySelectorAll('link[rel*="icon"]').forEach(el => {
+    if (!el.href.includes("icon-192.png")) el.href = "./icon-192.png";
+  });
+</script>
 </head>
 
   <!-- OVERLAY LOGIN FIREBASE SERVER-SIDE -->
   <div id="loginOverlay" class="login-overlay">
     <div class="login-box">
-      <h1>🍽️ CloudPOS Resto</h1>
-      <p>Sistem Kasir Multi-Restoran, QR Meja Mandiri &amp; Billing SaaS</p>
+      <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:8px;">
+        <img src="./icon-192.png" alt="Logo CloudPOS Resto"
+             onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
+             style="width:74px;height:74px;border-radius:18px;object-fit:cover;box-shadow:0 8px 20px rgba(15,23,42,0.18);margin-bottom:10px;background:#0f172a;" />
+        <div style="display:none;width:74px;height:74px;border-radius:18px;background:#0f172a;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(15,23,42,0.18);margin-bottom:10px;">
+          <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="32" cy="32" r="24" stroke="#f59e0b" stroke-width="3.5"/>
+            <path d="M21 33L28.5 40.5L44 24" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h1 style="margin:0;font-size:22px;text-align:center;">CloudPOS Resto</h1>
+      </div>
+      <p style="text-align:center;">Sistem Kasir Multi-Restoran, QR Meja Mandiri &amp; Billing SaaS</p>
       <div id="loginErrorBox" class="error-box hidden"></div>
       <div class="field">
         <label>Email Akun (Superadmin / Admin Resto / Kasir)</label>
