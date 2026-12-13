@@ -3050,24 +3050,42 @@ function enterTenantWorkspace(tenantId) {
 
   const baseTenantPath = `tenants/${tenantId}`;
 
-  // 1. Listener Profil Restoran (Nama, Alamat, Telp, Pajak, Logo & Tema QR)
+  // 1. Listener Profil Restoran (Nama, Alamat, Telp, Pajak) + Branding (Logo & Tema QR)
   attachTenantListener(`${baseTenantPath}/profile`, "value", (snap) => {
     const val = snap.val();
     if (val) {
+      const bCache = window._cachedTenantBranding || {};
       db.profile = {
+        ...(db.profile || {}),
         name: val.name || "Restoran",
         address: val.address || "-",
         phone: val.phone || "-",
         taxPercent: val.taxPercent !== undefined ? Number(val.taxPercent) : 10,
-        logoUrl: val.logoUrl || "",
-        logoMonoUrl: val.logoMonoUrl || "",
-        printLogoOnThermal: val.printLogoOnThermal !== false,
-        qrTheme: val.qrTheme || "blue"
+        logoUrl: val.logoUrl !== undefined ? val.logoUrl : (bCache.logoUrl !== undefined ? bCache.logoUrl : (db.profile?.logoUrl || "")),
+        logoMonoUrl: val.logoMonoUrl !== undefined ? val.logoMonoUrl : (bCache.logoMonoUrl !== undefined ? bCache.logoMonoUrl : (db.profile?.logoMonoUrl || "")),
+        printLogoOnThermal: val.printLogoOnThermal !== undefined ? val.printLogoOnThermal !== false : (bCache.printLogoOnThermal !== undefined ? bCache.printLogoOnThermal !== false : (db.profile?.printLogoOnThermal !== false)),
+        qrTheme: val.qrTheme || bCache.qrTheme || db.profile?.qrTheme || "blue"
       };
       save(true);
       updateRestoBrandUI();
       renderCart();
       renderReports();
+    }
+  });
+
+  attachTenantListener(`${baseTenantPath}/table_orders/_branding`, "value", (snap) => {
+    const b = snap.val();
+    if (b) {
+      window._cachedTenantBranding = b;
+      db.profile = {
+        ...(db.profile || {}),
+        logoUrl: b.logoUrl || "",
+        logoMonoUrl: b.logoMonoUrl || "",
+        printLogoOnThermal: b.printLogoOnThermal !== false,
+        qrTheme: b.qrTheme || "blue"
+      };
+      save(true);
+      updateRestoBrandUI();
     }
   });
 
@@ -4159,16 +4177,27 @@ function saveRestoProfileSettings() {
   const printLogoCheck = document.getElementById("setPrintLogoThermal");
   const themeInput = document.getElementById("setRestoQrTheme");
 
+  const nextLogoColor = window._pendingRestoLogoColor !== undefined ? window._pendingRestoLogoColor : (db.profile?.logoUrl || "");
+  const nextLogoMono = window._pendingRestoLogoMono !== undefined ? window._pendingRestoLogoMono : (db.profile?.logoMonoUrl || "");
+  const nextPrintThermal = printLogoCheck ? printLogoCheck.checked : (db.profile?.printLogoOnThermal !== false);
+  const nextQrTheme = themeInput ? (themeInput.value || "blue") : (db.profile?.qrTheme || "blue");
+
+  const brandingPayload = {
+    logoUrl: nextLogoColor,
+    logoMonoUrl: nextLogoMono,
+    printLogoOnThermal: nextPrintThermal,
+    qrTheme: nextQrTheme,
+    updatedAt: new Date().toISOString()
+  };
+
+  window._cachedTenantBranding = brandingPayload;
   db.profile = {
     ...(db.profile || {}),
     name,
     address: address || "-",
     phone: phone || "-",
     taxPercent: taxVal,
-    logoUrl: window._pendingRestoLogoColor !== undefined ? window._pendingRestoLogoColor : (db.profile?.logoUrl || ""),
-    logoMonoUrl: window._pendingRestoLogoMono !== undefined ? window._pendingRestoLogoMono : (db.profile?.logoMonoUrl || ""),
-    printLogoOnThermal: printLogoCheck ? printLogoCheck.checked : (db.profile?.printLogoOnThermal !== false),
-    qrTheme: themeInput ? (themeInput.value || "blue") : (db.profile?.qrTheme || "blue")
+    ...brandingPayload
   };
   window._pendingRestoLogoColor = undefined;
   window._pendingRestoLogoMono = undefined;
@@ -4176,17 +4205,38 @@ function saveRestoProfileSettings() {
   db.operationMode = opMode;
   db.autoClearTableOnPay = autoClear;
 
-  if (isFirebaseConnected && fbDb && currentTenantId) {
-    fbDb.ref(`tenants/${currentTenantId}/profile`).set(db.profile).catch(() => {});
-    fbDb.ref(`tenants/${currentTenantId}/public_menu/profile`).set(db.profile).catch(() => {});
-  }
-
   save();
   updateRestoBrandUI();
   renderCart();
   renderReports();
-  recordActivityLog("MASTER", "Ubah Profil Restoran", `Profil: ${name} | Pajak: ${taxVal}% | Tema QR: ${db.profile.qrTheme}`);
-  alert("✅ Profil restoran, logo & tema QR berhasil disimpan!");
+
+  if (isFirebaseConnected && fbDb && currentTenantId) {
+    fbDb.ref(`tenants/${currentTenantId}/table_orders/_branding`).set(brandingPayload)
+      .then(() => {
+        fbDb.ref(`tenants/${currentTenantId}/profile`).update({
+          name,
+          address: address || "-",
+          phone: phone || "-",
+          taxPercent: taxVal
+        }).catch(() => {});
+        fbDb.ref(`tenants/${currentTenantId}/public_menu/profile`).update({
+          name,
+          address: address || "-",
+          phone: phone || "-",
+          taxPercent: taxVal,
+          ...brandingPayload
+        }).catch(() => {});
+
+        recordActivityLog("MASTER", "Ubah Profil Restoran", `Profil: ${name} | Pajak: ${taxVal}% | Tema QR: ${nextQrTheme}`);
+        alert("✅ Profil restoran, logo & tema QR berhasil disimpan ke server!");
+      })
+      .catch((err) => {
+        alert(`⚠️ Profil tersimpan lokal, tetapi gagal menyinkronkan logo/tema ke database (${err.code || err.message}).`);
+      });
+  } else {
+    recordActivityLog("MASTER", "Ubah Profil Restoran", `Profil: ${name} | Pajak: ${taxVal}% | Tema QR: ${nextQrTheme}`);
+    alert("✅ Profil restoran, logo & tema QR berhasil disimpan!");
+  }
 }
 
 function updateUserUI() {
@@ -9409,14 +9459,22 @@ function handleRestoLogoUpload(event) {
 async function applyBrandLogoAndThemeToPublicPage(tenantId, mode) {
   if (typeof fbDb === "undefined" || !fbDb || !tenantId) return;
   try {
-    let prof = null;
-    const pubSnap = await fbDb.ref(`tenants/${tenantId}/public_menu/profile`).once("value");
-    prof = pubSnap.val();
-    if (!prof) {
-      const mainSnap = await fbDb.ref(`tenants/${tenantId}/profile`).once("value");
-      prof = mainSnap.val();
+    let prof = {};
+    try {
+      const pubSnap = await fbDb.ref(`tenants/${tenantId}/public_menu/profile`).once("value");
+      if (pubSnap.val()) prof = { ...prof, ...pubSnap.val() };
+    } catch (e) {}
+    try {
+      const brandSnap = await fbDb.ref(`tenants/${tenantId}/table_orders/_branding`).once("value");
+      if (brandSnap.val()) prof = { ...prof, ...brandSnap.val() };
+    } catch (e) {}
+    if (!prof.name) {
+      try {
+        const mainSnap = await fbDb.ref(`tenants/${tenantId}/profile`).once("value");
+        if (mainSnap.val()) prof = { ...mainSnap.val(), ...prof };
+      } catch (e) {}
     }
-    if (!prof) return;
+    if (!prof || (!prof.qrTheme && !prof.logoUrl && !prof.name)) return;
 
     const pal = getQrThemePalette(prof.qrTheme || "blue");
     let styleEl = document.getElementById("samakitaQrThemeStyle");
