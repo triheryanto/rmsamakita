@@ -8137,19 +8137,6 @@ async function initDigitalReceiptViewerMode() {
 // =========================================================
 // SISTEM TIKET DAPUR (KOT) & KITCHEN DISPLAY SYSTEM (KDS)
 // =========================================================
-function getKitchenAutoStorageKey() {
-  return `samakita_kitchen_auto_${currentTenantId || "default"}`;
-}
-
-function isKitchenTicketAutoOn() {
-  return localStorage.getItem(getKitchenAutoStorageKey()) === "1";
-}
-
-function setKitchenTicketAutoOn(val) {
-  localStorage.setItem(getKitchenAutoStorageKey(), val ? "1" : "0");
-  updateKitchenControlBarUI();
-}
-
 function getKitchenDisplayUrl() {
   const cleanPath = (window.location.pathname || "/").replace(/\/index\.html$/i, "/");
   return `${window.location.origin}${cleanPath}?t=${encodeURIComponent(currentTenantId || "")}&kds=1`;
@@ -8283,16 +8270,8 @@ async function pushOrderToKitchenQueue({ sourceKey, table, queueNumber, items, n
     return false;
   }
 }
-function updateKitchenControlBarUI() {
-  const toggleBtn = document.getElementById("btnToggleKitchenAuto");
-  if (!toggleBtn) return;
-  const isOn = isKitchenTicketAutoOn();
-  toggleBtn.textContent = isOn ? "🍳 Tiket Dapur: ON" : "🍳 Tiket Dapur: OFF";
-  toggleBtn.style.background = isOn ? "#059669" : "#e2e8f0";
-  toggleBtn.style.color = isOn ? "#ffffff" : "#334155";
-}
 
-function normalizeItemListSafe(rawItems) {
+  function normalizeItemListSafe(rawItems) {
   if (!rawItems) return [];
   const arr = Array.isArray(rawItems) ? rawItems : Object.values(rawItems);
   return arr
@@ -8590,22 +8569,59 @@ window.printManualRecentSaleKds = function(idx) {
 };
 
 function initKitchenBridgeAndControls(tenantId) {
-  // 1. Pasang Bar Kontrol Tiket Dapur & Link KDS di halaman Kasir (POS)
+  // 1. Pasang Bar Kontrol Kasir & KDS (Grid 2x2 Simetris di HP, Sejajar di Desktop)
+  if (!document.getElementById("kitchenPosControlBarStyle")) {
+    const barStyle = document.createElement("style");
+    barStyle.id = "kitchenPosControlBarStyle";
+    barStyle.textContent = `
+      #kitchenPosControlBar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 8px;
+        margin-bottom: 10px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      #kitchenPosControlBar button {
+        width: 100%;
+        min-height: 38px;
+        padding: 7px 10px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: pointer;
+        box-sizing: border-box;
+      }
+      @media (min-width: 768px) {
+        #kitchenPosControlBar {
+          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        }
+      }
+    `;
+    document.head.appendChild(barStyle);
+  }
+
   const posPage = document.getElementById("pos");
   if (posPage && !document.getElementById("kitchenPosControlBar")) {
     const bar = document.createElement("div");
     bar.id = "kitchenPosControlBar";
-    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-bottom:10px;";
     bar.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-        <button type="button" id="btnToggleKitchenAuto" style="border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;">🍳 Tiket Dapur: OFF</button>
-        <button type="button" id="btnManualKitchenTicket" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;">🖨️ Cetak Tiket Dapur</button>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-        <button type="button" id="btnCashierShift" style="background:#fef3c7;border:1.5px solid #fcd34d;color:#92400e;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;">💰 Kas Shift</button>
-        <button type="button" id="btnSetupQrGeofence" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;color:#059669;border-color:#a7f3d0;">📍 Kunci GPS QR</button>
-        <button type="button" id="btnOpenKdsLinkModal" class="outline" style="border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;color:#0284c7;border-color:#bae6fd;">🖥️ Layar Dapur (KDS)</button>
-      </div>
+      <button type="button" id="btnManualKitchenTicket" class="outline">🖨️ Cetak Tiket Dapur</button>
+      <button type="button" id="btnCashierShift" style="background:#fef3c7;border:1.5px solid #fcd34d;color:#92400e;">💰 Kas Shift</button>
+      <button type="button" id="btnSetupQrGeofence" class="outline" style="color:#059669;border-color:#a7f3d0;">📍 Kunci GPS QR</button>
+      <button type="button" id="btnOpenKdsLinkModal" class="outline" style="color:#0284c7;border-color:#bae6fd;">🖥️ Layar Dapur (KDS)</button>
     `;
     posPage.insertBefore(bar, posPage.firstChild);
 
@@ -8614,9 +8630,6 @@ function initKitchenBridgeAndControls(tenantId) {
       initCashierShiftManager(tenantId);
     }
 
-    document.getElementById("btnToggleKitchenAuto").onclick = () => {
-      setKitchenTicketAutoOn(!isKitchenTicketAutoOn());
-    };
     document.getElementById("btnManualKitchenTicket").onclick = () => openManualKitchenPrintModal();
     document.getElementById("btnOpenKdsLinkModal").onclick = async () => {
       if (typeof window.syncAllOccupiedTablesToKdsNow === "function") {
@@ -8645,7 +8658,6 @@ function initKitchenBridgeAndControls(tenantId) {
       if (openNow) window.open(kdsUrl, "_blank");
     };
   }
-  updateKitchenControlBarUI();
 
   if (!isFirebaseConnected || !fbDb) return;
 
@@ -8767,18 +8779,7 @@ function initKitchenBridgeAndControls(tenantId) {
             items: itemsToSend,
             note: tbl.note || "",
             isAddon: hadPreviousItems && !isFirstScan
-          });
-
-          if (!isFirstScan && !forceAll && isKitchenTicketAutoOn() && db.operationMode !== "prepaid") {
-            printStandaloneKitchenTicket({
-              table: tbl.number,
-              queueNumber: tbl.queueNumber || "",
-              items: itemsToSend,
-              note: tbl.note || "",
-              isAddon: hadPreviousItems,
-              time: new Date().toISOString()
-            });
-          }
+          });        
         }
       }
 
