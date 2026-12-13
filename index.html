@@ -10399,6 +10399,257 @@ window.saveRestoProfileSettings = async function() {
   }
 };
 
+  // =========================================================
+// JEMBATAN BAWAAN APK ANDROID (PRINTER BLUETOOTH & AUTO-NOTIF)
+// =========================================================
+function isAndroidNativeApk() {
+  return typeof window.AndroidNativeBridge !== "undefined" &&
+    typeof window.AndroidNativeBridge.isNativeApk === "function" &&
+    window.AndroidNativeBridge.isNativeApk() === true;
+}
+
+window.__onApkPrintResult = function(success, message) {
+  if (!success) {
+    alert("⚠️ Gagal Cetak Printer APK:\n" + (message || "Periksa koneksi Bluetooth printer."));
+  } else if (typeof showToast === "function") {
+    showToast("🖨️ " + (message || "Struk dicetak ke printer Bluetooth."));
+  }
+};
+
+async function printViaAndroidApk(sale, options = {}) {
+  if (!isAndroidNativeApk()) return false;
+  const payload = await buildEscPosBinaryPayload(sale, options);
+  const b64 = encodeBytesToBase64(payload);
+  window.AndroidNativeBridge.printEscPosBase64(b64);
+  return true;
+}
+
+// 1. Suntikkan Opsi Jalur Cetak APK & Otomatis Aktifkan saat dibuka di APK
+(function patchApkPrintChannelsAndHooks() {
+  const injectApkOption = () => {
+    ["printChannelModal", "printChannelReprint"].forEach((selId) => {
+      const sel = document.getElementById(selId);
+      if (sel && !sel.querySelector('option[value="apk_bt"]')) {
+        const opt = document.createElement("option");
+        opt.value = "apk_bt";
+        opt.textContent = "🖨️ Printer Bluetooth APK (Tanpa RawBT)";
+        sel.insertBefore(opt, sel.firstChild);
+      }
+    });
+  };
+
+  injectApkOption();
+  if (isAndroidNativeApk() && typeof db !== "undefined" && (!db.printChannel || db.printChannel === "rawbt")) {
+    db.printChannel = "apk_bt";
+    if (typeof save === "function") save(false);
+  }
+
+  // Hook printThermalReceipt & printUnpaidBillReceipt agar mendukung channel "apk_bt"
+  const origPrintThermal = window.printThermalReceipt;
+  if (typeof origPrintThermal === "function") {
+    window.printThermalReceipt = async function(sale) {
+      if ((db.printChannel === "apk_bt" || (isAndroidNativeApk() && db.printChannel === "rawbt")) && isAndroidNativeApk()) {
+        await syncDigitalReceiptToCloud(sale);
+        if (sale && !sale.isUnpaidBill && !String(sale.id || "").startsWith("PREVIEW-")) {
+          const isCounterOrTakeaway = sale.table === "KASIR" || Number(sale.table) === 0;
+          if ((isCounterOrTakeaway || db.operationMode === "prepaid") && typeof pushOrderToKitchenQueue === "function") {
+            pushOrderToKitchenQueue({
+              sourceKey: `SALE_${sale.id}`,
+              table: sale.table,
+              queueNumber: sale.queueNumber || "",
+              items: sale.items,
+              note: sale.note || "",
+              isAddon: false
+            });
+          }
+        }
+        await printViaAndroidApk(sale);
+        return;
+      }
+      return origPrintThermal.apply(this, arguments);
+    };
+  }
+
+  const origPrintUnpaid = window.printUnpaidBillReceipt;
+  if (typeof origPrintUnpaid === "function") {
+    window.printUnpaidBillReceipt = async function(bill) {
+      if ((db.printChannel === "apk_bt" || (isAndroidNativeApk() && db.printChannel === "rawbt")) && isAndroidNativeApk()) {
+        await printViaAndroidApk(bill, { isUnpaidBill: true });
+        return;
+      }
+      return origPrintUnpaid.apply(this, arguments);
+    };
+  }
+
+  // Hook printViaRawBT agar tiket dapur (KOT) & rekap shift juga otomatis tercetak lewat APK
+  const origPrintRawBt = window.printViaRawBT;
+  window.printViaRawBT = async function(sale, options = {}) {
+    if (isAndroidNativeApk()) {
+      return printViaAndroidApk(sale, options);
+    }
+    if (typeof origPrintRawBt === "function") return origPrintRawBt.apply(this, arguments);
+  };
+
+  // Override cetak tiket dapur standalone saat berjalan di APK
+  const origKitchenTicket = window.printStandaloneKitchenTicket;
+  if (typeof origKitchenTicket === "function") {
+    window.printStandaloneKitchenTicket = async function(ticket) {
+      if (isAndroidNativeApk() && db.printChannel !== "browser") {
+        const items = Array.isArray(ticket.items) ? ticket.items : Object.values(ticket.items || {});
+        if (!items.length) return;
+        const size = db.paperSize || "58";
+        const lineWidth = size === "80" ? 48 : 32;
+        const lineDash = "-".repeat(lineWidth) + "\n";
+        const locText = (ticket.table === "KASIR" || Number(ticket.table) === 0) ? "BUNGKUS / KASIR" : `MEJA ${String(ticket.table).padStart(2, "0")}`;
+        const queueText = ticket.queueNumber ? ` (${ticket.queueNumber})` : "";
+        const timeText = new Date(ticket.time || Date.now()).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+
+        const encoder = new TextEncoder();
+        const chunks = [];
+        const pushBytes = (arr) => chunks.push(new Uint8Array(arr));
+        const pushText = (str) => chunks.push(encoder.encode(str));
+
+        pushBytes([0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
+        pushText("TIKET PESANAN DAPUR\n");
+        pushBytes([0x1D, 0x21, 0x11]);
+        pushText(`${locText}${queueText}\n`);
+        pushBytes([0x1D, 0x21, 0x00]);
+        if (ticket.isAddon) pushText("*** PESANAN TAMBAHAN ***\n");
+        pushBytes([0x1B, 0x45, 0x00]);
+        pushText(`Jam: ${timeText}\n`);
+        pushBytes([0x1B, 0x61, 0x00]);
+        pushText(lineDash);
+        items.forEach((it) => {
+          pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]);
+          pushText(`${it.qty}x ${it.name}\n`);
+          pushBytes([0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00]);
+        });
+        if (ticket.note) {
+          pushText(lineDash);
+          pushBytes([0x1B, 0x45, 0x01]);
+          pushText(`CATATAN: ${ticket.note}\n`);
+          pushBytes([0x1B, 0x45, 0x00]);
+        }
+        pushText(lineDash + "\n\n\n\n");
+
+        const totalLen = chunks.reduce((s, c) => s + c.length, 0);
+        const fullPayload = new Uint8Array(totalLen);
+        let offset = 0;
+        chunks.forEach((c) => { fullPayload.set(c, offset); offset += c.length; });
+        window.AndroidNativeBridge.printEscPosBase64(encodeBytesToBase64(fullPayload));
+        return;
+      }
+      return origKitchenTicket.apply(this, arguments);
+    };
+  }
+})();
+
+// 2. Panel Kontrol Printer & Auto-Deteksi Pembayaran di Menu Profil & Billing (#settings)
+function refreshApkIntegrationPanel() {
+  const settingsPage = document.getElementById("settings");
+  if (!settingsPage) return;
+
+  let panel = document.getElementById("apkNativeIntegrationCard");
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "apkNativeIntegrationCard";
+    panel.className = "card";
+    panel.style.cssText = "border:1.5px solid #0284c7;background:#f8fafc;";
+    const firstCard = settingsPage.querySelector(".card");
+    if (firstCard && firstCard.nextSibling) {
+      settingsPage.insertBefore(panel, firstCard.nextSibling);
+    } else {
+      settingsPage.appendChild(panel);
+    }
+  }
+
+  if (!isAndroidNativeApk()) {
+    panel.innerHTML = `
+      <h3 style="margin:0 0 6px;color:#0369a1;">📱 Modul Bawaan APK Android (Mejakita)</h3>
+      <p style="font-size:12.5px;color:#475569;margin:0;">
+        Fitur <b>Printer Bluetooth Langsung (Tanpa RawBT)</b> dan <b>Auto-Deteksi Pembayaran QRIS/Transfer (Tanpa MacroDroid)</b> akan aktif otomatis saat aplikasi dijalankan melalui APK Android.
+      </p>
+    `;
+    return;
+  }
+
+  const notifGranted = window.AndroidNativeBridge.isNotificationListenerEnabled();
+  const autoDetectOn = window.AndroidNativeBridge.isAutoPaymentDetectEnabled();
+  let savedPrinter = { address: "", name: "" };
+  let pairedList = [];
+  try {
+    savedPrinter = JSON.parse(window.AndroidNativeBridge.getSavedBluetoothPrinter() || "{}");
+    pairedList = JSON.parse(window.AndroidNativeBridge.getPairedBluetoothPrinters() || "[]");
+  } catch (e) {}
+
+  panel.innerHTML = `
+    <h3 style="margin:0 0 10px;color:#0369a1;">📱 Pengaturan Bawaan APK Android</h3>
+
+    <!-- A. Printer Thermal Bluetooth Bawaan -->
+    <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;">
+      <div style="font-weight:800;font-size:13.5px;color:#0f172a;margin-bottom:4px;">🖨️ Printer Thermal Bluetooth (Tanpa RawBT)</div>
+      <div style="font-size:12px;color:#475569;margin-bottom:8px;">
+        Printer Tersimpan: <b style="color:#059669;">${savedPrinter.address ? `${savedPrinter.name} (${savedPrinter.address})` : "Belum dipilih"}</b>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+        <select id="apkPairedPrinterSelect" style="flex:1;min-width:180px;">
+          <option value="">-- Pilih Printer Paired --</option>
+          ${pairedList.map(d => `<option value="${d.address}" data-name="${d.name}" ${d.address === savedPrinter.address ? "selected" : ""}>${d.name} (${d.address})</option>`).join("")}
+        </select>
+        <button type="button" class="primary" style="padding:8px 12px;font-size:12.5px;" onclick="saveApkBluetoothPrinter()">💾 Simpan Printer</button>
+        <button type="button" class="outline" style="padding:8px 12px;font-size:12.5px;" onclick="refreshApkIntegrationPanel()">🔄 Refresh</button>
+      </div>
+      <button type="button" class="success" style="width:100%;padding:9px;font-size:12.5px;" onclick="window.AndroidNativeBridge.printTestReceipt()">🧾 Tes Cetak Struk Sekarang</button>
+    </div>
+
+    <!-- B. Auto-Deteksi Pembayaran QRIS / Transfer -->
+    <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+        <div style="font-weight:800;font-size:13.5px;color:#0f172a;">🔔 Auto-Deteksi Pembayaran (Tanpa MacroDroid)</div>
+        <span class="badge-role ${notifGranted ? "role-admin" : "danger"}">${notifGranted ? "IZIN AKTIF" : "IZIN BELUM AKTIF"}</span>
+      </div>
+      <p style="font-size:12px;color:#475569;margin:0 0 8px;">
+        Membaca notifikasi masuk dari GoPay Merchant, DANA Bisnis, BRImo, BCA, Livin' Mandiri, dll. untuk melunasi tagihan meja/kasir secara otomatis.
+      </p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="primary" style="flex:1;padding:9px;font-size:12.5px;" onclick="window.AndroidNativeBridge.openNotificationListenerSettings()">
+          ⚙️ ${notifGranted ? "Kelola Izin Notifikasi" : "Aktifkan Izin Baca Notifikasi"}
+        </button>
+        <button type="button" class="outline" style="padding:9px 12px;font-size:12.5px;" onclick="toggleApkAutoDetectPayment()">
+          ${autoDetectOn ? "⏸️ Jeda Deteksi" : "▶️ Aktifkan Deteksi"}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function saveApkBluetoothPrinter() {
+  if (!isAndroidNativeApk()) return;
+  const sel = document.getElementById("apkPairedPrinterSelect");
+  const mac = sel?.value || "";
+  if (!mac) return alert("Pilih perangkat printer terlebih dahulu (pastikan printer sudah di-pair di Bluetooth Android).");
+  const name = sel.options[sel.selectedIndex]?.dataset?.name || "Thermal Printer";
+  window.AndroidNativeBridge.saveDefaultBluetoothPrinter(mac, name);
+  db.printChannel = "apk_bt";
+  if (typeof save === "function") save(false);
+  if (typeof syncPrintControlsUI === "function") syncPrintControlsUI();
+  refreshApkIntegrationPanel();
+  alert(`✅ Printer "${name}" berhasil disimpan sebagai printer utama APK!`);
+}
+
+function toggleApkAutoDetectPayment() {
+  if (!isAndroidNativeApk()) return;
+  const next = !window.AndroidNativeBridge.isAutoPaymentDetectEnabled();
+  window.AndroidNativeBridge.setAutoPaymentDetectEnabled(next);
+  refreshApkIntegrationPanel();
+}
+
+setTimeout(refreshApkIntegrationPanel, 1200);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshApkIntegrationPanel();
+});
+document.querySelector('.nav[data-page="settings"]')?.addEventListener("click", refreshApkIntegrationPanel);
+  
 // Inisialisasi Awal Berdasarkan URL (Struk Digital vs Layar Dapur KDS vs Pelanggan QR Meja vs Login)
 if (isDigitalReceiptMode) {
   applyBrandLogoAndThemeToPublicPage(qrTenantParam, "receipt");
