@@ -10399,7 +10399,7 @@ window.saveRestoProfileSettings = async function() {
   }
 };
 
-  // =========================================================
+// =========================================================
 // JEMBATAN BAWAAN APK ANDROID (PRINTER BLUETOOTH & AUTO-NOTIF)
 // =========================================================
 function isAndroidNativeApk() {
@@ -10444,7 +10444,6 @@ async function printViaAndroidApk(sale, options = {}) {
     if (typeof save === "function") save(false);
   }
 
-  // Hook printThermalReceipt & printUnpaidBillReceipt agar mendukung channel "apk_bt"
   const origPrintThermal = window.printThermalReceipt;
   if (typeof origPrintThermal === "function") {
     window.printThermalReceipt = async function(sale) {
@@ -10481,7 +10480,6 @@ async function printViaAndroidApk(sale, options = {}) {
     };
   }
 
-  // Hook printViaRawBT agar tiket dapur (KOT) & rekap shift juga otomatis tercetak lewat APK
   const origPrintRawBt = window.printViaRawBT;
   window.printViaRawBT = async function(sale, options = {}) {
     if (isAndroidNativeApk()) {
@@ -10490,7 +10488,6 @@ async function printViaAndroidApk(sale, options = {}) {
     if (typeof origPrintRawBt === "function") return origPrintRawBt.apply(this, arguments);
   };
 
-  // Override cetak tiket dapur standalone saat berjalan di APK
   const origKitchenTicket = window.printStandaloneKitchenTicket;
   if (typeof origKitchenTicket === "function") {
     window.printStandaloneKitchenTicket = async function(ticket) {
@@ -10556,7 +10553,6 @@ function refreshApkIntegrationPanel() {
     panel.className = "card";
     panel.style.cssText = "border:2px solid #0284c7;background:#f0f9ff;margin-bottom:14px;";
     settingsPage.insertBefore(panel, settingsPage.firstChild);
-     }
   }
 
   if (!isAndroidNativeApk()) {
@@ -10581,7 +10577,6 @@ function refreshApkIntegrationPanel() {
   panel.innerHTML = `
     <h3 style="margin:0 0 10px;color:#0369a1;">📱 Pengaturan Bawaan APK Android</h3>
 
-    <!-- A. Printer Thermal Bluetooth Bawaan -->
     <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;">
       <div style="font-weight:800;font-size:13.5px;color:#0f172a;margin-bottom:4px;">🖨️ Printer Thermal Bluetooth (Tanpa RawBT)</div>
       <div style="font-size:12px;color:#475569;margin-bottom:8px;">
@@ -10598,7 +10593,6 @@ function refreshApkIntegrationPanel() {
       <button type="button" class="success" style="width:100%;padding:9px;font-size:12.5px;" onclick="window.AndroidNativeBridge.printTestReceipt()">🧾 Tes Cetak Struk Sekarang</button>
     </div>
 
-    <!-- B. Auto-Deteksi Pembayaran QRIS / Transfer -->
     <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
         <div style="font-weight:800;font-size:13.5px;color:#0f172a;">🔔 Auto-Deteksi Pembayaran (Tanpa MacroDroid)</div>
