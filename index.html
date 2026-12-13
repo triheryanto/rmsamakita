@@ -7156,82 +7156,215 @@ function exportFinancialReportExcel() {
   if (!filteredSales.length) return alert("Tidak ada data transaksi untuk diekspor.");
 
   const stats = computeFinancialAnalytics(filteredSales);
+  const now = new Date();
   const rName = escapeHtmlExcel((db.profile?.name || "RESTORAN").toUpperCase());
-  const exportDateStr = formatDateDDMMYY(new Date());
+  const rAddr = escapeHtmlExcel(db.profile?.address || "-");
+  const rPhone = escapeHtmlExcel(db.profile?.phone || "-");
+  const taxRate = db.profile?.taxPercent !== undefined ? Number(db.profile.taxPercent) : 10;
+  const exportDateStr = formatDateDDMMYY(now);
+  const printedAtStr = now.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+  const exporterName = escapeHtmlExcel(currentUser?.name || "Admin / Kasir");
 
-  const jurnalRows = filteredSales.map((s, i) => `
-    <tr>
-      <td>${i + 1}</td>
-      <td>${escapeHtmlExcel(s.id)}</td>
-      <td>${formatDateDDMMYY(s.time)}</td>
-      <td>${Number(s.table) === 0 ? "Counter Kasir" : `Meja ${String(s.table).padStart(2, "0")}`}</td>
-      <td>${escapeHtmlExcel(s.kasir || "-")}</td>
-      <td>${escapeHtmlExcel((s.items || []).map(x => `${x.name} x${x.qty}`).join("; "))}</td>
-      <td>${escapeHtmlExcel(s.method)}</td>
-      <td style="mso-number-format:'#,##0';">${Number(s.subtotal || 0)}</td>
-      <td style="mso-number-format:'#,##0';">${Number(s.tax || 0)}</td>
-      <td style="mso-number-format:'#,##0';font-weight:bold;">${Number(s.total || 0)}</td>
-    </tr>
-  `).join("");
+  const startVal = document.getElementById("finStartDate")?.value || "";
+  const endVal = document.getElementById("finEndDate")?.value || "";
+  const cashierFilter = document.getElementById("finCashierFilter")?.value || "ALL";
+  const methodFilter = document.getElementById("finMethodFilter")?.value || "ALL";
+  const periodLabel = (startVal || endVal)
+    ? `${startVal || "Awal"} s/d ${endVal || "Sekarang"}`
+    : "Semua Periode";
 
-  const sheet1 = `<html><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,Arial;font-size:10.5pt}th,td{border:1px solid #cbd5e1;padding:5px 7px}th{background:#1e3a8a;color:#fff}</style></head><body>
-    <table>
-      <tr><td colspan="10" style="font-weight:bold;font-size:12pt;background:#eff6ff;">JURNAL PENJUALAN - ${rName} (${exportDateStr})</td></tr>
-      <tr><th>No</th><th>No Struk</th><th>Tanggal</th><th>Meja</th><th>Kasir</th><th>Menu</th><th>Metode</th><th>Subtotal</th><th>Pajak</th><th>Total</th></tr>
-      ${jurnalRows}
-      <tr style="font-weight:bold;background:#dbeafe;"><td colspan="7">TOTAL (${stats.count} Transaksi)</td><td style="mso-number-format:'#,##0';">${stats.netSubtotal}</td><td style="mso-number-format:'#,##0';">${stats.totalTax}</td><td style="mso-number-format:'#,##0';">${stats.grossTotal}</td></tr>
-    </table></body></html>`;
+  // Hitung perbandingan saluran pesanan (QR Meja / Dine-In vs Counter Kasir) & kategori menu
+  let tableOrderCount = 0, tableOrderTotal = 0;
+  let counterOrderCount = 0, counterOrderTotal = 0;
+  const catMap = {};
+  (db.products || []).forEach(p => {
+    if (p && p.name) catMap[p.name] = p.cat || "Menu";
+  });
 
-  const sheet2 = `<html><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,Arial;font-size:10.5pt}th,td{border:1px solid #cbd5e1;padding:5px 7px}th{background:#1e3a8a;color:#fff}</style></head><body>
-    <table>
-      <tr><td colspan="5" style="font-weight:bold;font-size:12pt;background:#eff6ff;">RINGKASAN METODE BAYAR - ${rName}</td></tr>
-      <tr><th>Metode</th><th>Transaksi</th><th>Subtotal</th><th>Pajak</th><th>Total Bruto</th></tr>
-      ${stats.methodRows.map(m => `<tr><td>${escapeHtmlExcel(m.method)}</td><td>${m.count}</td><td style="mso-number-format:'#,##0';">${m.subtotal}</td><td style="mso-number-format:'#,##0';">${m.tax}</td><td style="mso-number-format:'#,##0';">${m.total}</td></tr>`).join("")}
-    </table></body></html>`;
-
-  const sheet3 = `<html><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,Arial;font-size:10.5pt}th,td{border:1px solid #cbd5e1;padding:5px 7px}th{background:#1e3a8a;color:#fff}</style></head><body>
-    <table>
-      <tr><td colspan="4" style="font-weight:bold;font-size:12pt;background:#eff6ff;">REKAP PENJUALAN PER MENU - ${rName}</td></tr>
-      <tr><th>Rank</th><th>Nama Menu</th><th>Porsi Terjual</th><th>Omzet (Rp)</th></tr>
-      ${stats.itemRows.map((it, idx) => `<tr><td>${idx + 1}</td><td>${escapeHtmlExcel(it.name)}</td><td>${it.qty}</td><td style="mso-number-format:'#,##0';">${it.revenue}</td></tr>`).join("")}
-    </table></body></html>`;
+  filteredSales.forEach(s => {
+    const isCounter = Number(s.table) === 0 || String(s.table).toUpperCase() === "KASIR";
+    if (isCounter) {
+      counterOrderCount++;
+      counterOrderTotal += Number(s.total || 0);
+    } else {
+      tableOrderCount++;
+      tableOrderTotal += Number(s.total || 0);
+    }
+  });
 
   const maxQ = stats.itemRows.length ? Math.max(...stats.itemRows.map(x => x.qty), 1) : 1;
-  const sheet4 = `<html><head><meta charset="utf-8"><style>table{border-collapse:collapse;font-family:Calibri,Arial;font-size:10.5pt}th,td{border:1px solid #cbd5e1;padding:5px 7px}th{background:#059669;color:#fff}</style></head><body>
-    <table>
-      <tr><td colspan="5" style="font-weight:bold;font-size:12pt;background:#ecfdf5;">GRAFIK ANALISA PENJUALAN - ${rName}</td></tr>
-      <tr><th>Rank</th><th>Nama Menu</th><th>Porsi</th><th>Omzet (Rp)</th><th>Grafik Batang</th></tr>
-      ${stats.itemRows.map((it, idx) => `<tr><td>#${idx + 1}</td><td>${escapeHtmlExcel(it.name)}</td><td>${it.qty}</td><td style="mso-number-format:'#,##0';">${it.revenue}</td><td style="color:#059669;font-family:Consolas;">${"█".repeat(Math.max(1, Math.round((it.qty / maxQ) * 25)))}</td></tr>`).join("")}
-    </table></body></html>`;
 
-  const boundary = "----=_NextPart_CLOUDPOS_XLS";
-  const mhtml = [
-    "MIME-Version: 1.0",
-    `Content-Type: multipart/related; boundary="${boundary}"`,
-    "",
-    `--${boundary}`,
-    "Content-Location: file:///C:/pos/workbook.htm",
-    "Content-Type: text/html; charset=\"utf-8\"",
-    "",
-    `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets>`,
-    `<x:ExcelWorksheet><x:Name>Jurnal Penjualan</x:Name><x:WorksheetSource HRef="file:///C:/pos/s1.htm"/></x:ExcelWorksheet>`,
-    `<x:ExcelWorksheet><x:Name>Ringkasan Keuangan</x:Name><x:WorksheetSource HRef="file:///C:/pos/s2.htm"/></x:ExcelWorksheet>`,
-    `<x:ExcelWorksheet><x:Name>Penjualan Per Menu</x:Name><x:WorksheetSource HRef="file:///C:/pos/s3.htm"/></x:ExcelWorksheet>`,
-    `<x:ExcelWorksheet><x:Name>Grafik Analisa</x:Name><x:WorksheetSource HRef="file:///C:/pos/s4.htm"/></x:ExcelWorksheet>`,
-    `</x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body></body></html>`,
-    "",
-    `--${boundary}`, "Content-Location: file:///C:/pos/s1.htm", "Content-Type: text/html; charset=\"utf-8\"", "", sheet1, "",
-    `--${boundary}`, "Content-Location: file:///C:/pos/s2.htm", "Content-Type: text/html; charset=\"utf-8\"", "", sheet2, "",
-    `--${boundary}`, "Content-Location: file:///C:/pos/s3.htm", "Content-Type: text/html; charset=\"utf-8\"", "", sheet3, "",
-    `--${boundary}`, "Content-Location: file:///C:/pos/s4.htm", "Content-Type: text/html; charset=\"utf-8\"", "", sheet4, "",
-    `--${boundary}--`
-  ].join("\r\n");
+  const methodRowsHtml = stats.methodRows.map(m => {
+    const sharePct = stats.grossTotal > 0 ? ((m.total / stats.grossTotal) * 100).toFixed(1) : "0.0";
+    return `
+      <tr>
+        <td><b>${escapeHtmlExcel(m.method)}</b></td>
+        <td style="text-align:center;">${m.count}</td>
+        <td style="mso-number-format:'#,##0';text-align:right;">${m.subtotal}</td>
+        <td style="mso-number-format:'#,##0';text-align:right;">${m.tax}</td>
+        <td style="mso-number-format:'#,##0';text-align:right;font-weight:bold;">${m.total}</td>
+        <td style="text-align:right;">${sharePct}%</td>
+      </tr>
+    `;
+  }).join("");
 
-  const blob = new Blob(["\ufeff" + mhtml], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const menuRowsHtml = stats.itemRows.map((it, idx) => {
+    const revShare = stats.netSubtotal > 0 ? ((it.revenue / stats.netSubtotal) * 100).toFixed(1) : "0.0";
+    const bar = "█".repeat(Math.max(1, Math.round((it.qty / maxQ) * 20)));
+    return `
+      <tr>
+        <td style="text-align:center;">${idx + 1}</td>
+        <td><b>${escapeHtmlExcel(it.name)}</b></td>
+        <td>${escapeHtmlExcel(catMap[it.name] || "Menu")}</td>
+        <td style="text-align:center;">${it.qty}</td>
+        <td style="mso-number-format:'#,##0';text-align:right;">${it.revenue}</td>
+        <td style="text-align:right;">${revShare}%</td>
+        <td style="color:#059669;font-family:Consolas,monospace;">${bar}</td>
+      </tr>
+    `;
+  }).join("");
+
+  const jurnalRowsHtml = filteredSales.map((s, i) => {
+    const dtObj = new Date(s.time);
+    const timeStr = isNaN(dtObj.getTime())
+      ? formatDateDDMMYY(s.time)
+      : `${formatDateDDMMYY(s.time)} ${String(dtObj.getHours()).padStart(2, "0")}:${String(dtObj.getMinutes()).padStart(2, "0")}`;
+    const locStr = (Number(s.table) === 0 || String(s.table).toUpperCase() === "KASIR")
+      ? "Counter Kasir"
+      : `Meja ${String(s.table).padStart(2, "0")}`;
+    const itemsText = (s.items || []).map(x => `${x.name} (${x.qty}x @${Number(x.price || 0).toLocaleString("id-ID")})`).join("; ");
+    const paidVal = Number(s.paid !== undefined ? s.paid : s.total || 0);
+    const changeVal = Number(s.change || 0);
+
+    return `
+      <tr>
+        <td style="text-align:center;">${i + 1}</td>
+        <td>${escapeHtmlExcel(s.id)}</td>
+        <td>${escapeHtmlExcel(timeStr)}</td>
+        <td>${escapeHtmlExcel(locStr)}</td>
+        <td style="text-align:center;">${escapeHtmlExcel(s.queueNumber || "-")}</td>
+        <td>${escapeHtmlExcel(s.kasir || "-")}</td>
+        <td>${escapeHtmlExcel(itemsText)}</td>
+        <td style="text-align:center;">${escapeHtmlExcel(s.method || "Tunai")}</td>
+        <td style="mso-number-format:'#,##0';text-align:right;">${Number(s.subtotal || 0)}</td>
+        <td style="mso-number-format:'#,##0';text-align:right;">${Number(s.tax || 0)}</td>
+        <td style="mso-number-format:'#,##0';text-align:right;font-weight:bold;">${Number(s.total || 0)}</td>
+        <td style="mso-number-format:'#,##0';text-align:right;">${paidVal}</td>
+        <td style="mso-number-format:'#,##0';text-align:right;">${changeVal}</td>
+        <td>${escapeHtmlExcel(s.note || "-")}</td>
+      </tr>
+    `;
+  }).join("");
+
+  const workbookHtml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <meta charset="utf-8" />
+      <style>
+        body { font-family: Calibri, Arial, sans-serif; font-size: 10.5pt; color: #0f172a; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 18px; }
+        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: middle; }
+        th { background-color: #1e3a8a; color: #ffffff; font-weight: bold; text-align: center; }
+        .title-banner { background-color: #0f172a; color: #ffffff; font-size: 13pt; font-weight: bold; padding: 10px 8px; }
+        .sec-header { background-color: #dbeafe; color: #1e3a8a; font-weight: bold; font-size: 11pt; }
+        .total-row { background-color: #eff6ff; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+      <table>
+        <tr><td colspan="14" class="title-banner">LAPORAN KEUANGAN &amp; PENJUALAN — ${rName}</td></tr>
+        <tr><td colspan="14">Alamat: ${rAddr} | Telp: ${rPhone} | Tarif Pajak PB1: ${taxRate}%</td></tr>
+        <tr><td colspan="14">Periode: <b>${escapeHtmlExcel(periodLabel)}</b> | Filter Kasir: <b>${escapeHtmlExcel(cashierFilter)}</b> | Filter Metode: <b>${escapeHtmlExcel(methodFilter)}</b> | Dicetak: ${escapeHtmlExcel(printedAtStr)} oleh ${exporterName}</td></tr>
+      </table>
+
+      <table>
+        <tr><td colspan="6" class="sec-header">1. RINGKASAN KEUANGAN, PAJAK PB1 &amp; SALURAN ORDER</td></tr>
+        <tr>
+          <th>Pendapatan Bersih (Netto)</th>
+          <th>Total Pajak Restoran (PB1)</th>
+          <th>Total Omzet Bruto</th>
+          <th>Total Transaksi / Porsi</th>
+          <th>Rata-rata per Struk</th>
+          <th>Saluran Order (Meja QR vs Kasir)</th>
+        </tr>
+        <tr>
+          <td style="mso-number-format:'#,##0';font-weight:bold;text-align:right;">${stats.netSubtotal}</td>
+          <td style="mso-number-format:'#,##0';font-weight:bold;color:#b45309;text-align:right;">${stats.totalTax}</td>
+          <td style="mso-number-format:'#,##0';font-weight:bold;color:#047857;text-align:right;">${stats.grossTotal}</td>
+          <td style="text-align:center;">${stats.count} Trx / ${stats.totalItems} Porsi</td>
+          <td style="mso-number-format:'#,##0';text-align:right;">${stats.avgOrder}</td>
+          <td>Meja QR: ${tableOrderCount} Trx (Rp ${tableOrderTotal.toLocaleString("id-ID")}) | Kasir: ${counterOrderCount} Trx (Rp ${counterOrderTotal.toLocaleString("id-ID")})</td>
+        </tr>
+      </table>
+
+      <table>
+        <tr><td colspan="6" class="sec-header">2. REKONSILIASI METODE PEMBAYARAN</td></tr>
+        <tr><th>Metode Pembayaran</th><th>Jumlah Trx</th><th>Subtotal Netto (Rp)</th><th>Pajak PB1 (Rp)</th><th>Total Bruto (Rp)</th><th>Porsi Omzet</th></tr>
+        ${methodRowsHtml}
+        <tr class="total-row">
+          <td>TOTAL</td>
+          <td style="text-align:center;">${stats.count}</td>
+          <td style="mso-number-format:'#,##0';text-align:right;">${stats.netSubtotal}</td>
+          <td style="mso-number-format:'#,##0';text-align:right;">${stats.totalTax}</td>
+          <td style="mso-number-format:'#,##0';text-align:right;">${stats.grossTotal}</td>
+          <td style="text-align:right;">100.0%</td>
+        </tr>
+      </table>
+
+      <table>
+        <tr><td colspan="7" class="sec-header">3. PERINGKAT &amp; ANALISA PENJUALAN PER MENU</td></tr>
+        <tr><th>Rank</th><th>Nama Menu</th><th>Kategori</th><th>Porsi Terjual</th><th>Omzet Menu (Rp)</th><th>Kontribusi</th><th>Grafik Performa</th></tr>
+        ${menuRowsHtml}
+      </table>
+
+      <table>
+        <tr><td colspan="14" class="sec-header">4. JURNAL RINCIAN TRANSAKSI PENJUALAN</td></tr>
+        <tr>
+          <th>No</th>
+          <th>No. Struk</th>
+          <th>Tanggal &amp; Jam</th>
+          <th>Lokasi / Meja</th>
+          <th>Antrean</th>
+          <th>Kasir</th>
+          <th>Rincian Item Terjual</th>
+          <th>Metode</th>
+          <th>Subtotal (Rp)</th>
+          <th>Pajak PB1 (Rp)</th>
+          <th>Total Bruto (Rp)</th>
+          <th>Dibayar (Rp)</th>
+          <th>Kembalian (Rp)</th>
+          <th>Catatan</th>
+        </tr>
+        ${jurnalRowsHtml}
+        <tr class="total-row">
+          <td colspan="8">TOTAL KESELURUHAN (${stats.count} Transaksi)</td>
+          <td style="mso-number-format:'#,##0';text-align:right;">${stats.netSubtotal}</td>
+          <td style="mso-number-format:'#,##0';text-align:right;">${stats.totalTax}</td>
+          <td style="mso-number-format:'#,##0';text-align:right;">${stats.grossTotal}</td>
+          <td colspan="3"></td>
+        </tr>
+      </table>
+    </body>
+    </html>
+  `;
+
+  const fileName = `Laporan_Keuangan_${(db.profile?.name || "Resto").replace(/[^a-zA-Z0-9_-]+/g, "_")}_${exportDateStr}.xls`;
+  const blob = new Blob(["\ufeff" + workbookHtml], { type: "application/vnd.ms-excel;charset=utf-8" });
+  const blobUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `Laporan_${(db.profile?.name || "Resto").replace(/\s+/g, "_")}_${exportDateStr}.xls`;
+  link.href = blobUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
   link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+
+  if (typeof recordActivityLog === "function") {
+    recordActivityLog("LAPORAN", "Ekspor Laporan Excel", `Ekspor ${stats.count} transaksi (${periodLabel}) -> ${fileName}`);
+  }
+  if (typeof showToast === "function") {
+    showToast(`📊 Laporan Excel (${stats.count} transaksi) berhasil diunduh!`);
+  }
 }
 
 // =========================================================
