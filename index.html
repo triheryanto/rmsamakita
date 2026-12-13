@@ -980,11 +980,11 @@
   </style>
 <style id="capacitorMobileRefine">
   @media (max-width: 900px) {
-    /* 1. Rapikan Bar Tombol Operasional Kasir (Grid 2 Kolom Simetris Penuh) */
+    /* 1. Susunan 2 Baris Tombol Operasional Kasir (Grid 10 Kolom: Baris 1 = 50%:50%, Baris 2 = 40%:60%) */
     .pos-mobile-toolbar-grid,
     div:has(> #btnOpenKdsLinkModal) {
       display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
       gap: 8px !important;
       width: 100% !important;
       max-width: 100% !important;
@@ -998,12 +998,13 @@
       width: 100% !important;
       max-width: 100% !important;
       min-width: 0 !important;
-      height: 40px !important;
-      min-height: 40px !important;
+      height: 42px !important;
+      min-height: 42px !important;
+      max-height: 42px !important;
       margin: 0 !important;
-      padding: 8px 10px !important;
+      padding: 0 6px !important;
       box-sizing: border-box !important;
-      font-size: 12px !important;
+      font-size: 11.5px !important;
       font-weight: 700 !important;
       line-height: 1.2 !important;
       border-radius: 10px !important;
@@ -1011,23 +1012,44 @@
       align-items: center !important;
       justify-content: center !important;
       text-align: center !important;
-      gap: 6px !important;
+      gap: 5px !important;
       white-space: nowrap !important;
       overflow: hidden !important;
       text-overflow: ellipsis !important;
     }
 
-    /* Tombol Install App (jika muncul) melebar penuh di atas Kas Shift agar grid tetap seimbang */
-    .pos-mobile-toolbar-grid > button#btnInstallPwaKasir {
-      order: 50 !important;
-      grid-column: 1 / -1 !important;
+    /* Sembunyikan tombol switch Tiket Dapur ON/OFF */
+    .pos-mobile-toolbar-grid > button.btn-pos-toggle-dapur {
+      display: none !important;
     }
 
-    /* Tombol Kas Shift diposisikan paling bawah dan lebar penuh (100%) */
-    .pos-mobile-toolbar-grid > button.btn-kas-shift-wide {
-      order: 99 !important;
+    /* Baris 1: Cetak Tiket Dapur (50%) & Layar Dapur KDS (50%) */
+    .pos-mobile-toolbar-grid > button.btn-pos-cetak-dapur {
+      grid-column: 1 / 6 !important;
+      grid-row: 1 !important;
+    }
+
+    .pos-mobile-toolbar-grid > button.btn-pos-kds,
+    .pos-mobile-toolbar-grid > button#btnOpenKdsLinkModal {
+      grid-column: 6 / 11 !important;
+      grid-row: 1 !important;
+    }
+
+    /* Baris 2: Kunci GPS QR (40%) & Kas Shift (60%) sejajar persis dengan batas kiri-kanan Baris 1 */
+    .pos-mobile-toolbar-grid > button.btn-pos-gps {
+      grid-column: 1 / 5 !important;
+      grid-row: 2 !important;
+    }
+
+    .pos-mobile-toolbar-grid > button.btn-pos-kasshift {
+      grid-column: 5 / 11 !important;
+      grid-row: 2 !important;
+    }
+
+    /* Tombol Install App (jika muncul di web) menempati baris ke-3 */
+    .pos-mobile-toolbar-grid > button#btnInstallPwaKasir {
       grid-column: 1 / -1 !important;
-      width: 100% !important;
+      grid-row: 3 !important;
     }
     /* 2. Ubah Kartu Menu Kasir & Pelanggan QR Menjadi 2 Kolom Padat */
     .pos-mobile-menu-grid,
@@ -1127,13 +1149,19 @@
       if (kdsBtn && kdsBtn.parentElement) {
         const toolbarBox = kdsBtn.parentElement;
         toolbarBox.classList.add("pos-mobile-toolbar-grid");
-        toolbarBox.querySelectorAll("button").forEach((btn, idx) => {
+        toolbarBox.querySelectorAll("button").forEach((btn) => {
           const label = (btn.textContent || "").toLowerCase();
           const handler = (btn.getAttribute("onclick") || "").toLowerCase();
-          if (label.includes("kas shift") || handler.includes("shift")) {
-            btn.classList.add("btn-kas-shift-wide");
-          } else if (!btn.style.order) {
-            btn.style.order = String(idx + 1);
+          if (label.includes("tiket dapur:") || handler.includes("togglekitchen") || handler.includes("autokitchen")) {
+            btn.classList.add("btn-pos-toggle-dapur");
+          } else if (label.includes("cetak tiket dapur") || handler.includes("printkitchen")) {
+            btn.classList.add("btn-pos-cetak-dapur");
+          } else if (btn.id === "btnOpenKdsLinkModal" || label.includes("layar dapur") || label.includes("kds")) {
+            btn.classList.add("btn-pos-kds");
+          } else if (label.includes("kunci gps") || label.includes("gps") || handler.includes("gps")) {
+            btn.classList.add("btn-pos-gps");
+          } else if (label.includes("kas shift") || handler.includes("shift")) {
+            btn.classList.add("btn-pos-kasshift");
           }
         });
       }
