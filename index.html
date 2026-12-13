@@ -979,6 +979,11 @@
     }
   </style>
 <style id="capacitorMobileRefine">
+  /* Sembunyikan tombol switch Tiket Dapur ON/OFF di semua ukuran layar (HP maupun PC) */
+  .btn-pos-toggle-dapur {
+    display: none !important;
+  }
+
   @media (max-width: 900px) {
     /* 1. Susunan 2 Baris Tombol Operasional Kasir (Grid 10 Kolom: Baris 1 = 50%:50%, Baris 2 = 40%:60%) */
     .pos-mobile-toolbar-grid,
@@ -1150,11 +1155,12 @@
         const toolbarBox = kdsBtn.parentElement;
         toolbarBox.classList.add("pos-mobile-toolbar-grid");
         toolbarBox.querySelectorAll("button").forEach((btn) => {
-          const label = (btn.textContent || "").toLowerCase();
-          const handler = (btn.getAttribute("onclick") || "").toLowerCase();
-          if (label.includes("tiket dapur:") || handler.includes("togglekitchen") || handler.includes("autokitchen")) {
+          const label = (btn.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+          const handler = (btn.getAttribute("onclick") || "").replace(/\s+/g, " ").trim().toLowerCase();
+          if (label.includes("tiket dapur:") || label.endsWith("off") || label.endsWith("on") || handler.includes("togglekitchen") || handler.includes("autokitchen")) {
             btn.classList.add("btn-pos-toggle-dapur");
-          } else if (label.includes("cetak tiket dapur") || handler.includes("printkitchen")) {
+            btn.style.display = "none";
+          } else if (label.includes("cetak tiket") || handler.includes("printkitchen")) {
             btn.classList.add("btn-pos-cetak-dapur");
           } else if (btn.id === "btnOpenKdsLinkModal" || label.includes("layar dapur") || label.includes("kds")) {
             btn.classList.add("btn-pos-kds");
