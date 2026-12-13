@@ -7037,37 +7037,7 @@ pushBytes([0x1B, 0x61, 0x01]);
   if (isUnpaidBill) {
     pushText("Tagihan sementara (BELUM LUNAS)\nStruk lunas dicetak setelah bayar.\n\n\n\n");
   } else {
-    pushText("Terima Kasih Atas Kunjungan Anda!\n");
-    if (typeof isKitchenTicketAutoOn === "function" && isKitchenTicketAutoOn() && !sale._skipKitchenSection) {
-      const kItems = Array.isArray(sale.items) ? sale.items : Object.values(sale.items || {});
-      const kLoc = (sale.table === "KASIR" || Number(sale.table) === 0)
-        ? "BUNGKUS / KASIR"
-        : `MEJA ${String(sale.table).padStart(2, "0")}`;
-      const kQueue = sale.queueNumber ? ` (${sale.queueNumber})` : "";
-      const kTime = new Date(sale.time || Date.now()).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-
-      pushText("\n----- POTONG UNTUK DAPUR -----\n\n");
-      pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01, 0x1D, 0x21, 0x11]);
-      pushText(`${kLoc}${kQueue}\n`);
-      pushBytes([0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00]);
-      pushText(`TIKET DAPUR · Jam ${kTime}\n`);
-      pushBytes([0x1B, 0x61, 0x00]);
-      pushText(lineDash);
-
-      kItems.forEach((it) => {
-        pushBytes([0x1B, 0x45, 0x01, 0x1D, 0x21, 0x01]);
-        pushText(`${it.qty}x ${it.name}\n`);
-        pushBytes([0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00]);
-      });
-
-      if (sale.note) {
-        pushText(lineDash);
-        pushBytes([0x1B, 0x45, 0x01]);
-        pushText(`CATATAN: ${sale.note}\n`);
-        pushBytes([0x1B, 0x45, 0x00]);
-      }
-      pushText(lineDash);
-    }
+    pushText("Terima Kasih Atas Kunjungan Anda!\n");  
     pushText("\n\n\n\n");
   }
   pushBytes([0x1D, 0x56, 0x42, 0x00]);
