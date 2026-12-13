@@ -10554,13 +10554,9 @@ function refreshApkIntegrationPanel() {
     panel = document.createElement("div");
     panel.id = "apkNativeIntegrationCard";
     panel.className = "card";
-    panel.style.cssText = "border:1.5px solid #0284c7;background:#f8fafc;margin-top:14px;";
-    const firstCard = settingsPage.querySelector(".card");
-    if (firstCard && firstCard.parentNode) {
-      firstCard.parentNode.insertBefore(panel, firstCard.nextSibling);
-    } else {
-      settingsPage.appendChild(panel);
-    }
+    panel.style.cssText = "border:2px solid #0284c7;background:#f0f9ff;margin-bottom:14px;";
+    settingsPage.insertBefore(panel, settingsPage.firstChild);
+     }
   }
 
   if (!isAndroidNativeApk()) {
@@ -10648,8 +10644,10 @@ setTimeout(refreshApkIntegrationPanel, 1200);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") refreshApkIntegrationPanel();
 });
-document.querySelector('.nav[data-page="settings"]')?.addEventListener("click", refreshApkIntegrationPanel);
-  
+document.querySelectorAll(".nav").forEach((btn) => {
+  btn.addEventListener("click", () => setTimeout(refreshApkIntegrationPanel, 100));
+});
+
 // Inisialisasi Awal Berdasarkan URL (Struk Digital vs Layar Dapur KDS vs Pelanggan QR Meja vs Login)
 if (isDigitalReceiptMode) {
   applyBrandLogoAndThemeToPublicPage(qrTenantParam, "receipt");
