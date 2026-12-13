@@ -1,25 +1,20 @@
 {
-  "name": "CloudPOS Resto — Kasir & Layar Dapur",
-  "short_name": "CloudPOS Resto",
-  "description": "Sistem Kasir Restoran Multi-Tenant & Layar Dapur KDS",
+  "name": "MejaKita — Kasir & QR Order Resto",
+  "short_name": "MejaKita",
   "start_url": "./",
-  "scope": "./",
   "display": "standalone",
-  "orientation": "any",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "icons": [
     {
       "src": "./icon-192.png",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     }
   ]
 }
