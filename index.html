@@ -9556,6 +9556,119 @@ if (!isCustomerSelfOrderMode && !isDigitalReceiptMode) {
   pwaBtnObserver.observe(document.body, { childList: true, subtree: true });
 }
 
+// =========================================================
+// NOTIFIKASI SISTEM SMARTPHONE ANDROID (ORDER QR, CHAT & PING MEJA)
+// =========================================================
+async function triggerAndroidDeviceNotification(title, body, tagKey) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && reg.showNotification) {
+        await reg.showNotification(title, {
+          body,
+          icon: "./icon-192.png",
+          badge: "./icon-192.png",
+          tag: tagKey || ("samakita-" + Date.now()),
+          renotify: true,
+          vibrate: [250, 120, 250]
+        });
+        return;
+      }
+    }
+    new Notification(title, { body, icon: "./icon-192.png" });
+  } catch (e) {}
+}
+
+if (!isCustomerSelfOrderMode && !isDigitalReceiptMode) {
+  // Minta izin notifikasi otomatis saat kasir pertama kali menyentuh layar
+  const askNotifPermOnce = () => {
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
+    window.removeEventListener("pointerdown", askNotifPermOnce);
+  };
+  window.addEventListener("pointerdown", askNotifPermOnce, { passive: true });
+
+  // Pantau masuknya order baru, chat pelanggan, dan panggilan meja dari Firebase
+  let notifWatcherStarted = false;
+  const startRealtimeDeviceNotifWatcher = () => {
+    if (notifWatcherStarted) return;
+    if (typeof fbDb === "undefined" || !fbDb || typeof currentTenantId === "undefined" || !currentTenantId) {
+      return setTimeout(startRealtimeDeviceNotifWatcher, 600);
+    }
+    notifWatcherStarted = true;
+
+    let isBaselineLoaded = false;
+    const seenOrderIds = new Set();
+    const seenChatIds = new Set();
+    const seenPingIds = new Set();
+
+    fbDb.ref(`tenants/${currentTenantId}/table_orders`).on("value", (snap) => {
+      const allTables = snap.val() || {};
+      Object.entries(allTables).forEach(([tblKey, node]) => {
+        if (!node || tblKey === "kitchen_queue" || tblKey === "receipts" || tblKey === "_geofence") return;
+        const mejaLabel = tblKey === "KASIR" ? "Counter Kasir" : `Meja ${String(tblKey).padStart(2, "0")}`;
+
+        // 1. Cek Order QR Meja Baru
+        const ordersObj = node.orders || {};
+        Object.entries(ordersObj).forEach(([oId, ord]) => {
+          const uid = `${tblKey}_ORD_${oId}`;
+          if (!seenOrderIds.has(uid)) {
+            seenOrderIds.add(uid);
+            if (isBaselineLoaded && ord) {
+              const items = Array.isArray(ord.items) ? ord.items : Object.values(ord.items || {});
+              const summary = items.map(i => `${i.qty}x ${i.name}`).join(", ");
+              triggerAndroidDeviceNotification(
+                `🛎️ Pesanan Baru · ${mejaLabel}`,
+                summary || "Pelanggan mengirim pesanan baru dari QR Meja.",
+                `order-${tblKey}`
+              );
+            }
+          }
+        });
+
+        // 2. Cek Pesan Chat Pelanggan
+        const chatsObj = node.messages || node.chat || {};
+        Object.entries(chatsObj).forEach(([mId, msg]) => {
+          const uid = `${tblKey}_MSG_${mId}`;
+          if (!seenChatIds.has(uid)) {
+            seenChatIds.add(uid);
+            const senderRole = String(msg?.sender || msg?.role || "").toLowerCase();
+            const isFromCustomer = senderRole !== "staff" && senderRole !== "kasir" && senderRole !== "admin";
+            if (isBaselineLoaded && msg && isFromCustomer && msg.text) {
+              triggerAndroidDeviceNotification(
+                `💬 Pesan Pelanggan · ${mejaLabel}`,
+                String(msg.text),
+                `chat-${tblKey}`
+              );
+            }
+          }
+        });
+
+        // 3. Cek Panggilan Pelayan (Ping Bell)
+        if (node.ping && node.ping.active && node.ping.id) {
+          const uid = `${tblKey}_PING_${node.ping.id}`;
+          if (!seenPingIds.has(uid)) {
+            seenPingIds.add(uid);
+            if (isBaselineLoaded) {
+              triggerAndroidDeviceNotification(
+                `🔔 Panggilan · ${mejaLabel}`,
+                node.ping.reason || "Pelanggan memanggil pelayan / kasir.",
+                `ping-${tblKey}`
+              );
+            }
+          }
+        }
+      });
+
+      isBaselineLoaded = true;
+    });
+  };
+
+  startRealtimeDeviceNotifWatcher();
+}
+
 // Inisialisasi Awal Berdasarkan URL (Struk Digital vs Layar Dapur KDS vs Pelanggan QR Meja vs Login)
 if (isDigitalReceiptMode) {
   applyBrandLogoAndThemeToPublicPage(qrTenantParam, "receipt");
