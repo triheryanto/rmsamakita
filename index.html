@@ -978,6 +978,155 @@
       }
     }
   </style>
+<style id="capacitorMobileRefine">
+  @media (max-width: 900px) {
+    /* 1. Rapikan Bar Tombol Operasional Kasir (Grid 2 Kolom Simetris) */
+    .pos-mobile-toolbar-grid,
+    div:has(> #btnOpenKdsLinkModal) {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 6px !important;
+      align-items: stretch !important;
+    }
+
+    .pos-mobile-toolbar-grid > button,
+    div:has(> #btnOpenKdsLinkModal) > button {
+      width: 100% !important;
+      min-width: 0 !important;
+      margin: 0 !important;
+      padding: 8px 6px !important;
+      font-size: 11.5px !important;
+      font-weight: 700 !important;
+      line-height: 1.2 !important;
+      border-radius: 9px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 4px !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+
+    /* Jika jumlah tombol ganjil (5 tombol saat Install App belum muncul), tombol terakhir melebar penuh */
+    .pos-mobile-toolbar-grid > button:last-child:nth-child(odd),
+    div:has(> #btnOpenKdsLinkModal) > button:last-child:nth-child(odd) {
+      grid-column: 1 / -1 !important;
+    }
+
+    /* 2. Ubah Kartu Menu Kasir & Pelanggan QR Menjadi 2 Kolom Padat */
+    .pos-mobile-menu-grid,
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type,
+    #custProductGrid,
+    #posProductGrid,
+    #productGrid,
+    #menuGrid,
+    .product-grid,
+    .pos-grid,
+    .menu-grid,
+    .cust-grid {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 8px !important;
+      align-items: stretch !important;
+    }
+
+    .pos-mobile-menu-grid > div,
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div,
+    #custProductGrid > div,
+    #posProductGrid > div,
+    #productGrid > div,
+    #menuGrid > div,
+    .product-grid > div,
+    .pos-grid > div,
+    .menu-grid > div,
+    .cust-grid > div {
+      width: 100% !important;
+      min-width: 0 !important;
+      margin: 0 !important;
+      padding: 8px !important;
+      border-radius: 10px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: space-between !important;
+      box-sizing: border-box !important;
+    }
+
+    /* Perkecil tinggi foto & ikon emoji menu agar 6-8 item terlihat sekaligus tanpa banyak scroll */
+    .pos-mobile-menu-grid > div img,
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div img,
+    #custProductGrid > div img,
+    #posProductGrid > div img,
+    #productGrid > div img,
+    #menuGrid > div img,
+    .product-grid > div img,
+    .pos-grid > div img,
+    .menu-grid > div img,
+    .cust-grid > div img {
+      width: 100% !important;
+      height: 68px !important;
+      object-fit: cover !important;
+      border-radius: 7px !important;
+      margin-bottom: 5px !important;
+    }
+
+    .pos-mobile-menu-grid > div > div:first-child:not(:has(*)),
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div > div:first-child:not(:has(*)) {
+      height: 48px !important;
+      font-size: 28px !important;
+      line-height: 48px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      margin-bottom: 4px !important;
+    }
+
+    .pos-mobile-menu-grid > div h4,
+    .pos-mobile-menu-grid > div b,
+    .pos-mobile-menu-grid > div strong,
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div h4,
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div b,
+    #custProductGrid > div h4,
+    #custProductGrid > div b {
+      font-size: 12.5px !important;
+      line-height: 1.25 !important;
+      display: -webkit-box !important;
+      -webkit-line-clamp: 2 !important;
+      -webkit-box-orient: vertical !important;
+      overflow: hidden !important;
+    }
+
+    .pos-mobile-menu-grid > div small,
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div small,
+    #custProductGrid > div small {
+      font-size: 10.5px !important;
+      line-height: 1.2 !important;
+    }
+  }
+</style>
+<script>
+  // Penanda kelas otomatis agar tetap bekerja di semua versi Android System WebView (Capacitor)
+  window.addEventListener("DOMContentLoaded", function() {
+    const applyMobileLayoutClasses = () => {
+      const kdsBtn = document.getElementById("btnOpenKdsLinkModal");
+      if (kdsBtn && kdsBtn.parentElement) {
+        kdsBtn.parentElement.classList.add("pos-mobile-toolbar-grid");
+      }
+      const searchInp = document.querySelector('input[placeholder*="Cari nama menu"]');
+      if (searchInp) {
+        const card = searchInp.closest(".card") || searchInp.parentElement;
+        if (card) {
+          const divs = Array.from(card.children).filter(el => el.tagName === "DIV" && !el.classList.contains("chips"));
+          if (divs.length) {
+            divs[divs.length - 1].classList.add("pos-mobile-menu-grid");
+          }
+        }
+      }
+    };
+    applyMobileLayoutClasses();
+    new MutationObserver(applyMobileLayoutClasses).observe(document.body, { childList: true, subtree: true });
+  });
+</script>
 </head>
 
   <!-- OVERLAY LOGIN FIREBASE SERVER-SIDE -->
