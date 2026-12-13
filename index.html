@@ -980,10 +980,11 @@
   </style>
 <style id="capacitorMobileRefine">
   @media (max-width: 900px) {
-    /* 1. Wadah 2 Baris Tombol Operasional Kasir (Grid 10 Kolom: Baris 1 = 50%:50%, Baris 2 = 40%:60%) */
-    .pos-mobile-toolbar-grid {
+    /* 1. Rapikan Bar Tombol Operasional Kasir (Grid 2 Kolom Simetris Penuh) */
+    .pos-mobile-toolbar-grid,
+    div:has(> #btnOpenKdsLinkModal) {
       display: grid !important;
-      grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
       gap: 8px !important;
       width: 100% !important;
       max-width: 100% !important;
@@ -992,17 +993,17 @@
       align-items: stretch !important;
     }
 
-    .pos-mobile-toolbar-grid > button {
+    .pos-mobile-toolbar-grid > button,
+    div:has(> #btnOpenKdsLinkModal) > button {
       width: 100% !important;
       max-width: 100% !important;
       min-width: 0 !important;
-      height: 42px !important;
-      min-height: 42px !important;
-      max-height: 42px !important;
+      height: 40px !important;
+      min-height: 40px !important;
       margin: 0 !important;
-      padding: 0 6px !important;
+      padding: 8px 10px !important;
       box-sizing: border-box !important;
-      font-size: 11.5px !important;
+      font-size: 12px !important;
       font-weight: 700 !important;
       line-height: 1.2 !important;
       border-radius: 10px !important;
@@ -1010,43 +1011,35 @@
       align-items: center !important;
       justify-content: center !important;
       text-align: center !important;
-      gap: 5px !important;
+      gap: 6px !important;
       white-space: nowrap !important;
       overflow: hidden !important;
       text-overflow: ellipsis !important;
     }
 
-    /* Baris 1: Cetak Tiket Dapur (50%) & Layar Dapur KDS (50%) */
-    .pos-mobile-toolbar-grid > button.btn-pos-cetak-dapur {
-      grid-column: 1 / 6 !important;
-      grid-row: 1 !important;
-    }
-
-    .pos-mobile-toolbar-grid > button.btn-pos-kds {
-      grid-column: 6 / 11 !important;
-      grid-row: 1 !important;
-    }
-
-    /* Baris 2: Kunci GPS QR (40%) & Kas Shift (60%) sejajar persis dengan batas kiri-kanan Baris 1 */
-    .pos-mobile-toolbar-grid > button.btn-pos-gps {
-      grid-column: 1 / 5 !important;
-      grid-row: 2 !important;
-    }
-
-    .pos-mobile-toolbar-grid > button.btn-pos-kasshift {
-      grid-column: 5 / 11 !important;
-      grid-row: 2 !important;
-    }
-
-    /* Tombol Install App (jika muncul di web) menempati baris ke-3 */
+    /* Tombol Install App (jika muncul) melebar penuh di atas Kas Shift agar grid tetap seimbang */
     .pos-mobile-toolbar-grid > button#btnInstallPwaKasir {
+      order: 50 !important;
       grid-column: 1 / -1 !important;
-      grid-row: 3 !important;
     }
 
-    /* 2. Daftar Menu Kasir & Pelanggan QR Menjadi 2 Kolom Padat */
+    /* Tombol Kas Shift diposisikan paling bawah dan lebar penuh (100%) */
+    .pos-mobile-toolbar-grid > button.btn-kas-shift-wide {
+      order: 99 !important;
+      grid-column: 1 / -1 !important;
+      width: 100% !important;
+    }
+    /* 2. Ubah Kartu Menu Kasir & Pelanggan QR Menjadi 2 Kolom Padat */
     .pos-mobile-menu-grid,
-    #custProductGrid {
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type,
+    #custProductGrid,
+    #posProductGrid,
+    #productGrid,
+    #menuGrid,
+    .product-grid,
+    .pos-grid,
+    .menu-grid,
+    .cust-grid {
       display: grid !important;
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
       gap: 8px !important;
@@ -1054,7 +1047,15 @@
     }
 
     .pos-mobile-menu-grid > div,
-    #custProductGrid > div {
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div,
+    #custProductGrid > div,
+    #posProductGrid > div,
+    #productGrid > div,
+    #menuGrid > div,
+    .product-grid > div,
+    .pos-grid > div,
+    .menu-grid > div,
+    .cust-grid > div {
       width: 100% !important;
       min-width: 0 !important;
       margin: 0 !important;
@@ -1066,8 +1067,17 @@
       box-sizing: border-box !important;
     }
 
+    /* Perkecil tinggi foto & ikon emoji menu agar 6-8 item terlihat sekaligus tanpa banyak scroll */
     .pos-mobile-menu-grid > div img,
-    #custProductGrid > div img {
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div img,
+    #custProductGrid > div img,
+    #posProductGrid > div img,
+    #productGrid > div img,
+    #menuGrid > div img,
+    .product-grid > div img,
+    .pos-grid > div img,
+    .menu-grid > div img,
+    .cust-grid > div img {
       width: 100% !important;
       height: 68px !important;
       object-fit: cover !important;
@@ -1075,8 +1085,22 @@
       margin-bottom: 5px !important;
     }
 
+    .pos-mobile-menu-grid > div > div:first-child:not(:has(*)),
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div > div:first-child:not(:has(*)) {
+      height: 48px !important;
+      font-size: 28px !important;
+      line-height: 48px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      margin-bottom: 4px !important;
+    }
+
     .pos-mobile-menu-grid > div h4,
     .pos-mobile-menu-grid > div b,
+    .pos-mobile-menu-grid > div strong,
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div h4,
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div b,
     #custProductGrid > div h4,
     #custProductGrid > div b {
       font-size: 12.5px !important;
@@ -1088,6 +1112,7 @@
     }
 
     .pos-mobile-menu-grid > div small,
+    .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type > div small,
     #custProductGrid > div small {
       font-size: 10.5px !important;
       line-height: 1.2 !important;
@@ -1095,49 +1120,23 @@
   }
 </style>
 <script>
+  // Penanda kelas otomatis agar tetap bekerja di semua versi Android System WebView (Capacitor)
   window.addEventListener("DOMContentLoaded", function() {
-    let hiddenPark = document.getElementById("hiddenLegacyButtons");
-    if (!hiddenPark) {
-      hiddenPark = document.createElement("div");
-      hiddenPark.id = "hiddenLegacyButtons";
-      hiddenPark.style.cssText = "display:none !important;";
-      document.body.appendChild(hiddenPark);
-    }
-
     const applyMobileLayoutClasses = () => {
       const kdsBtn = document.getElementById("btnOpenKdsLinkModal");
       if (kdsBtn && kdsBtn.parentElement) {
         const toolbarBox = kdsBtn.parentElement;
         toolbarBox.classList.add("pos-mobile-toolbar-grid");
-
-        toolbarBox.querySelectorAll("button").forEach((btn) => {
-          const label = (btn.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-          const handler = (btn.getAttribute("onclick") || "").replace(/\s+/g, " ").trim().toLowerCase();
-
-          // Pindahkan tombol switch Tiket Dapur ON/OFF ke wadah tersembunyi agar tidak tampil & tidak memicu error JS
-          if (
-            label.includes("tiket dapur:") ||
-            label.endsWith("off") ||
-            label.endsWith("on") ||
-            handler.includes("togglekitchen") ||
-            handler.includes("autokitchen")
-          ) {
-            hiddenPark.appendChild(btn);
-            return;
-          }
-
-          if (label.includes("cetak tiket") || handler.includes("printkitchen")) {
-            btn.classList.add("btn-pos-cetak-dapur");
-          } else if (btn.id === "btnOpenKdsLinkModal" || label.includes("layar dapur") || label.includes("kds")) {
-            btn.classList.add("btn-pos-kds");
-          } else if (label.includes("kunci gps") || label.includes("gps") || handler.includes("gps")) {
-            btn.classList.add("btn-pos-gps");
-          } else if (label.includes("kas shift") || handler.includes("shift")) {
-            btn.classList.add("btn-pos-kasshift");
+        toolbarBox.querySelectorAll("button").forEach((btn, idx) => {
+          const label = (btn.textContent || "").toLowerCase();
+          const handler = (btn.getAttribute("onclick") || "").toLowerCase();
+          if (label.includes("kas shift") || handler.includes("shift")) {
+            btn.classList.add("btn-kas-shift-wide");
+          } else if (!btn.style.order) {
+            btn.style.order = String(idx + 1);
           }
         });
       }
-
       const searchInp = document.querySelector('input[placeholder*="Cari nama menu"]');
       if (searchInp) {
         const card = searchInp.closest(".card") || searchInp.parentElement;
@@ -1149,9 +1148,16 @@
         }
       }
     };
-
     applyMobileLayoutClasses();
     new MutationObserver(applyMobileLayoutClasses).observe(document.body, { childList: true, subtree: true });
+  });
+</script>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
+<script>
+  // Pastikan favicon tab browser memakai icon-192.png yang sama dengan logo aplikasi
+  document.querySelectorAll('link[rel*="icon"]').forEach(el => {
+    if (!el.href.includes("icon-192.png")) el.href = "./icon-192.png";
   });
 </script>
 </head>
