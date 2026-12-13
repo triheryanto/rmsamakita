@@ -980,40 +980,55 @@
   </style>
 <style id="capacitorMobileRefine">
   @media (max-width: 900px) {
-    /* 1. Rapikan Bar Tombol Operasional Kasir (Grid 2 Kolom Simetris) */
+    /* 1. Rapikan Bar Tombol Operasional Kasir (Grid 2 Kolom Simetris Penuh) */
     .pos-mobile-toolbar-grid,
     div:has(> #btnOpenKdsLinkModal) {
       display: grid !important;
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      gap: 6px !important;
+      gap: 8px !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      flex: 1 1 100% !important;
+      box-sizing: border-box !important;
       align-items: stretch !important;
     }
 
     .pos-mobile-toolbar-grid > button,
     div:has(> #btnOpenKdsLinkModal) > button {
       width: 100% !important;
+      max-width: 100% !important;
       min-width: 0 !important;
+      height: 40px !important;
+      min-height: 40px !important;
       margin: 0 !important;
-      padding: 8px 6px !important;
-      font-size: 11.5px !important;
+      padding: 8px 10px !important;
+      box-sizing: border-box !important;
+      font-size: 12px !important;
       font-weight: 700 !important;
       line-height: 1.2 !important;
-      border-radius: 9px !important;
-      display: flex !important;
+      border-radius: 10px !important;
+      display: inline-flex !important;
       align-items: center !important;
       justify-content: center !important;
-      gap: 4px !important;
+      text-align: center !important;
+      gap: 6px !important;
       white-space: nowrap !important;
       overflow: hidden !important;
       text-overflow: ellipsis !important;
     }
 
-    /* Jika jumlah tombol ganjil (5 tombol saat Install App belum muncul), tombol terakhir melebar penuh */
-    .pos-mobile-toolbar-grid > button:last-child:nth-child(odd),
-    div:has(> #btnOpenKdsLinkModal) > button:last-child:nth-child(odd) {
+    /* Tombol Install App (jika muncul) melebar penuh di atas Kas Shift agar grid tetap seimbang */
+    .pos-mobile-toolbar-grid > button#btnInstallPwaKasir {
+      order: 50 !important;
       grid-column: 1 / -1 !important;
     }
 
+    /* Tombol Kas Shift diposisikan paling bawah dan lebar penuh (100%) */
+    .pos-mobile-toolbar-grid > button.btn-kas-shift-wide {
+      order: 99 !important;
+      grid-column: 1 / -1 !important;
+      width: 100% !important;
+    }
     /* 2. Ubah Kartu Menu Kasir & Pelanggan QR Menjadi 2 Kolom Padat */
     .pos-mobile-menu-grid,
     .card:has(input[placeholder*="Cari nama menu"]) > div:not(.chips):last-of-type,
@@ -1110,7 +1125,17 @@
     const applyMobileLayoutClasses = () => {
       const kdsBtn = document.getElementById("btnOpenKdsLinkModal");
       if (kdsBtn && kdsBtn.parentElement) {
-        kdsBtn.parentElement.classList.add("pos-mobile-toolbar-grid");
+        const toolbarBox = kdsBtn.parentElement;
+        toolbarBox.classList.add("pos-mobile-toolbar-grid");
+        toolbarBox.querySelectorAll("button").forEach((btn, idx) => {
+          const label = (btn.textContent || "").toLowerCase();
+          const handler = (btn.getAttribute("onclick") || "").toLowerCase();
+          if (label.includes("kas shift") || handler.includes("shift")) {
+            btn.classList.add("btn-kas-shift-wide");
+          } else if (!btn.style.order) {
+            btn.style.order = String(idx + 1);
+          }
+        });
       }
       const searchInp = document.querySelector('input[placeholder*="Cari nama menu"]');
       if (searchInp) {
