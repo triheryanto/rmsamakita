@@ -1023,30 +1023,29 @@
       text-overflow: ellipsis !important;
     }
 
-    /* Sembunyikan tombol switch Tiket Dapur ON/OFF */
-    .pos-mobile-toolbar-grid > button.btn-pos-toggle-dapur {
-      display: none !important;
+    /* Jika di dalam wadah masih ada pembungkus div kecil, ratakan ke grid utama */
+    .pos-mobile-toolbar-grid > div {
+      display: contents !important;
     }
 
-    /* Baris 1: Cetak Tiket Dapur (50%) & Layar Dapur KDS (50%) */
-    .pos-mobile-toolbar-grid > button.btn-pos-cetak-dapur {
+    /* Baris 1: Tombol 1 (Cetak Tiket Dapur = 50%) & Tombol 2 (Layar Dapur KDS = 50%) */
+    .pos-mobile-toolbar-grid button:nth-of-type(1) {
       grid-column: 1 / 6 !important;
       grid-row: 1 !important;
     }
 
-    .pos-mobile-toolbar-grid > button.btn-pos-kds,
-    .pos-mobile-toolbar-grid > button#btnOpenKdsLinkModal {
+    .pos-mobile-toolbar-grid button:nth-of-type(2) {
       grid-column: 6 / 11 !important;
       grid-row: 1 !important;
     }
 
-    /* Baris 2: Kunci GPS QR (40%) & Kas Shift (60%) sejajar persis dengan batas kiri-kanan Baris 1 */
-    .pos-mobile-toolbar-grid > button.btn-pos-gps {
+    /* Baris 2: Tombol 3 (Kunci GPS QR = 40%) & Tombol 4 (Kas Shift = 60%) */
+    .pos-mobile-toolbar-grid button:nth-of-type(3) {
       grid-column: 1 / 5 !important;
       grid-row: 2 !important;
     }
 
-    .pos-mobile-toolbar-grid > button.btn-pos-kasshift {
+    .pos-mobile-toolbar-grid button:nth-of-type(4) {
       grid-column: 5 / 11 !important;
       grid-row: 2 !important;
     }
