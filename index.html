@@ -10554,10 +10554,10 @@ function refreshApkIntegrationPanel() {
     panel = document.createElement("div");
     panel.id = "apkNativeIntegrationCard";
     panel.className = "card";
-    panel.style.cssText = "border:1.5px solid #0284c7;background:#f8fafc;";
+    panel.style.cssText = "border:1.5px solid #0284c7;background:#f8fafc;margin-top:14px;";
     const firstCard = settingsPage.querySelector(".card");
-    if (firstCard && firstCard.nextSibling) {
-      settingsPage.insertBefore(panel, firstCard.nextSibling);
+    if (firstCard && firstCard.parentNode) {
+      firstCard.parentNode.insertBefore(panel, firstCard.nextSibling);
     } else {
       settingsPage.appendChild(panel);
     }
