@@ -8578,9 +8578,9 @@ function initKitchenBridgeAndControls(tenantId) {
       grid-column: auto !important;
     }
     #kitchenPosControlBar #btnManualKitchenTicket { order: 1 !important; }
-    #kitchenPosControlBar #btnCashierShift        { order: 2 !important; }
+    #kitchenPosControlBar #btnOpenKdsLinkModal    { order: 2 !important; }
     #kitchenPosControlBar #btnSetupQrGeofence     { order: 3 !important; }
-    #kitchenPosControlBar #btnOpenKdsLinkModal    { order: 4 !important; }
+    #kitchenPosControlBar #btnCashierShift        { order: 4 !important; }
     #kitchenPosControlBar #btnInstallPwaKasir {
       order: 5 !important;
       grid-column: 1 / -1 !important;
@@ -8602,9 +8602,9 @@ function initKitchenBridgeAndControls(tenantId) {
     bar.id = "kitchenPosControlBar";
     bar.innerHTML = `
       <button type="button" id="btnManualKitchenTicket" class="outline">🖨️ Cetak Tiket Dapur</button>
-      <button type="button" id="btnCashierShift" style="background:#fef3c7;border:1.5px solid #fcd34d;color:#92400e;">💰 Kas Shift</button>
-      <button type="button" id="btnSetupQrGeofence" class="outline" style="color:#059669;border-color:#a7f3d0;">📍 Kunci GPS QR</button>
       <button type="button" id="btnOpenKdsLinkModal" class="outline" style="color:#0284c7;border-color:#bae6fd;">🖥️ Layar Dapur (KDS)</button>
+      <button type="button" id="btnSetupQrGeofence" class="outline" style="color:#059669;border-color:#a7f3d0;">📍 Kunci GPS QR</button>
+      <button type="button" id="btnCashierShift" style="background:#fef3c7;border:1.5px solid #fcd34d;color:#92400e;">💰 Kas Shift</button>
     `;
     posPage.insertBefore(bar, posPage.firstChild);
 
