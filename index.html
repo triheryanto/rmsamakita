@@ -10634,6 +10634,69 @@ function toggleApkAutoDetectPayment() {
   refreshApkIntegrationPanel();
 }
 
+  // 3. Paksa Semua QR Meja, Struk Digital & Tautan Publik Memakai Domain Resmi (Anti-Localhost)
+(function enforcePublicDomainForQrAndLinks() {
+  const PUBLIC_ORIGIN = "https://samakita.my.id";
+  const fixLocalhostUrl = (val) => {
+    if (typeof val !== "string") return val;
+    return val.replace(/^https?:\/\/localhost(:\d+)?/i, PUBLIC_ORIGIN);
+  };
+
+  if (typeof window.QRCode === "function") {
+    const OrigQRCode = window.QRCode;
+    const WrappedQRCode = function(el, opts) {
+      if (typeof opts === "string") {
+        opts = fixLocalhostUrl(opts);
+      } else if (opts && typeof opts === "object" && typeof opts.text === "string") {
+        opts = Object.assign({}, opts, { text: fixLocalhostUrl(opts.text) });
+      }
+      return new OrigQRCode(el, opts);
+    };
+    WrappedQRCode.prototype = OrigQRCode.prototype;
+    Object.keys(OrigQRCode).forEach((k) => {
+      if (typeof OrigQRCode[k] === "function") {
+        WrappedQRCode[k] = function(...args) {
+          args = args.map((a) => (typeof a === "string" ? fixLocalhostUrl(a) : a));
+          return OrigQRCode[k].apply(this, args);
+        };
+      } else {
+        WrappedQRCode[k] = OrigQRCode[k];
+      }
+    });
+    window.QRCode = WrappedQRCode;
+  }
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    const origWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
+    navigator.clipboard.writeText = (text) => origWriteText(fixLocalhostUrl(text));
+  }
+
+  const sanitizeDisplayedUrls = () => {
+    document.querySelectorAll('input[type="text"], input:not([type]), textarea').forEach((inp) => {
+      if (inp.value && /^https?:\/\/localhost(:\d+)?/i.test(inp.value.trim())) {
+        inp.value = fixLocalhostUrl(inp.value.trim());
+      }
+    });
+    document.querySelectorAll("a[href]").forEach((a) => {
+      const href = a.getAttribute("href") || "";
+      if (/^https?:\/\/localhost(:\d+)?/i.test(href)) {
+        a.setAttribute("href", fixLocalhostUrl(href));
+      }
+    });
+    document.querySelectorAll("img[src]").forEach((img) => {
+      const src = img.getAttribute("src") || "";
+      if (/localhost/i.test(src)) {
+        const fixedSrc = src
+          .replace(/https?%3A%2F%2Flocalhost(%3A\d+)?/gi, encodeURIComponent(PUBLIC_ORIGIN))
+          .replace(/https?:\/\/localhost(:\d+)?/gi, PUBLIC_ORIGIN);
+        if (fixedSrc !== src) img.setAttribute("src", fixedSrc);
+      }
+    });
+  };
+
+  setInterval(sanitizeDisplayedUrls, 1000);
+})();
+  
 setTimeout(refreshApkIntegrationPanel, 1200);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") refreshApkIntegrationPanel();
