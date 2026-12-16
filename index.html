@@ -1961,6 +1961,9 @@ function renderTenantBranding(profileObj) {
     if (mbLogo) mbLogo.classList.add("hidden");
     if (mbFallback) { mbFallback.textContent = initials; mbFallback.classList.remove("hidden"); }
   }
+  if (typeof syncRestoBrandingSettingsForm === "function") {
+    syncRestoBrandingSettingsForm(prof);
+  }
 }
 
 function applyCustomerQrTheme(themeKey) {
@@ -1969,6 +1972,170 @@ function applyCustomerQrTheme(themeKey) {
   if (header) header.style.background = t.grad;
   document.documentElement.style.setProperty("--primary", t.primary);
 }
+
+// =========================================================
+// HANDLER UPLOAD LOGO RESTORAN & PEMILIH TEMA QR (SETTINGS)
+// =========================================================
+window.pendingRestoLogoDataUrl = window.pendingRestoLogoDataUrl || null;
+window.__restoLogoRemoved = false;
+
+function renderRestoLogoPreview(logoUrl) {
+  const box = document.getElementById("restoLogoPreviewBox");
+  if (!box) return;
+
+  if (!logoUrl) {
+    box.innerHTML = `<span style="font-size:12px;color:#64748b;">Belum ada logo diunggah.</span>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <img src="${logoUrl}" alt="Logo Restoran" style="width:48px;height:48px;object-fit:contain;border-radius:8px;background:#fff;border:1px solid #e2e8f0;padding:3px;" />
+    <div style="flex:1;min-width:120px;">
+      <div style="font-size:12px;font-weight:700;color:#0f172a;">Logo siap digunakan</div>
+      <div style="font-size:11px;color:#64748b;">Klik "Simpan Profil, Logo &amp; Tema" untuk menerapkan.</div>
+    </div>
+    <button type="button" class="outline" style="padding:5px 10px;font-size:11.5px;color:#dc2626;border-color:#fecaca;" onclick="removeRestoLogo()">🗑️ Hapus</button>
+  `;
+}
+
+function handleRestoLogoUpload(event) {
+  const file = event && event.target && event.target.files && event.target.files[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("File harus berupa gambar (PNG, JPG, WEBP).");
+    event.target.value = "";
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const img = new Image();
+    img.onload = function () {
+      const maxDim = 320;
+      let width = img.width;
+      let height = img.height;
+
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const resizedDataUrl = canvas.toDataURL("image/png", 0.9);
+      window.pendingRestoLogoDataUrl = resizedDataUrl;
+      window.__restoLogoRemoved = false;
+      renderRestoLogoPreview(resizedDataUrl);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeRestoLogo() {
+  window.pendingRestoLogoDataUrl = "";
+  window.__restoLogoRemoved = true;
+  const input = document.getElementById("setRestoLogoFile");
+  if (input) input.value = "";
+  renderRestoLogoPreview("");
+}
+
+function selectRestoQrTheme(theme) {
+  const validThemes = {
+    blue: "#2563eb",
+    emerald: "#059669",
+    amber: "#d97706",
+    rose: "#e11d48",
+    violet: "#7c3aed",
+    slate: "#0f172a"
+  };
+
+  const selectedTheme = validThemes[theme] ? theme : "blue";
+  const hiddenInput = document.getElementById("setRestoQrTheme");
+  if (hiddenInput) hiddenInput.value = selectedTheme;
+
+  document.querySelectorAll("#qrThemeSwatchGrid .qr-theme-opt").forEach((el) => {
+    const itemTheme = el.getAttribute("data-theme");
+    if (itemTheme === selectedTheme) {
+      el.style.border = `2px solid ${validThemes[itemTheme]}`;
+    } else {
+      el.style.border = "1.5px solid #cbd5e1";
+    }
+  });
+}
+
+function syncRestoBrandingSettingsForm(profileObj) {
+  const prof = profileObj || (db && db.profile) || {};
+  if (!window.__restoLogoRemoved && window.pendingRestoLogoDataUrl === null) {
+    renderRestoLogoPreview(prof.logo || prof.logoUrl || "");
+  }
+  const thermalChk = document.getElementById("setPrintLogoThermal");
+  if (thermalChk && prof.printLogoThermal !== undefined) {
+    thermalChk.checked = prof.printLogoThermal !== false;
+  }
+  selectRestoQrTheme(prof.qrTheme || "blue");
+}
+
+window.renderRestoLogoPreview = renderRestoLogoPreview;
+window.handleRestoLogoUpload = handleRestoLogoUpload;
+window.removeRestoLogo = removeRestoLogo;
+window.selectRestoQrTheme = selectRestoQrTheme;
+window.syncRestoBrandingSettingsForm = syncRestoBrandingSettingsForm;
+
+window.addEventListener("DOMContentLoaded", function () {
+  if (typeof window.saveRestoProfileSettings === "function" && !window.saveRestoProfileSettings.__brandingWrapped) {
+    const origSaveRestoProfileSettings = window.saveRestoProfileSettings;
+    const wrappedSave = async function (...args) {
+      let finalLogo = (db && db.profile && (db.profile.logo || db.profile.logoUrl)) || "";
+      if (window.__restoLogoRemoved) {
+        finalLogo = "";
+      } else if (typeof window.pendingRestoLogoDataUrl === "string") {
+        finalLogo = window.pendingRestoLogoDataUrl;
+      }
+      const printLogoThermal = document.getElementById("setPrintLogoThermal")?.checked ?? true;
+      const qrTheme = document.getElementById("setRestoQrTheme")?.value || "blue";
+
+      if (db && db.profile) {
+        db.profile.logo = finalLogo;
+        db.profile.printLogoThermal = printLogoThermal;
+        db.profile.qrTheme = qrTheme;
+      }
+
+      const res = await origSaveRestoProfileSettings.apply(this, args);
+
+      if (typeof fbDb !== "undefined" && fbDb && typeof currentTenantId !== "undefined" && currentTenantId) {
+        const brandingPatch = {
+          logo: finalLogo,
+          printLogoThermal: printLogoThermal,
+          qrTheme: qrTheme
+        };
+        try {
+          await fbDb.ref(`tenants/${currentTenantId}/profile`).update(brandingPatch);
+          await fbDb.ref(`tenants/${currentTenantId}/public_menu/profile`).update(brandingPatch);
+        } catch (e) {
+          console.error("Sync branding profile error:", e);
+        }
+      }
+
+      window.pendingRestoLogoDataUrl = null;
+      window.__restoLogoRemoved = false;
+      renderTenantBranding(db && db.profile);
+      return res;
+    };
+    wrappedSave.__brandingWrapped = true;
+    window.saveRestoProfileSettings = wrappedSave;
+  }
+});
 
 // =========================================================
 // PILIHAN DINE-IN / TAKEAWAY (POS KASIR & QR PELANGGAN)
