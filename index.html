@@ -1336,7 +1336,7 @@
       <p style="text-align:center;">Sistem Kasir Multi-Restoran, QR Meja Mandiri &amp; Billing SaaS</p>
       <div id="loginErrorBox" class="error-box hidden"></div>
       <div class="field">
-        <label>Email Akun (Superadmin / Admin / Kasir)</label>
+        <label>Email Akun (Superadmin / Admin Resto / Kasir)</label>
         <input type="email" id="loginEmail" placeholder="contoh: admin@restoran.com" autocomplete="username" />
       </div>
       <div class="field">
@@ -1366,7 +1366,7 @@
         <div class="field"><label>Nama Restoran</label><input type="text" id="saNewRestoName" placeholder="Contoh: RM Samakita" /></div>
         <div class="field"><label>Alamat Lengkap</label><input type="text" id="saNewRestoAddr" placeholder="Jl. Raya Utama No. 12" /></div>
         <div class="field"><label>No. Telepon / WA</label><input type="text" id="saNewRestoPhone" placeholder="0812xxxxxxxx" /></div>
-        <div class="field"><label>Email Login Admin</label><input type="email" id="saNewAdminEmail" placeholder="admin@samakita.com" /></div>
+        <div class="field"><label>Email Login Admin Resto</label><input type="email" id="saNewAdminEmail" placeholder="admin@samakita.com" /></div>
         <div class="field"><label>Password Awal (Min. 6 Karakter)</label><input type="password" id="saNewAdminPass" placeholder="Minimal 6 karakter" /></div>
         <div class="field">
           <label>Masa Aktif Awal (Hari)</label>
@@ -1854,7 +1854,7 @@
             <div id="settingsVoucherFormWrap">
               <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
               <div class="field">
-                <label>Masukkan Kode Voucher Billing (Khusus Admin)</label>
+                <label>Masukkan Kode Voucher Billing (Khusus Admin Resto)</label>
                 <input type="text" id="settingsVoucherCodeInput" placeholder="POS-30D-XXXXXX" style="text-transform:uppercase;font-weight:700;" />
               </div>
               <button class="success" style="width:100%;" onclick="adminGuard(() => redeemTenantVoucher('settingsVoucherCodeInput'))">⚡ Perpanjang Masa Aktif</button>
@@ -2992,7 +2992,7 @@ if (!isCustomerSelfOrderMode && !isDigitalReceiptMode && !isKitchenDisplayMode) 
         }
         if (prof.active === false) {
           await fbAuth.signOut();
-          return showLoginError("Akun kasir Anda telah dinonaktifkan oleh Adminran.");
+          return showLoginError("Akun kasir Anda telah dinonaktifkan oleh Admin Restoran.");
         }
 
         currentUser = {
@@ -3310,7 +3310,7 @@ function evaluateTenantSubscriptionStatus() {
   if (!isValid) {
     document.getElementById("expiredTenantInfoText").textContent = isSuspended
       ? `Akun restoran "${db.profile?.name || currentTenantId}" sedang dibekukan oleh Superadmin.`
-      : `Masa aktif langganan "${db.profile?.name || currentTenantId}" telah berakhir. ${isAdmin ? "Masukkan kode voucher untuk mengaktifkan kembali." : "Hubungi Adminran Anda untuk memperpanjang masa aktif."}`;
+      : `Masa aktif langganan "${db.profile?.name || currentTenantId}" telah berakhir. ${isAdmin ? "Masukkan kode voucher untuk mengaktifkan kembali." : "Hubungi Admin Restoran Anda untuk memperpanjang masa aktif."}`;
     document.getElementById("expiredVoucherFormWrap").classList.toggle("hidden", !isAdmin);
     modal.classList.remove("hidden");
   } else {
@@ -5291,7 +5291,7 @@ function saveRestoProfileSettings() {
 function updateUserUI() {
   if (!currentUser) return;
   document.getElementById("activeUserLabel").textContent = currentUser.name;
-  document.getElementById("activeRoleLabel").textContent = currentUser.role === "admin" ? "Admin" : "Kasir";
+  document.getElementById("activeRoleLabel").textContent = currentUser.role === "admin" ? "Admin Resto" : "Kasir";
 
   const badge = document.getElementById("roleBadge");
   badge.textContent = currentUser.role.toUpperCase();
@@ -5940,7 +5940,7 @@ function renderUsers() {
             <tr>
               <td data-label="Nama Staff"><b>${u.name}</b></td>
               <td data-label="Email Login"><code>${u.email}</code></td>
-              <td data-label="Hak Akses"><span class="badge-role ${u.role === "admin" ? "role-admin" : "role-cashier"}">${u.role === "admin" ? "Admin" : "KASIR"}</span></td>
+              <td data-label="Hak Akses"><span class="badge-role ${u.role === "admin" ? "role-admin" : "role-cashier"}">${u.role === "admin" ? "ADMIN RESTO" : "KASIR"}</span></td>
               <td data-label="Status"><span style="color:${isAct ? "#059669" : "#dc2626"};font-weight:700;">${isAct ? "● Aktif" : "● Nonaktif"}</span></td>
               <td data-label="Aksi">
                 ${isAdmin && u.role !== "admin"
