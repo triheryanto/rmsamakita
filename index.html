@@ -1270,7 +1270,7 @@
       <!-- Pilihan Dine-In / Takeaway Pelanggan -->
       <div class="order-mode-switch" id="custOrderTypeToggle">
         <button type="button" id="btnCustTypeDineIn" class="active-dinein" onclick="setCustOrderType('Dine-In')">🍽️ Makan di Tempat</button>
-        <button type="button" id="btnCustTypeTakeaway" onclick="setCustOrderType('Takeaway')">🛍️ Bungkus / Takeaway</button>
+        <button type="button" id="btnCustTypeTakeaway" onclick="setCustOrderType('Takeaway')">Bungkus / Takeaway</button>
       </div>
 
       <div id="custCartItemsList" style="margin:10px 0;max-height:220px;overflow-y:auto;"></div>
@@ -1402,7 +1402,7 @@
             <!-- PILIHAN DINE-IN / TAKEAWAY KASIR -->
             <div class="order-mode-switch" id="posOrderTypeToggle">
               <button type="button" id="btnOrderTypeDineIn" class="active-dinein" onclick="setPosOrderType('Dine-In')">🍽️ Dine-In</button>
-              <button type="button" id="btnOrderTypeTakeaway" onclick="setPosOrderType('Takeaway')">🛍️ Takeaway</button>
+              <button type="button" id="btnOrderTypeTakeaway" onclick="setPosOrderType('Takeaway')">Takeaway</button>
             </div>
 
             <div class="field" id="posTableFieldWrap" style="margin-bottom:10px;">
@@ -1439,7 +1439,8 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="outline" onclick="openAllTablesQrModal()">🖨️ Cetak Semua QR Meja</button>
-            <button class="primary" onclick="adminGuard(() => addTable())">+ Tambah Meja</button>
+            <button class="primary admin-only-el" onclick="adminGuard(() => addTable())">+ Tambah Meja</button>
+            <button class="danger admin-only-el" onclick="adminGuard(() => deleteTable())">🗑️ Hapus Meja</button>
           </div>
         </div>
         <div id="tableGrid" class="table-grid"></div>
@@ -2143,6 +2144,7 @@ window.addEventListener("DOMContentLoaded", function () {
 function setPosOrderType(type) {
   const normalized = type === "Takeaway" ? "Takeaway" : "Dine-In";
   if (db) db.orderType = normalized;
+  window.__samakitaOrderType = normalized === "Takeaway" ? "takeaway" : "dinein";
 
   const btnDine = document.getElementById("btnOrderTypeDineIn");
   const btnTake = document.getElementById("btnOrderTypeTakeaway");
@@ -2173,7 +2175,7 @@ function updatePaymentModalOrderBadge() {
   const custVal = (document.getElementById("posCustomerName")?.value || "").trim();
 
   if (currentType === "Takeaway") {
-    badgeWrap.innerHTML = `<span class="order-type-pill takeaway">🛍️ Takeaway / Bungkus${custVal ? ` · ${custVal}` : ""}</span>`;
+    badgeWrap.innerHTML = `<span class="order-type-pill takeaway">Takeaway / Bungkus${custVal ? ` · ${custVal}` : ""}</span>`;
   } else {
     const tblTxt = tblVal ? `Meja ${String(tblVal).padStart(2, "0")}` : "Tanpa Meja";
     badgeWrap.innerHTML = `<span class="order-type-pill dine-in">🍽️ Dine-In · ${tblTxt}${custVal ? ` (${custVal})` : ""}</span>`;
@@ -6506,12 +6508,103 @@ function addTable() {
   if (typeof isAdminUser === "function" && !isAdminUser()) {
     return alert("⛔ Hanya Administrator Restoran yang dapat menambah meja baru.");
   }
-  const newId = (db.tables?.length || 0) + 1;
+  const maxId = (db.tables || []).reduce((max, t) => Math.max(max, Number(t.id) || 0), 0);
+  const newId = maxId + 1;
   db.tables.push({ id: newId, status: "Kosong" });
   save();
   recordActivityLog("MASTER", "Tambah Meja", `Menambahkan Meja ${String(newId).padStart(2, "0")}`);
   renderTables();
 }
+
+async function deleteTable(targetId = null) {
+  if (typeof isAdminUser === "function" && !isAdminUser()) {
+    return alert("⛔ Hanya Administrator Restoran yang dapat menghapus meja.");
+  }
+  if (!db.tables || !db.tables.length) {
+    return alert("Tidak ada meja yang tersedia untuk dihapus.");
+  }
+
+  let tableId = targetId !== null && targetId !== undefined ? Number(targetId) : null;
+  if (!tableId) {
+    const sortedIds = db.tables.map(t => Number(t.id)).sort((a, b) => a - b);
+    const defaultId = sortedIds[sortedIds.length - 1];
+    const listInfo = sortedIds.map(id => `Meja ${String(id).padStart(2, "0")}`).join(", ");
+    const input = prompt(
+      `Masukkan nomor meja yang ingin dihapus:\n(${listInfo})`,
+      String(defaultId)
+    );
+    if (input === null) return;
+    tableId = Number(String(input).replace(/[^0-9]/g, ""));
+  }
+
+  const targetTable = db.tables.find(t => Number(t.id) === tableId);
+  if (!targetTable) {
+    return alert(`Meja ${String(tableId).padStart(2, "0")} tidak ditemukan.`);
+  }
+
+  const tOrderNode = db.tableOrders?.[tableId];
+  const hasActiveOrders = tOrderNode && tOrderNode.orders && Object.keys(tOrderNode.orders).length > 0;
+  if (targetTable.status === "Terisi" || hasActiveOrders) {
+    return alert(`⛔ Meja ${String(tableId).padStart(2, "0")} masih berstatus TERISI atau memiliki pesanan aktif. Kosongkan meja terlebih dahulu sebelum menghapus.`);
+  }
+
+  const label = `Meja ${String(tableId).padStart(2, "0")}`;
+  if (!confirm(`Hapus ${label} secara permanen?`)) return;
+
+  db.tables = db.tables.filter(t => Number(t.id) !== tableId);
+  save();
+
+  if (db.tableOrders?.[tableId]) delete db.tableOrders[tableId];
+  if (isFirebaseConnected && fbDb && currentTenantId) {
+    try {
+      await fbDb.ref(`tenants/${currentTenantId}/table_orders/${tableId}`).remove();
+    } catch (e) {
+      console.warn("Gagal menghapus data meja di server:", e);
+    }
+  }
+
+  recordActivityLog("HAPUS", "Hapus Meja", `Menghapus ${label}`);
+  if (typeof renderCart === "function") renderCart();
+  renderTables();
+  alert(`✅ ${label} berhasil dihapus.`);
+}
+
+function injectDeleteButtonsOnTableCards() {
+  const grid = document.getElementById("tableGrid");
+  if (!grid) return;
+
+  grid.querySelectorAll(".table-card").forEach(card => {
+    if (card.querySelector(".btn-delete-table-card")) return;
+    const refBtn = card.querySelector("button[onclick*='toggleTable('], button[onclick*='openSingleTableQrModal(']");
+    const match = refBtn?.getAttribute("onclick")?.match(/\((\d+)\)/);
+    if (!match) return;
+
+    const tblId = Number(match[1]);
+    const actionsWrap = card.querySelector(".table-card-actions") || card;
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "danger admin-only-el btn-delete-table-card";
+    delBtn.style.cssText = "padding:5px 9px;min-height:30px;font-size:12px;";
+    delBtn.textContent = "🗑️ Hapus";
+    delBtn.onclick = () => adminGuard(() => deleteTable(tblId));
+    actionsWrap.appendChild(delBtn);
+  });
+}
+
+(function watchTableGridForDeleteBtn() {
+  const attach = () => {
+    const grid = document.getElementById("tableGrid");
+    if (!grid) return setTimeout(attach, 400);
+    injectDeleteButtonsOnTableCards();
+    const obs = new MutationObserver(() => injectDeleteButtonsOnTableCards());
+    obs.observe(grid, { childList: true });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", attach);
+  } else {
+    attach();
+  }
+})();
 
 // =========================================================
 // GENERATOR & CETAK QR KHUSUS MEJA PELANGGAN
@@ -11530,54 +11623,32 @@ async function triggerAndroidDeviceNotification(title, body, tagKey) {
     window.__samakitaOrderType = norm;
     sessionStorage.setItem("samakita_self_order_type", norm);
     if (typeof window.currentOrderType !== "undefined") window.currentOrderType = norm;
+    if (typeof setPosOrderType === "function") setPosOrderType(norm === "takeaway" ? "Takeaway" : "Dine-In");
+    if (typeof setCustOrderType === "function") setCustOrderType(norm === "takeaway" ? "Takeaway" : "Dine-In");
     syncSelfOrderAndBadges();
   };
 
   function syncSelfOrderAndBadges() {
-    const { isSelfOrder } = getRuntimeQueryFlags();
-    const submitBtns = Array.from(document.querySelectorAll("button")).filter((b) =>
-      /kirim pesanan|pesan sekarang|buat pesanan|checkout pesanan/i.test((b.textContent || "").trim())
-    );
-    if (isSelfOrder || submitBtns.length > 0) {
-      submitBtns.forEach((btn) => {
-        const p = btn.parentElement;
-        if (!p) return;
-        let box = p.querySelector("#samakitaSelfOrderTypeBox");
-        if (!box) {
-          box = document.createElement("div");
-          box.id = "samakitaSelfOrderTypeBox";
-          box.style.cssText = "margin:6px 0 8px;padding:6px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;";
-          p.insertBefore(box, btn);
-        }
-        const di = window.__samakitaOrderType !== "takeaway";
-        box.innerHTML = `
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
-            <button type="button" onclick="setSamakitaOrderType('dinein')"
-              style="height:30px;min-height:0;padding:0 6px;border-radius:7px;font-size:11.5px;font-weight:800;border:1.5px solid ${di ? '#2563eb' : '#cbd5e1'};background:${di ? '#dbeafe' : '#fff'};color:${di ? '#1d4ed8' : '#475569'};">
-              🍽️ Dine In
-            </button>
-            <button type="button" onclick="setSamakitaOrderType('takeaway')"
-              style="height:30px;min-height:0;padding:0 6px;border-radius:7px;font-size:11.5px;font-weight:800;border:1.5px solid ${!di ? '#d97706' : '#cbd5e1'};background:${!di ? '#fef3c7' : '#fff'};color:${!di ? '#b45309' : '#475569'};">
-              🛍️ Takeaway
-            </button>
-          </div>
-        `;
-      });
-    }
+    // Hapus kotak duplikat Dine In / Takeaway di bagian paling bawah jika sempat terbuat
+    document.querySelectorAll("#samakitaSelfOrderTypeBox").forEach((el) => el.remove());
 
-    document.querySelectorAll("div, p, span, li").forEach((el) => {
+    // Hanya tampilkan badge pada kartu pesanan masuk (bukan pada tombol/panel kasir)
+    document.querySelectorAll("#tableGrid .table-order-box li, #custActiveOrdersList div").forEach((el) => {
       if (el.children.length > 3 || !el.textContent) return;
-      const isTa = /\[TAKEAWAY\]|takeaway|bungkus/i.test(el.textContent);
-      const isDi = /\[DINE[\s-]?IN\]|dine[\s-]?in/i.test(el.textContent);
+      if (el.closest("#posCartPanel, #posOrderTypeToggle, #custOrderTypeToggle")) return;
+
+      const isTa = /\[TAKEAWAY\]|bungkus/i.test(el.textContent);
+      const isDi = /\[DINE[\s-]?IN\]/i.test(el.textContent);
       if (!isTa && !isDi) return;
-      const card = el.closest("div[style*='border'], .card, .order-card") || el.parentElement;
+
+      const card = el.closest("div[style*='border'], .table-order-box, .order-card") || el.parentElement;
       if (!card || card.querySelector(".samakita-otype-badge")) return;
       const b = document.createElement("span");
       b.className = "samakita-otype-badge";
       b.style.cssText = isTa
         ? "display:inline-block;padding:1px 6px;border-radius:5px;font-size:10px;font-weight:800;background:#fef3c7;color:#b45309;border:1px solid #f59e0b;margin-left:5px;"
         : "display:inline-block;padding:1px 6px;border-radius:5px;font-size:10px;font-weight:800;background:#dbeafe;color:#1d4ed8;border:1px solid #3b82f6;margin-left:5px;";
-      b.textContent = isTa ? "🛍️ TAKEAWAY" : "🍽️ DINE IN";
+      b.textContent = isTa ? "TAKEAWAY" : "🍽️ DINE IN";
       el.appendChild(b);
     });
   }
