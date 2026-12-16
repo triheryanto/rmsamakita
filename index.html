@@ -1104,17 +1104,20 @@
     }
   </style>
 <style id="mobileApkCompactOverride">
-  /* Tampilan Mobile & APK WebView (Layar <= 768px) */
-  @media (max-width: 768px) {
-    /* 1. Header Tenant & Auth */
-    .sk-m-header-active {
+  /* Tampilan Mobile Browser & APK WebView (Layar <= 900px) */
+  @media (max-width: 900px) {
+    /* 1. Header Tenant & Auth (#samakitaHeaderCompact & #mobileTopbar) */
+    #samakitaHeaderCompact,
+    #mobileTopbar.sk-m-header-active {
       display: flex !important;
       align-items: center !important;
       justify-content: space-between !important;
       gap: 8px !important;
-      padding: 8px 12px !important;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px 12px !important;
+      min-height: 0 !important;
     }
 
+    #samakitaHeaderLeft,
     .sk-m-brand-col {
       display: flex !important;
       flex-direction: column !important;
@@ -1132,30 +1135,47 @@
       max-width: 100% !important;
     }
 
-    .sk-m-tenant-name {
+    .sk-m-title-row h1,
+    .sk-m-title-row h2,
+    .sk-m-title-row h3,
+    .sk-m-title-row strong,
+    #mobileRestoTitle {
       margin: 0 !important;
+      padding: 0 !important;
       font-size: 17px !important;
       font-weight: 800 !important;
       line-height: 1.15 !important;
       letter-spacing: -0.2px !important;
+      color: #ffffff !important;
       white-space: nowrap !important;
       overflow: hidden !important;
       text-overflow: ellipsis !important;
     }
 
-    /* Logo Tenant diperbesar di sisi kanan Nama Tenant */
+    /* Logo Tenant diperbesar (48x48px) tepat di sisi kanan Nama Tenant */
+    #samakitaHeaderLogoBox,
     .sk-m-tenant-logo {
       width: 48px !important;
       height: 48px !important;
       min-width: 48px !important;
       max-width: 48px !important;
       border-radius: 12px !important;
-      object-fit: cover !important;
-      border: 2px solid rgba(255, 255, 255, 0.25) !important;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28) !important;
+      border: 2px solid rgba(255, 255, 255, 0.28) !important;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3) !important;
       background: #ffffff !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      overflow: hidden !important;
       margin: 0 !important;
       flex-shrink: 0 !important;
+    }
+
+    #samakitaHeaderLogoBox img,
+    .sk-m-tenant-logo img {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
     }
 
     .sk-m-status-row {
@@ -1170,30 +1190,40 @@
       font-size: 10.5px !important;
       padding: 2px 8px !important;
       min-height: 20px !important;
-      line-height: 1.2 !important;
+      height: 20px !important;
+      line-height: 1 !important;
       margin: 0 !important;
     }
 
-    /* Kolom Kanan: Tombol Pengguna Login di atas Tombol Keluar */
+    /* Kolom Kanan: Tombol Pengguna Login tepat di atas Tombol Keluar */
+    #samakitaHeaderRight,
     .sk-m-auth-col {
       display: flex !important;
       flex-direction: column !important;
       align-items: stretch !important;
       justify-content: center !important;
       gap: 5px !important;
-      min-width: 90px !important;
+      min-width: 88px !important;
       max-width: 118px !important;
       flex-shrink: 0 !important;
     }
 
-    .sk-m-user-btn,
-    .sk-m-logout-btn {
+    #samakitaHeaderActions {
+      display: contents !important;
+    }
+
+    .sk-m-user-pill,
+    .sk-m-logout-btn,
+    #samakitaHeaderRight > button,
+    #samakitaHeaderRight > span,
+    #samakitaHeaderActions > button,
+    #samakitaHeaderActions > span {
       width: 100% !important;
-      min-height: 26px !important;
-      height: 26px !important;
+      min-height: 25px !important;
+      height: 25px !important;
       padding: 2px 10px !important;
-      font-size: 11px !important;
-      font-weight: 700 !important;
+      font-size: 10.5px !important;
+      font-weight: 800 !important;
       line-height: 1 !important;
       border-radius: 999px !important;
       display: inline-flex !important;
@@ -1203,16 +1233,16 @@
       overflow: hidden !important;
       text-overflow: ellipsis !important;
       margin: 0 !important;
+      box-sizing: border-box !important;
     }
 
-    /* 2. Pemadatan Area Kerja & Barisan Kolom */
-    main,
-    .main-content,
-    .container,
-    section.page {
-      padding-top: 6px !important;
-      padding-left: 8px !important;
-      padding-right: 8px !important;
+    /* 2. Pemadatan Area Kerja & Efisiensi Barisan Kolom */
+    .sidebar {
+      padding: 6px 8px !important;
+    }
+
+    .main-area {
+      padding: 6px 8px 76px 8px !important;
     }
 
     .card {
@@ -1221,119 +1251,67 @@
       border-radius: 12px !important;
     }
 
-    /* Kartu Judul Atas Dirapatkan Menjadi 1 Baris Efisien */
-    .sk-m-compact-pagehead {
-      display: flex !important;
-      align-items: center !important;
-      justify-content: space-between !important;
-      gap: 8px !important;
-      padding: 7px 10px !important;
-      margin-bottom: 6px !important;
-    }
-
-    .sk-m-compact-pagehead h1,
-    .sk-m-compact-pagehead h2,
-    .sk-m-compact-pagehead h3 {
-      font-size: 15px !important;
-      margin: 0 !important;
-      line-height: 1.2 !important;
-    }
-
-    .sk-m-compact-pagehead small,
-    .sk-m-compact-pagehead .clock-text,
-    .sk-m-compact-pagehead [id*="clock" i],
-    .sk-m-compact-pagehead [id*="date" i] {
-      font-size: 10.5px !important;
-      margin: 2px 0 0 0 !important;
-      display: block !important;
-      line-height: 1.2 !important;
-    }
-
-    .sk-m-compact-pagehead button {
-      min-height: 30px !important;
-      padding: 4px 10px !important;
-      font-size: 11.5px !important;
-      white-space: nowrap !important;
-      margin: 0 !important;
-      flex-shrink: 0 !important;
-    }
-
-    /* Grid 4 Kolom Rapat untuk Tombol Pintasan Kasir */
-    .sk-m-dense-toolbar {
-      display: grid !important;
-      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-      gap: 5px !important;
-      margin: 0 0 6px 0 !important;
-      padding: 0 !important;
-    }
-
-    .sk-m-dense-toolbar > button,
-    .sk-m-dense-toolbar > .btn,
-    .sk-m-dense-toolbar > a {
-      width: 100% !important;
-      min-width: 0 !important;
-      min-height: 31px !important;
-      height: 31px !important;
-      padding: 4px 4px !important;
-      font-size: 10.5px !important;
-      font-weight: 700 !important;
-      line-height: 1 !important;
-      border-radius: 9px !important;
-      display: inline-flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      gap: 3px !important;
-      white-space: nowrap !important;
-      overflow: hidden !important;
-      text-overflow: ellipsis !important;
-      margin: 0 !important;
-    }
-
-    /* Sembunyikan Install App jika sudah berjalan di APK / Standalone */
-    .sk-m-is-apk #btnInstallApp,
-    .sk-m-is-apk [onclick*="install" i] {
+    /* Sembunyikan card judul atas duplikat saat berada di halaman Kasir POS */
+    body.sk-pos-active .topbar {
       display: none !important;
     }
 
-    /* Rapatkan Search Bar, Kategori & Kartu Menu */
-    #posSearch,
-    input[placeholder*="Cari nama menu" i] {
+    /* Pada halaman selain Kasir POS, padatkan .topbar jadi 1 baris ringkas */
+    body:not(.sk-pos-active) .topbar {
+      padding: 7px 10px !important;
+      margin-bottom: 6px !important;
+      gap: 6px !important;
+    }
+    body:not(.sk-pos-active) .topbar h1 {
+      font-size: 15px !important;
+    }
+
+    /* Rapatkan barisan tombol pintasan Kasir menjadi grid 4 kolom penuh */
+    #samakitaKasirTopBar {
+      margin: 0 0 6px 0 !important;
+    }
+
+    #samakitaKasirTitleRow {
+      margin: 4px 0 !important;
+    }
+
+    .sk-grid-4,
+    #skRow1,
+    #skRow3 {
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      gap: 4px !important;
+    }
+
+    /* Sembunyikan Install App jika sudah berjalan di APK / Standalone */
+    .sk-m-is-apk #btnInstallPwaKasir,
+    .sk-m-is-apk #btnInstallPwaKds,
+    .sk-m-is-apk #btnInstallApp {
+      display: none !important;
+    }
+
+    /* Rapatkan Search Bar, Kategori & Grid Kartu Menu */
+    #search {
       height: 36px !important;
       min-height: 36px !important;
       padding: 6px 12px !important;
       font-size: 13px !important;
-      margin-bottom: 6px !important;
+      margin-bottom: 4px !important;
     }
 
-    .category-tabs,
-    .cat-pills,
-    #categoryTabs {
+    .chips {
+      padding: 5px 0 7px 0 !important;
       gap: 5px !important;
-      margin-bottom: 6px !important;
-      padding-bottom: 2px !important;
-      flex-wrap: nowrap !important;
-      overflow-x: auto !important;
     }
 
-    .category-tabs button,
-    .cat-pills button,
-    #categoryTabs button {
+    .chip {
       min-height: 29px !important;
       padding: 4px 12px !important;
       font-size: 12px !important;
-      white-space: nowrap !important;
     }
 
-    .menu-grid,
-    #menuGrid,
-    #productGrid {
+    .products-grid {
       gap: 7px !important;
-    }
-
-    .menu-card,
-    .product-card {
-      padding: 7px !important;
-      border-radius: 10px !important;
     }
   }
 </style>
@@ -3852,6 +3830,119 @@ async function markPushedQrisBillAsPaid(paidMethod = "QRIS") {
   }
 
   attachBillListener();
+})();
+// =========================================================
+// PENATA HEADER PERSONAL & PEMADATAN KOLOM MOBILE / APK
+// =========================================================
+(function initMobileAndApkCompactLayout() {
+  const isStandaloneOrApk =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true ||
+    Boolean(window.AndroidNativeBridge) ||
+    /\bwv\b|Android.*Version\/[\d.]+/i.test(navigator.userAgent);
+
+  if (isStandaloneOrApk) {
+    document.documentElement.classList.add("sk-m-is-apk");
+  }
+
+  function applyCompactMobileLayout() {
+    const isMobile = window.innerWidth <= 900;
+
+    // Tandai apakah tab Kasir POS sedang aktif untuk menghindari duplikasi judul atas
+    const posEl = document.getElementById("pos");
+    const hasTopBar = Boolean(document.getElementById("samakitaKasirTopBar"));
+    const isPosVisible = Boolean(posEl && !posEl.classList.contains("hidden") && hasTopBar);
+    document.body.classList.toggle("sk-pos-active", isMobile && isPosVisible);
+
+    if (!isMobile) return;
+
+    // 1. Atur ulang Header Compact (Nama + Logo Besar di Kanannya | User Login di atas Keluar)
+    const compactHeader = document.getElementById("samakitaHeaderCompact");
+    if (compactHeader) {
+      const leftCol = document.getElementById("samakitaHeaderLeft");
+      const rightCol = document.getElementById("samakitaHeaderRight");
+      const logoBox = document.getElementById("samakitaHeaderLogoBox");
+
+      if (leftCol && rightCol) {
+        const titleEl = leftCol.querySelector("h1, h2, h3, strong, b");
+        const onlineEl = Array.from(compactHeader.querySelectorAll("span, div")).find(
+          (el) => el.children.length <= 2 && /^(•\s*)?(online|offline)$/i.test((el.textContent || "").trim())
+        );
+        const roleEl = Array.from(compactHeader.querySelectorAll("span, div, button")).find(
+          (el) =>
+            el !== onlineEl &&
+            !/^keluar$/i.test((el.textContent || "").trim()) &&
+            /^(admin|kasir|superadmin|owner|staff)/i.test((el.textContent || "").trim())
+        );
+        const logoutBtn = Array.from(compactHeader.querySelectorAll("button, a")).find(
+          (b) => /^keluar$/i.test((b.textContent || "").trim())
+        );
+
+        // Baris 1 Kiri: Nama Tenant + Logo Besar di sisi kanannya
+        let titleRow = leftCol.querySelector(".sk-m-title-row");
+        if (!titleRow) {
+          titleRow = document.createElement("div");
+          titleRow.className = "sk-m-title-row";
+          leftCol.insertBefore(titleRow, leftCol.firstChild);
+        }
+        if (titleEl && titleEl.parentElement !== titleRow) {
+          titleRow.appendChild(titleEl);
+        }
+        if (logoBox && logoBox.parentElement !== titleRow) {
+          titleRow.appendChild(logoBox);
+        }
+
+        // Baris 2 Kiri: Status Online
+        let statusRow = leftCol.querySelector(".sk-m-status-row");
+        if (!statusRow) {
+          statusRow = document.createElement("div");
+          statusRow.className = "sk-m-status-row";
+          leftCol.appendChild(statusRow);
+        }
+        if (onlineEl && onlineEl.parentElement !== statusRow) {
+          statusRow.appendChild(onlineEl);
+        }
+
+        // Kolom Kanan: Tombol/Badge Pengguna Login di atas Tombol Keluar
+        if (roleEl) {
+          roleEl.classList.add("sk-m-user-pill");
+          if (roleEl.parentElement !== rightCol || rightCol.firstElementChild !== roleEl) {
+            rightCol.insertBefore(roleEl, rightCol.firstChild);
+          }
+        }
+        if (logoutBtn) {
+          logoutBtn.classList.add("sk-m-logout-btn");
+          if (logoutBtn.parentElement !== rightCol) {
+            rightCol.appendChild(logoutBtn);
+          }
+        }
+      }
+    }
+
+    // 2. Masukkan tombol Install App (jika muncul di browser HP) ke dalam grid 4 kolom #skRow3
+    const row3 = document.getElementById("skRow3");
+    const installBtn = document.getElementById("btnInstallPwaKasir");
+    if (row3 && installBtn && installBtn.parentElement !== row3) {
+      installBtn.className = "sk-act-btn";
+      installBtn.style.cssText = "background:#eef2ff;border:1px solid #c7d2fe;color:#4f46e5;";
+      row3.appendChild(installBtn);
+    }
+  }
+
+  const scheduleApply = () => {
+    clearTimeout(window.__skMobilePatchTimer);
+    window.__skMobilePatchTimer = setTimeout(applyCompactMobileLayout, 80);
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", scheduleApply);
+  } else {
+    scheduleApply();
+  }
+  window.addEventListener("resize", scheduleApply);
+
+  const obs = new MutationObserver(scheduleApply);
+  obs.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
 })();
 // =========================================================
 // MODE 4: WORKSPACE TENANT RESTO (ISOLASI DATA & REALTIME SYNC)
@@ -11951,196 +12042,6 @@ document.querySelectorAll(".nav").forEach((btn) => {
       }
     });
   }
-})();
-(function initMobileAndApkCompactLayout() {
-  const isStandaloneOrApk =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    window.navigator.standalone === true ||
-    /\bwv\b|Android.*Version\/[\d.]+/i.test(navigator.userAgent);
-
-  if (isStandaloneOrApk) {
-    document.documentElement.classList.add("sk-m-is-apk");
-  }
-
-  function applyMobileHeaderAndDensity() {
-    const isMobile = window.innerWidth <= 768;
-
-    // 1. Temukan Header Utama berdasarkan tombol Keluar
-    const logoutBtn = Array.from(document.querySelectorAll("header button, nav button, .topbar button, button")).find(
-      (b) => /^keluar$/i.test((b.textContent || "").trim())
-    );
-    const headerEl = logoutBtn
-      ? logoutBtn.closest("header, .topbar, .app-header, div[style*='background']")
-      : document.querySelector("header, .topbar");
-
-    if (headerEl && logoutBtn) {
-      if (isMobile) {
-        headerEl.classList.add("sk-m-header-active");
-
-        // Cari elemen Nama Tenant, Logo Tenant, Status Online, dan Tombol User Login
-        const tenantTitle =
-          headerEl.querySelector("#headerTenantName, #tenantName, h1, h2, h3, .brand-name, .tenant-title") ||
-          Array.from(headerEl.querySelectorAll("div, span, strong, b")).find(
-            (el) =>
-              el.children.length === 0 &&
-              el.textContent.trim().length >= 3 &&
-              !/online|offline|keluar|admin|kasir|owner|staff/i.test(el.textContent.trim())
-          );
-
-        const tenantLogo =
-          headerEl.querySelector("img") ||
-          headerEl.querySelector(".tenant-logo, .brand-logo, [id*='logo' i]");
-
-        const onlineBadge = Array.from(headerEl.querySelectorAll("span, div, small")).find(
-          (el) => el.children.length === 0 && /online|offline/i.test(el.textContent || "")
-        );
-
-        const userLoginBtn = Array.from(headerEl.querySelectorAll("button, span, div")).find(
-          (el) =>
-            el !== logoutBtn &&
-            el.children.length === 0 &&
-            /^(admin|kasir|owner|manager|staff|pelayan|dapur)/i.test((el.textContent || "").trim())
-        );
-
-        // Buat struktur kolom kiri (Nama + Logo besar di kanannya, Status di bawahnya)
-        let brandCol = headerEl.querySelector(".sk-m-brand-col");
-        if (!brandCol) {
-          brandCol = document.createElement("div");
-          brandCol.className = "sk-m-brand-col";
-          headerEl.insertBefore(brandCol, headerEl.firstChild);
-        }
-
-        let titleRow = brandCol.querySelector(".sk-m-title-row");
-        if (!titleRow) {
-          titleRow = document.createElement("div");
-          titleRow.className = "sk-m-title-row";
-          brandCol.appendChild(titleRow);
-        }
-
-        let statusRow = brandCol.querySelector(".sk-m-status-row");
-        if (!statusRow) {
-          statusRow = document.createElement("div");
-          statusRow.className = "sk-m-status-row";
-          brandCol.appendChild(statusRow);
-        }
-
-        // Buat struktur kolom kanan (Tombol User Login di atas Tombol Keluar)
-        let authCol = headerEl.querySelector(".sk-m-auth-col");
-        if (!authCol) {
-          authCol = document.createElement("div");
-          authCol.className = "sk-m-auth-col";
-          headerEl.appendChild(authCol);
-        }
-
-        if (tenantTitle && tenantTitle.parentElement !== titleRow) {
-          tenantTitle.classList.add("sk-m-tenant-name");
-          titleRow.appendChild(tenantTitle);
-        }
-        if (tenantLogo && tenantLogo.parentElement !== titleRow) {
-          tenantLogo.classList.add("sk-m-tenant-logo");
-          titleRow.appendChild(tenantLogo);
-        }
-        if (onlineBadge && onlineBadge.parentElement !== statusRow) {
-          statusRow.appendChild(onlineBadge);
-        }
-        if (userLoginBtn && userLoginBtn.parentElement !== authCol) {
-          userLoginBtn.classList.add("sk-m-user-btn");
-          authCol.appendChild(userLoginBtn);
-        }
-        if (logoutBtn.parentElement !== authCol) {
-          logoutBtn.classList.add("sk-m-logout-btn");
-          authCol.appendChild(logoutBtn);
-        }
-
-        // Bersihkan wrapper kosong bekas elemen yang sudah dipindah
-        Array.from(headerEl.children).forEach((child) => {
-          if (child !== brandCol && child !== authCol && child.textContent.trim() === "" && !child.querySelector("img, button")) {
-            child.style.display = "none";
-          }
-        });
-      } else {
-        headerEl.classList.remove("sk-m-header-active");
-      }
-    }
-
-    // 2. Padatkan Kartu Judul Kasir & Hilangkan Duplikasi Baris Judul di Mobile
-    const posSection = document.getElementById("pos") || document.querySelector("section.page:not(.hidden)");
-    if (posSection && isMobile) {
-      const testSoundBtn = Array.from(posSection.querySelectorAll("button")).find((b) =>
-        /tes suara/i.test(b.textContent || "")
-      );
-      const topCard = testSoundBtn ? testSoundBtn.closest(".card") : null;
-      if (topCard && !topCard.classList.contains("sk-m-compact-pagehead")) {
-        const heading = topCard.querySelector("h1, h2, h3");
-        const clockEl = Array.from(topCard.querySelectorAll("div, p, small, span")).find((el) =>
-          /pukul|\d{4}/i.test(el.textContent || "")
-        );
-        if (heading && clockEl && clockEl.parentElement !== heading.parentElement) {
-          const leftWrap = document.createElement("div");
-          leftWrap.style.minWidth = "0";
-          leftWrap.appendChild(heading);
-          leftWrap.appendChild(clockEl);
-          topCard.insertBefore(leftWrap, topCard.firstChild);
-        }
-        topCard.classList.add("sk-m-compact-pagehead");
-      }
-
-      // Sembunyikan baris judul/tanggal duplikat tepat di bawah garis pemisah
-      Array.from(posSection.querySelectorAll("div")).forEach((div) => {
-        if (
-          topCard &&
-          !topCard.contains(div) &&
-          div.children.length <= 3 &&
-          /kasir\s*&\s*pemesanan/i.test(div.textContent || "") &&
-          /\d{2}:\d{2}/.test(div.textContent || "")
-        ) {
-          div.style.display = "none";
-        }
-      });
-
-      // 3. Gabungkan Tombol Pintasan (Print, QRIS, Suara, Atur, Tiket Dapur, KDS, GPS QR, Kas Shift, Install App) ke Grid 4 Kolom Rapat
-      const quickKeywords = /^(print|qris|suara|atur|tiket dapur|layar kds|gps qr|kas shift|install app)/i;
-      const quickBtns = Array.from(posSection.querySelectorAll("button")).filter((b) =>
-        quickKeywords.test((b.textContent || "").trim())
-      );
-
-      if (quickBtns.length >= 4) {
-        let denseGrid = posSection.querySelector(".sk-m-dense-toolbar");
-        if (!denseGrid) {
-          denseGrid = document.createElement("div");
-          denseGrid.className = "sk-m-dense-toolbar";
-          const firstParent = quickBtns[0].parentElement;
-          firstParent.parentElement.insertBefore(denseGrid, firstParent);
-        }
-        quickBtns.forEach((btn) => {
-          if (btn.parentElement !== denseGrid) {
-            denseGrid.appendChild(btn);
-          }
-        });
-        // Sembunyikan container lama yang kini kosong
-        Array.from(posSection.querySelectorAll("div")).forEach((d) => {
-          if (d !== denseGrid && d.children.length === 0 && d.textContent.trim() === "" && !d.matches("hr, input")) {
-            d.style.display = "none";
-          }
-        });
-      }
-    }
-  }
-
-  const runSafe = () => requestAnimationFrame(applyMobileHeaderAndDensity);
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", runSafe);
-  } else {
-    runSafe();
-  }
-  window.addEventListener("resize", runSafe);
-
-  const observer = new MutationObserver(() => {
-    clearTimeout(window.__skMobileLayoutTimer);
-    window.__skMobileLayoutTimer = setTimeout(applyMobileHeaderAndDensity, 120);
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
 </body>
