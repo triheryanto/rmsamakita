@@ -1843,7 +1843,7 @@
               </div>
             </div>
 
-            <button class="primary" style="width:100%;" onclick="adminGuard(() => saveRestoProfileSettings())">💾 Simpan Profil, Logo &amp; Tema</button>
+            <button id="btnSaveRestoProfileSettings" class="primary" style="width:100%;" onclick="adminGuard(() => saveRestoProfileSettings())">💾 Simpan Profil, Logo &amp; Tema</button>
           </div>
 
           <div class="card">
@@ -2138,6 +2138,25 @@ const RESTO_QR_THEMES = {
   slate:   { grad: "linear-gradient(135deg, #090d16, #334155)", primary: "#1e293b", soft: "#f8fafc", text: "#0f172a" }
 };
 
+function resolveTenantLogoUrl(profileObj) {
+  const prof = profileObj || (typeof db !== "undefined" && db ? db.profile : null) || {};
+  const cached = (typeof window !== "undefined" && window._cachedTenantBranding) ? window._cachedTenantBranding : {};
+  return String(prof.logoUrl || prof.logo || cached.logoUrl || cached.logo || "").trim();
+}
+
+function getQrThemePalette(themeKey) {
+  const meta = {
+    blue:    { dark: "#1e3a8a", border: "#bfdbfe" },
+    emerald: { dark: "#065f46", border: "#a7f3d0" },
+    amber:   { dark: "#92400e", border: "#fde68a" },
+    rose:    { dark: "#9f1239", border: "#fecdd3" },
+    violet:  { dark: "#5b21b6", border: "#ddd6fe" },
+    slate:   { dark: "#0f172a", border: "#cbd5e1" }
+  };
+  const key = RESTO_QR_THEMES[themeKey] ? themeKey : "blue";
+  return { ...RESTO_QR_THEMES[key], ...meta[key] };
+}
+
 function getRestoInitials(name) {
   const words = String(name || "MK").trim().split(/\s+/).filter(Boolean);
   if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
@@ -2293,8 +2312,9 @@ function syncRestoBrandingSettingsForm(profileObj) {
     renderRestoLogoPreview(prof.logo || prof.logoUrl || "");
   }
   const thermalChk = document.getElementById("setPrintLogoThermal");
-  if (thermalChk && prof.printLogoThermal !== undefined) {
-    thermalChk.checked = prof.printLogoThermal !== false;
+  const thermalFlag = prof.printLogoOnThermal !== undefined ? prof.printLogoOnThermal : prof.printLogoThermal;
+  if (thermalChk && thermalFlag !== undefined) {
+    thermalChk.checked = thermalFlag !== false;
   }
   selectRestoQrTheme(prof.qrTheme || "blue");
 }
@@ -2304,51 +2324,6 @@ window.handleRestoLogoUpload = handleRestoLogoUpload;
 window.removeRestoLogo = removeRestoLogo;
 window.selectRestoQrTheme = selectRestoQrTheme;
 window.syncRestoBrandingSettingsForm = syncRestoBrandingSettingsForm;
-
-window.addEventListener("DOMContentLoaded", function () {
-  if (typeof window.saveRestoProfileSettings === "function" && !window.saveRestoProfileSettings.__brandingWrapped) {
-    const origSaveRestoProfileSettings = window.saveRestoProfileSettings;
-    const wrappedSave = async function (...args) {
-      let finalLogo = (db && db.profile && (db.profile.logo || db.profile.logoUrl)) || "";
-      if (window.__restoLogoRemoved) {
-        finalLogo = "";
-      } else if (typeof window.pendingRestoLogoDataUrl === "string") {
-        finalLogo = window.pendingRestoLogoDataUrl;
-      }
-      const printLogoThermal = document.getElementById("setPrintLogoThermal")?.checked ?? true;
-      const qrTheme = document.getElementById("setRestoQrTheme")?.value || "blue";
-
-      if (db && db.profile) {
-        db.profile.logo = finalLogo;
-        db.profile.printLogoThermal = printLogoThermal;
-        db.profile.qrTheme = qrTheme;
-      }
-
-      const res = await origSaveRestoProfileSettings.apply(this, args);
-
-      if (typeof fbDb !== "undefined" && fbDb && typeof currentTenantId !== "undefined" && currentTenantId) {
-        const brandingPatch = {
-          logo: finalLogo,
-          printLogoThermal: printLogoThermal,
-          qrTheme: qrTheme
-        };
-        try {
-          await fbDb.ref(`tenants/${currentTenantId}/profile`).update(brandingPatch);
-          await fbDb.ref(`tenants/${currentTenantId}/public_menu/profile`).update(brandingPatch);
-        } catch (e) {
-          console.error("Sync branding profile error:", e);
-        }
-      }
-
-      window.pendingRestoLogoDataUrl = null;
-      window.__restoLogoRemoved = false;
-      renderTenantBranding(db && db.profile);
-      return res;
-    };
-    wrappedSave.__brandingWrapped = true;
-    window.saveRestoProfileSettings = wrappedSave;
-  }
-});
 
 // =========================================================
 // PILIHAN DINE-IN / TAKEAWAY (POS KASIR & QR PELANGGAN)
@@ -2437,6 +2412,7 @@ function createDefaultTenantData(overrides = {}) {
       taxPercent: overrides.taxPercent !== undefined ? Number(overrides.taxPercent) : 10,
       logo: overrides.logo || "",
       printLogoThermal: true,
+      printLogoOnThermal: true,
       qrTheme: "blue"
     },
     subscription: {
@@ -3944,24 +3920,22 @@ async function markPushedQrisBillAsPaid(paidMethod = "QRIS") {
   const obs = new MutationObserver(scheduleApply);
   obs.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
 })();
+
 // =========================================================
 // MODE 4: WORKSPACE TENANT RESTO (ISOLASI DATA & REALTIME SYNC)
 // =========================================================
 let activeStaffChatTableId = null;
 
 function resolveOrderTypeForPos() {
+  let raw = "";
   if (typeof window.__samakitaOrderType === "string" && window.__samakitaOrderType) {
-    return window.__samakitaOrderType;
+    raw = window.__samakitaOrderType;
+  } else if (typeof db !== "undefined" && db && typeof db.orderType === "string" && db.orderType) {
+    raw = db.orderType;
+  } else if (typeof currentOrderType === "string" && currentOrderType) {
+    raw = currentOrderType;
   }
-  if (typeof db !== "undefined" && db && typeof db.orderType === "string" && db.orderType) {
-    return db.orderType;
-  }
-  if (typeof currentOrderType === "string" && currentOrderType) {
-    return currentOrderType;
-  }
-  const sel = document.getElementById("posOrderTypeSelect");
-  if (sel && sel.value) return sel.value;
-  return "Dine-In";
+  return /takeaway|bungkus/i.test(String(raw)) ? "Takeaway" : "Dine-In";
 }
 
 function showPage(targetPage) {
@@ -4048,10 +4022,24 @@ function enterTenantWorkspace(tenantId) {
     const val = snap.val();
     if (val) {
       const bCache = window._cachedTenantBranding || {};
-      const resolvedServerLogo =
-        val.logoUrl || val.logo ||
-        bCache.logoUrl || bCache.logo ||
-        db.profile?.logoUrl || db.profile?.logo || "";
+      const hasLogoKey = Object.prototype.hasOwnProperty.call(val, "logoUrl") || Object.prototype.hasOwnProperty.call(val, "logo");
+      const valLogo = val.logoUrl || val.logo || "";
+      const bothEmpty = (Object.prototype.hasOwnProperty.call(val, "logoUrl") && Object.prototype.hasOwnProperty.call(val, "logo") && !val.logoUrl && !val.logo);
+      const onlyUrlEmpty = (Object.prototype.hasOwnProperty.call(val, "logoUrl") && !Object.prototype.hasOwnProperty.call(val, "logo") && val.logoUrl === "");
+      const resolvedServerLogo = (bothEmpty || onlyUrlEmpty)
+        ? ""
+        : (hasLogoKey && valLogo ? valLogo : (bCache.logoUrl || bCache.logo || db.profile?.logoUrl || db.profile?.logo || ""));
+      const thermalFlag = val.printLogoOnThermal !== undefined
+        ? val.printLogoOnThermal !== false
+        : (val.printLogoThermal !== undefined
+          ? val.printLogoThermal !== false
+          : (bCache.printLogoOnThermal !== undefined ? bCache.printLogoOnThermal !== false : (db.profile?.printLogoOnThermal !== false)));
+
+      if (bothEmpty || onlyUrlEmpty) {
+        window._cachedTenantBranding = { ...bCache, logo: "", logoUrl: "" };
+        try { localStorage.setItem(`samakita_branding_${tenantId}`, JSON.stringify(window._cachedTenantBranding)); } catch (e) {}
+      }
+
       db.profile = {
         ...(db.profile || {}),
         name: val.name || "Restoran",
@@ -4061,7 +4049,8 @@ function enterTenantWorkspace(tenantId) {
         logo: resolvedServerLogo,
         logoUrl: resolvedServerLogo,
         logoMonoUrl: val.logoMonoUrl !== undefined ? val.logoMonoUrl : (bCache.logoMonoUrl !== undefined ? bCache.logoMonoUrl : (db.profile?.logoMonoUrl || "")),
-        printLogoOnThermal: val.printLogoOnThermal !== undefined ? val.printLogoOnThermal !== false : (bCache.printLogoOnThermal !== undefined ? bCache.printLogoOnThermal !== false : (db.profile?.printLogoOnThermal !== false)),
+        printLogoOnThermal: thermalFlag,
+        printLogoThermal: thermalFlag,
         qrTheme: val.qrTheme || bCache.qrTheme || db.profile?.qrTheme || "blue"
       };
       save(true);
@@ -4074,15 +4063,35 @@ function enterTenantWorkspace(tenantId) {
   attachTenantListener(`${baseTenantPath}/table_orders/_branding`, "value", (snap) => {
     const b = snap.val();
     if (b) {
-      const resolvedBrandLogo = b.logoUrl || b.logo || db.profile?.logoUrl || db.profile?.logo || "";
-      window._cachedTenantBranding = { ...b, logo: resolvedBrandLogo, logoUrl: resolvedBrandLogo };
+      const hasLogoKey = Object.prototype.hasOwnProperty.call(b, "logoUrl") || Object.prototype.hasOwnProperty.call(b, "logo");
+      const bLogo = b.logoUrl || b.logo || "";
+      const explicitlyCleared =
+        (Object.prototype.hasOwnProperty.call(b, "logoUrl") && Object.prototype.hasOwnProperty.call(b, "logo") && !b.logoUrl && !b.logo) ||
+        (Object.prototype.hasOwnProperty.call(b, "logoUrl") && !Object.prototype.hasOwnProperty.call(b, "logo") && b.logoUrl === "");
+      const resolvedBrandLogo = explicitlyCleared
+        ? ""
+        : (hasLogoKey && bLogo ? bLogo : (db.profile?.logoUrl || db.profile?.logo || ""));
+      const thermalFlag = b.printLogoOnThermal !== undefined
+        ? b.printLogoOnThermal !== false
+        : (b.printLogoThermal !== undefined ? b.printLogoThermal !== false : (db.profile?.printLogoOnThermal !== false));
+
+      window._cachedTenantBranding = {
+        ...b,
+        logo: resolvedBrandLogo,
+        logoUrl: resolvedBrandLogo,
+        printLogoOnThermal: thermalFlag,
+        printLogoThermal: thermalFlag
+      };
+      try { localStorage.setItem(`samakita_branding_${tenantId}`, JSON.stringify(window._cachedTenantBranding)); } catch (e) {}
+
       db.profile = {
         ...(db.profile || {}),
         logo: resolvedBrandLogo,
         logoUrl: resolvedBrandLogo,
-        logoMonoUrl: b.logoMonoUrl || db.profile?.logoMonoUrl || "",
-        printLogoOnThermal: b.printLogoOnThermal !== false,
-        qrTheme: b.qrTheme || "blue"
+        logoMonoUrl: b.logoMonoUrl !== undefined ? b.logoMonoUrl : (db.profile?.logoMonoUrl || ""),
+        printLogoOnThermal: thermalFlag,
+        printLogoThermal: thermalFlag,
+        qrTheme: b.qrTheme || db.profile?.qrTheme || "blue"
       };
       save(true);
       updateRestoBrandUI();
@@ -5122,14 +5131,25 @@ function save(skipCloud = false) {
   if (!skipCloud && isFirebaseConnected && fbDb) {
     const baseTenantPath = `tenants/${currentTenantId}`;
     const bCache = window._cachedTenantBranding || {};
+    const profHasLogo = db.profile && (Object.prototype.hasOwnProperty.call(db.profile, "logoUrl") || Object.prototype.hasOwnProperty.call(db.profile, "logo"));
+    const resolvedLogo = profHasLogo
+      ? (db.profile.logoUrl || db.profile.logo || "")
+      : (bCache.logoUrl || bCache.logo || "");
+    const thermalFlag = db.profile?.printLogoOnThermal !== undefined
+      ? db.profile.printLogoOnThermal !== false
+      : (db.profile?.printLogoThermal !== undefined
+        ? db.profile.printLogoThermal !== false
+        : (bCache.printLogoOnThermal !== false));
     const cleanProfile = {
       name: db.profile?.name || "Restoran",
       address: db.profile?.address || "-",
       phone: db.profile?.phone || "-",
       taxPercent: db.profile?.taxPercent !== undefined ? Number(db.profile.taxPercent) : 10,
-      logoUrl: db.profile?.logoUrl !== undefined ? db.profile.logoUrl : (bCache.logoUrl || ""),
+      logo: resolvedLogo,
+      logoUrl: resolvedLogo,
       logoMonoUrl: db.profile?.logoMonoUrl !== undefined ? db.profile.logoMonoUrl : (bCache.logoMonoUrl || ""),
-      printLogoOnThermal: db.profile?.printLogoOnThermal !== undefined ? db.profile.printLogoOnThermal !== false : (bCache.printLogoOnThermal !== false),
+      printLogoOnThermal: thermalFlag,
+      printLogoThermal: thermalFlag,
       qrTheme: db.profile?.qrTheme || bCache.qrTheme || "blue"
     };
     const cleanProducts = db.products || [];
@@ -5168,31 +5188,41 @@ function updateRestoBrandUI() {
     : (db.profile?.logoUrl || db.profile?.logo || window._cachedTenantBranding?.logoUrl || window._cachedTenantBranding?.logo || "");
 
   document.title = `${rName} — CloudPOS Resto`;
-  const sbName = document.getElementById("sidebarRestoName");
-  const sbSub = document.getElementById("sidebarRestoSub");
-  const mobTitle = document.getElementById("mobileRestoTitle");
 
-  if (sbName) sbName.textContent = rName;
-  if (sbSub) sbSub.textContent = rPhone && rPhone !== "-" ? `Telp: ${rPhone}` : "POS & Billing System";
-  if (mobTitle) mobTitle.textContent = rName;
+  if (typeof renderTenantBranding === "function") {
+    renderTenantBranding({
+      ...(db.profile || {}),
+      name: rName,
+      address: rAddr,
+      phone: rPhone,
+      logo: resolvedLogo,
+      logoUrl: resolvedLogo
+    });
+  } else {
+    const sbName = document.getElementById("sidebarRestoName");
+    const sbSub = document.getElementById("sidebarRestoSub");
+    const mobTitle = document.getElementById("mobileRestoTitle");
+    if (sbName) sbName.textContent = rName;
+    if (sbSub) sbSub.textContent = rPhone && rPhone !== "-" ? `Telp: ${rPhone}` : "POS & Billing System";
+    if (mobTitle) mobTitle.textContent = rName;
 
-  // Sinkronisasi Logo Sidebar Desktop (#sidebarRestoLogo & #sidebarRestoLogoFallback)
-  const sbLogo = document.getElementById("sidebarRestoLogo");
-  const sbFallback = document.getElementById("sidebarRestoLogoFallback");
-  if (sbLogo && sbFallback) {
-    if (resolvedLogo) {
-      sbLogo.src = resolvedLogo;
-      sbLogo.classList.remove("hidden");
-      sbFallback.classList.add("hidden");
-    } else {
-      sbLogo.removeAttribute("src");
-      sbLogo.classList.add("hidden");
-      sbFallback.textContent = typeof getRestoInitials === "function" ? getRestoInitials(rName) : rName.slice(0, 2).toUpperCase();
-      sbFallback.classList.remove("hidden");
+    const sbLogo = document.getElementById("sidebarRestoLogo");
+    const sbFallback = document.getElementById("sidebarRestoLogoFallback");
+    if (sbLogo && sbFallback) {
+      if (resolvedLogo) {
+        sbLogo.src = resolvedLogo;
+        sbLogo.classList.remove("hidden");
+        sbFallback.classList.add("hidden");
+      } else {
+        sbLogo.removeAttribute("src");
+        sbLogo.classList.add("hidden");
+        sbFallback.textContent = typeof getRestoInitials === "function" ? getRestoInitials(rName) : rName.slice(0, 2).toUpperCase();
+        sbFallback.classList.remove("hidden");
+      }
     }
   }
 
-  // Sinkronisasi Logo Header Mobile (#samakitaHeaderLogoBox & #samakitaHeaderLogoImg)
+  // Fallback ekstra untuk logo header mobile versi lama bila ada
   const headerLogoBox = document.getElementById("samakitaHeaderLogoBox");
   const headerLogoImg = document.getElementById("samakitaHeaderLogoImg");
   if (headerLogoBox && headerLogoImg) {
@@ -5211,105 +5241,15 @@ function updateRestoBrandUI() {
   const inpAddr = document.getElementById("setRestoAddress");
   const inpPhone = document.getElementById("setRestoPhone");
   const inpTax = document.getElementById("setRestoTax");
-  const inpPrintLogo = document.getElementById("setPrintLogoThermal");
-  const inpQrTheme = document.getElementById("setRestoQrTheme");
-  const logoPreviewImg = document.getElementById("restoLogoPreviewImg") || document.getElementById("setRestoLogoPreview");
-
   if (inpName && document.activeElement !== inpName) inpName.value = rName;
   if (inpAddr && document.activeElement !== inpAddr) inpAddr.value = rAddr;
   if (inpPhone && document.activeElement !== inpPhone) inpPhone.value = rPhone;
   if (inpTax && document.activeElement !== inpTax) inpTax.value = rTax;
-  if (inpPrintLogo) inpPrintLogo.checked = db.profile?.printLogoOnThermal !== false;
-  if (inpQrTheme && document.activeElement !== inpQrTheme) inpQrTheme.value = db.profile?.qrTheme || "blue";
-  if (logoPreviewImg && resolvedLogo) {
-    logoPreviewImg.src = resolvedLogo;
-    logoPreviewImg.classList.remove("hidden");
-  }
 
   syncOperationModeUI();
 }
 
-function saveRestoProfileSettings() {
-  if (typeof isAdminUser === "function" && !isAdminUser()) {
-    return alert("⛔ Hanya Administrator Restoran yang dapat mengubah profil restoran.");
-  }
-  const name = (document.getElementById("setRestoName").value || "").trim();
-  const address = (document.getElementById("setRestoAddress").value || "").trim();
-  const phone = (document.getElementById("setRestoPhone").value || "").trim();
-  const taxVal = Number(document.getElementById("setRestoTax").value);
-  const opModeEl = document.getElementById("setOperationMode");
-  const opMode = opModeEl ? opModeEl.value : (db.operationMode || "postpaid");
-  const autoClearEl = document.getElementById("setAutoClearTable");
-  const autoClear = autoClearEl ? (autoClearEl.value === "true") : (db.autoClearTableOnPay !== false);
-
-  if (!name) return alert("Nama Restoran tidak boleh kosong!");
-  if (isNaN(taxVal) || taxVal < 0 || taxVal > 100) return alert("Persentase pajak harus antara 0% - 100%.");
-
-  const printLogoCheck = document.getElementById("setPrintLogoThermal");
-  const themeInput = document.getElementById("setRestoQrTheme");
-
-  const nextLogoColor = window._pendingRestoLogoColor !== undefined ? window._pendingRestoLogoColor : (db.profile?.logoUrl || "");
-  const nextLogoMono = window._pendingRestoLogoMono !== undefined ? window._pendingRestoLogoMono : (db.profile?.logoMonoUrl || "");
-  const nextPrintThermal = printLogoCheck ? printLogoCheck.checked : (db.profile?.printLogoOnThermal !== false);
-  const nextQrTheme = themeInput ? (themeInput.value || "blue") : (db.profile?.qrTheme || "blue");
-
-  const brandingPayload = {
-    logoUrl: nextLogoColor,
-    logoMonoUrl: nextLogoMono,
-    printLogoOnThermal: nextPrintThermal,
-    qrTheme: nextQrTheme,
-    updatedAt: new Date().toISOString()
-  };
-
-  window._cachedTenantBranding = brandingPayload;
-  db.profile = {
-    ...(db.profile || {}),
-    name,
-    address: address || "-",
-    phone: phone || "-",
-    taxPercent: taxVal,
-    ...brandingPayload
-  };
-  window._pendingRestoLogoColor = undefined;
-  window._pendingRestoLogoMono = undefined;
-
-  db.operationMode = opMode;
-  db.autoClearTableOnPay = autoClear;
-
-  save();
-  updateRestoBrandUI();
-  renderCart();
-  renderReports();
-
-  if (isFirebaseConnected && fbDb && currentTenantId) {
-    fbDb.ref(`tenants/${currentTenantId}/table_orders/_branding`).set(brandingPayload)
-      .then(() => {
-        fbDb.ref(`tenants/${currentTenantId}/profile`).update({
-          name,
-          address: address || "-",
-          phone: phone || "-",
-          taxPercent: taxVal,
-          ...brandingPayload
-        }).catch(() => {});
-        fbDb.ref(`tenants/${currentTenantId}/public_menu/profile`).update({
-          name,
-          address: address || "-",
-          phone: phone || "-",
-          taxPercent: taxVal,
-          ...brandingPayload
-        }).catch(() => {});
-
-        recordActivityLog("MASTER", "Ubah Profil Restoran", `Profil: ${name} | Pajak: ${taxVal}% | Tema QR: ${nextQrTheme}`);
-        alert("✅ Profil restoran, logo & tema QR berhasil disimpan ke server!");
-      })
-      .catch((err) => {
-        alert(`⚠️ Profil tersimpan lokal, tetapi gagal menyinkronkan logo/tema ke database (${err.code || err.message}).`);
-      });
-  } else {
-    recordActivityLog("MASTER", "Ubah Profil Restoran", `Profil: ${name} | Pajak: ${taxVal}% | Tema QR: ${nextQrTheme}`);
-    alert("✅ Profil restoran, logo & tema QR berhasil disimpan!");
-  }
-}
+// saveRestoProfileSettings() versi lama dihapus (aktif di window.saveRestoProfileSettings — Partisi 3)
 
 function updateUserUI() {
   if (!currentUser) return;
@@ -5434,7 +5374,7 @@ async function saveCartToTable() {
     });
     existingOrders[orderId] = orderPayload;
 
-    const shouldOccupyTable = Number(tableId) > 0 && orderType !== "Takeaway";
+    const shouldOccupyTable = Number(tableId) > 0 && String(orderType || "").toLowerCase() !== "takeaway";
     db.tableOrders[tableId] = {
       ...existingNode,
       status: shouldOccupyTable ? "Terisi" : (existingNode.status || "Kosong"),
@@ -5686,7 +5626,7 @@ async function printUnpaidQrisBillForTable() {
   try {
     closePayment();
 
-    const shouldOccupyTable = targetKey !== "KASIR" && Number(targetKey) > 0 && orderType !== "Takeaway";
+    const shouldOccupyTable = targetKey !== "KASIR" && Number(targetKey) > 0 && String(orderType || "").toLowerCase() !== "takeaway";
     if (!db.tableOrders) db.tableOrders = {};
     db.tableOrders[targetKey] = {
       ...(db.tableOrders[targetKey] || {}),
@@ -6396,7 +6336,7 @@ function renderActiveBillBoxHtml(tKey, bill) {
   if (!bill) return "";
   const itemsList = Array.isArray(bill.items) ? bill.items : Object.values(bill.items || {});
   const svcBadge = bill.orderType
-    ? `<span class="badge-role" style="background:#f1f5f9;color:#334155;font-size:10px;">${bill.orderType === "Takeaway" ? "🥡 Takeaway" : "🍽️ Dine-In"}</span>`
+    ? `<span class="badge-role" style="background:#f1f5f9;color:#334155;font-size:10px;">${String(bill.orderType).toLowerCase() === "takeaway" ? "🥡 Takeaway" : "🍽️ Dine-In"}</span>`
     : "";
 
   if (bill.status === "UNPAID") {
@@ -6509,7 +6449,7 @@ function renderTables() {
           <b style="color:#1d4ed8;">🛎️ Pesanan Meja (${ordersList.length}):</b>
           ${ordersList.map(o => {
             const oTypeTag = o.orderType
-              ? `<span style="display:inline-block;background:${o.orderType === "Takeaway" ? "#fef3c7" : "#dbeafe"};color:${o.orderType === "Takeaway" ? "#92400e" : "#1e40af"};font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;margin-left:4px;">${o.orderType === "Takeaway" ? "🥡 Takeaway" : "🍽️ Dine-In"}</span>`
+              ? `<span style="display:inline-block;background:${String(o.orderType).toLowerCase() === "takeaway" ? "#fef3c7" : "#dbeafe"};color:${String(o.orderType).toLowerCase() === "takeaway" ? "#92400e" : "#1e40af"};font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;margin-left:4px;">${String(o.orderType).toLowerCase() === "takeaway" ? "🥡 Takeaway" : "🍽️ Dine-In"}</span>`
               : "";
             return `
               <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;">
@@ -6793,7 +6733,9 @@ function pullTableOrdersToPos(tableId) {
   if (!ordersList.length) return alert("Tidak ada pesanan masuk pada meja ini.");
 
   // Sinkronkan mode order ke Dine-In (Part 1 & Part 2) agar pilihan meja aktif tampil
-  if (typeof window.setSamakitaOrderType === "function") {
+  if (typeof setPosOrderType === "function") {
+    setPosOrderType("Dine-In");
+  } else if (typeof window.setSamakitaOrderType === "function") {
     window.setSamakitaOrderType("dinein");
   } else if (typeof window.setOrderType === "function") {
     window.setOrderType("dinein");
@@ -7702,7 +7644,7 @@ async function buildReceiptHtmlMarkup(sale, options = {}) {
   const rPhone = db.profile?.phone || "";
   const taxRate = db.profile?.taxPercent !== undefined ? Number(db.profile.taxPercent) : 10;
   const isQris = isUnpaidBill || (sale.method && sale.method.includes("QRIS"));
-  const isBungkus = sale.orderType === "takeaway" || /bungkus|takeaway/i.test(String(sale.note || ""));
+  const isBungkus = String(sale.orderType || "").toLowerCase() === "takeaway" || /bungkus|takeaway/i.test(String(sale.note || ""));
   const tableDisplay = (sale.table === "KASIR" || Number(sale.table) === 0)
     ? (isBungkus ? "Bungkus / Kasir" : "Counter Kasir")
     : `Meja ${String(sale.table).padStart(2, "0")}`;
@@ -7897,7 +7839,7 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
   const rName = (db.profile?.name || "RESTORAN").toUpperCase();
   const rAddr = db.profile?.address || "";
   const rPhone = db.profile?.phone || "";
-  const isBungkus = sale.orderType === "takeaway" || /bungkus|takeaway/i.test(String(sale.note || ""));
+  const isBungkus = String(sale.orderType || "").toLowerCase() === "takeaway" || /bungkus|takeaway/i.test(String(sale.note || ""));
   const locCode = (sale.table === "KASIR" || Number(sale.table) === 0)
     ? (isBungkus ? "BUNGKUS" : "COUNTER")
     : `M-${String(sale.table).padStart(2, "0")}`;
@@ -7913,7 +7855,10 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
 
   pushBytes([0x1B, 0x40, 0x1B, 0x61, 0x01]);
   const fallbackLogo = typeof resolveTenantLogoUrl === "function" ? resolveTenantLogoUrl(db.profile) : (db.profile?.logoUrl || "");
-  if (db.profile?.printLogoOnThermal !== false && (db.profile?.logoMonoUrl || fallbackLogo)) {
+  const shouldPrintThermalLogo = db.profile?.printLogoOnThermal !== undefined
+    ? db.profile.printLogoOnThermal !== false
+    : db.profile?.printLogoThermal !== false;
+  if (shouldPrintThermalLogo && (db.profile?.logoMonoUrl || fallbackLogo)) {
     const logoSrc = db.profile.logoMonoUrl || fallbackLogo;
     const logoBytes = await imageToEscPosRasterBytes(logoSrc, size === "80" ? 210 : 170);
     if (logoBytes) {
@@ -8182,7 +8127,7 @@ function openReprintModal(saleId) {
   if (!sale) return alert("Data transaksi tidak ditemukan.");
   pendingReprintSaleId = saleId;
   syncPrintControlsUI();
-  const isBungkus = sale.orderType === "takeaway" || /bungkus|takeaway/i.test(String(sale.note || ""));
+  const isBungkus = String(sale.orderType || "").toLowerCase() === "takeaway" || /bungkus|takeaway/i.test(String(sale.note || ""));
   const locText = Number(sale.table) === 0
     ? (isBungkus ? "Bungkus / Kasir" : "Counter Kasir")
     : `Meja ${String(sale.table).padStart(2, "0")}`;
@@ -8409,7 +8354,7 @@ function renderReports() {
       <thead><tr><th>No. Struk</th><th>Tanggal</th><th>Lokasi</th><th>Kasir</th><th>Rincian Menu</th><th>Metode</th><th>Total</th><th>Aksi</th></tr></thead>
       <tbody>
         ${filteredSales.slice().reverse().map(s => {
-          const isBungkus = s.orderType === "takeaway" || /bungkus|takeaway/i.test(String(s.note || ""));
+          const isBungkus = String(s.orderType || "").toLowerCase() === "takeaway" || /bungkus|takeaway/i.test(String(s.note || ""));
           const locCell = Number(s.table) === 0 ? (isBungkus ? "Bungkus" : "Counter") : `Meja ${String(s.table).padStart(2, "0")}`;
           return `
             <tr>
@@ -8535,7 +8480,7 @@ function exportFinancialReportExcel() {
     const timeStr = isNaN(dtObj.getTime())
       ? formatDateDDMMYY(s.time)
       : `${formatDateDDMMYY(s.time)} ${String(dtObj.getHours()).padStart(2, "0")}:${String(dtObj.getMinutes()).padStart(2, "0")}`;
-    const isBungkus = s.orderType === "takeaway" || /bungkus|takeaway/i.test(String(s.note || ""));
+    const isBungkus = String(s.orderType || "").toLowerCase() === "takeaway" || /bungkus|takeaway/i.test(String(s.note || ""));
     const locStr = (Number(s.table) === 0 || String(s.table).toUpperCase() === "KASIR")
       ? (isBungkus ? "Bungkus / Kasir" : "Counter Kasir")
       : `Meja ${String(s.table).padStart(2, "0")}`;
@@ -8874,7 +8819,7 @@ function downloadDigitalReceiptAsPng(r) {
   };
 
   drawDash(true);
-  const isBungkus = r.orderType === "takeaway" || /bungkus|takeaway/i.test(String(r.note || ""));
+  const isBungkus = String(r.orderType || "").toLowerCase() === "takeaway" || /bungkus|takeaway/i.test(String(r.note || ""));
   const locText = (r.table === "KASIR" || Number(r.table) === 0)
     ? (isBungkus ? "Bungkus / Kasir" : "Counter Kasir")
     : `Meja ${String(r.table).padStart(2, "0")}`;
@@ -8967,7 +8912,7 @@ async function initDigitalReceiptViewerMode() {
     }
 
     const itemsList = Array.isArray(r.items) ? r.items : Object.values(r.items || {});
-    const isBungkus = r.orderType === "takeaway" || /bungkus|takeaway/i.test(String(r.note || ""));
+    const isBungkus = String(r.orderType || "").toLowerCase() === "takeaway" || /bungkus|takeaway/i.test(String(r.note || ""));
     const locText = (r.table === "KASIR" || Number(r.table) === 0)
       ? (isBungkus ? "Bungkus / Kasir" : "Counter Kasir")
       : `Meja ${String(r.table).padStart(2, "0")}`;
@@ -10788,17 +10733,65 @@ function setLocalTenantBranding(tId, payload) {
   } catch (e) {}
 }
 
+function resolveSyncedLogoWithClearCheck(srcObj, fallbackObj) {
+  const hasLogoKey =
+    Object.prototype.hasOwnProperty.call(srcObj, "logoUrl") ||
+    Object.prototype.hasOwnProperty.call(srcObj, "logo");
+  const explicitlyCleared =
+    (Object.prototype.hasOwnProperty.call(srcObj, "logoUrl") &&
+      Object.prototype.hasOwnProperty.call(srcObj, "logo") &&
+      !srcObj.logoUrl && !srcObj.logo) ||
+    (Object.prototype.hasOwnProperty.call(srcObj, "logoUrl") &&
+      !Object.prototype.hasOwnProperty.call(srcObj, "logo") &&
+      srcObj.logoUrl === "") ||
+    (Object.prototype.hasOwnProperty.call(srcObj, "logo") &&
+      !Object.prototype.hasOwnProperty.call(srcObj, "logoUrl") &&
+      srcObj.logo === "");
+  if (explicitlyCleared) return "";
+  const valLogo = srcObj.logoUrl || srcObj.logo || "";
+  if (hasLogoKey && valLogo) return valLogo;
+  return fallbackObj?.logoUrl || fallbackObj?.logo || "";
+}
+
+function resolveThermalFlag(srcObj, fallbackObj) {
+  if (srcObj.printLogoOnThermal !== undefined) return srcObj.printLogoOnThermal !== false;
+  if (srcObj.printLogoThermal !== undefined) return srcObj.printLogoThermal !== false;
+  if (fallbackObj?.printLogoOnThermal !== undefined) return fallbackObj.printLogoOnThermal !== false;
+  if (fallbackObj?.printLogoThermal !== undefined) return fallbackObj.printLogoThermal !== false;
+  return true;
+}
+
 function applyBrandingToMemoryAndUi(b) {
   if (!b || typeof db === "undefined" || !db) return;
-  const resolved = b.logoUrl || b.logo || db.profile?.logoUrl || db.profile?.logo || "";
-  window._cachedTenantBranding = { ...b, logo: resolved, logoUrl: resolved };
+  const resolved = resolveSyncedLogoWithClearCheck(b, db.profile);
+  const thermalFlag = resolveThermalFlag(b, db.profile);
+  const nextMono = b.logoMonoUrl !== undefined
+    ? b.logoMonoUrl
+    : (resolved === "" ? "" : (db.profile?.logoMonoUrl || ""));
+  const nextTheme = b.qrTheme || db.profile?.qrTheme || "blue";
+
+  try {
+    if (resolved) localStorage.setItem("samakita_tenant_logo_cache", resolved);
+    else localStorage.removeItem("samakita_tenant_logo_cache");
+  } catch (e) {}
+
+  window._cachedTenantBranding = {
+    ...b,
+    logo: resolved,
+    logoUrl: resolved,
+    logoMonoUrl: nextMono,
+    printLogoOnThermal: thermalFlag,
+    printLogoThermal: thermalFlag,
+    qrTheme: nextTheme
+  };
   db.profile = {
     ...(db.profile || {}),
     logo: resolved,
     logoUrl: resolved,
-    logoMonoUrl: b.logoMonoUrl !== undefined ? b.logoMonoUrl : (db.profile?.logoMonoUrl || ""),
-    printLogoOnThermal: b.printLogoOnThermal !== false,
-    qrTheme: b.qrTheme || db.profile?.qrTheme || "blue"
+    logoMonoUrl: nextMono,
+    printLogoOnThermal: thermalFlag,
+    printLogoThermal: thermalFlag,
+    qrTheme: nextTheme
   };
   if (typeof updateRestoBrandUI === "function") updateRestoBrandUI();
 }
@@ -10812,16 +10805,22 @@ function applyBrandingToMemoryAndUi(b) {
     const localCached = getLocalTenantBranding(boundTenant);
     if (localCached) applyBrandingToMemoryAndUi(localCached);
 
-    if (typeof fbDb !== "undefined" && fbDb) {
+    // Listener realtime profile & _branding sudah aktif lewat attachTenantListener() di Part 2.
+    // Fallback ini hanya berjalan jika attachTenantListener tidak tersedia.
+    if (typeof attachTenantListener !== "function" && typeof fbDb !== "undefined" && fbDb) {
       const onBrandSnap = (snap) => {
         const val = snap.val();
         if (val && (val.qrTheme || val.logoUrl !== undefined || val.logo !== undefined)) {
-          const resolvedSnapLogo = val.logoUrl || val.logo || db.profile?.logoUrl || db.profile?.logo || "";
+          const resolvedSnapLogo = resolveSyncedLogoWithClearCheck(val, db.profile);
+          const thermalFlag = resolveThermalFlag(val, db.profile);
           const merged = {
             logo: resolvedSnapLogo,
             logoUrl: resolvedSnapLogo,
-            logoMonoUrl: val.logoMonoUrl || db.profile?.logoMonoUrl || "",
-            printLogoOnThermal: val.printLogoOnThermal !== false,
+            logoMonoUrl: val.logoMonoUrl !== undefined
+              ? val.logoMonoUrl
+              : (resolvedSnapLogo === "" ? "" : (db.profile?.logoMonoUrl || "")),
+            printLogoOnThermal: thermalFlag,
+            printLogoThermal: thermalFlag,
             qrTheme: val.qrTheme || db.profile?.qrTheme || "blue"
           };
           setLocalTenantBranding(boundTenant, merged);
@@ -10939,7 +10938,7 @@ window.saveRestoProfileSettings = async function() {
     return;
   }
 
-  const saveBtn = document.querySelector("#settings button.primary");
+  const saveBtn = document.getElementById("btnSaveRestoProfileSettings") || document.querySelector("#settings button.primary");
   const origBtnText = saveBtn ? saveBtn.textContent : "💾 Simpan Profil, Logo & Tema";
   if (saveBtn) {
     saveBtn.disabled = true;
@@ -10959,10 +10958,16 @@ window.saveRestoProfileSettings = async function() {
       nextLogoColor = window.pendingRestoLogoDataUrl;
     }
 
-    const nextLogoMono = window._pendingRestoLogoMono !== undefined
-      ? window._pendingRestoLogoMono
-      : (db.profile?.logoMonoUrl || "");
-    const nextPrintThermal = printLogoCheck ? printLogoCheck.checked : (db.profile?.printLogoOnThermal !== false);
+    const nextLogoMono = window.__restoLogoRemoved
+      ? ""
+      : (window._pendingRestoLogoMono !== undefined
+          ? window._pendingRestoLogoMono
+          : (db.profile?.logoMonoUrl || ""));
+    const nextPrintThermal = printLogoCheck
+      ? printLogoCheck.checked
+      : (db.profile?.printLogoOnThermal !== undefined
+          ? db.profile.printLogoOnThermal !== false
+          : (db.profile?.printLogoThermal !== false));
     const nextQrTheme = themeInput ? (themeInput.value || "blue") : (db.profile?.qrTheme || "blue");
 
     const brandingPayload = {
@@ -10970,9 +10975,15 @@ window.saveRestoProfileSettings = async function() {
       logoUrl: nextLogoColor,
       logoMonoUrl: nextLogoMono,
       printLogoOnThermal: nextPrintThermal,
+      printLogoThermal: nextPrintThermal,
       qrTheme: nextQrTheme,
       updatedAt: new Date().toISOString()
     };
+
+    try {
+      if (nextLogoColor) localStorage.setItem("samakita_tenant_logo_cache", nextLogoColor);
+      else localStorage.removeItem("samakita_tenant_logo_cache");
+    } catch (e) {}
 
     window._cachedTenantBranding = brandingPayload;
     if (typeof currentTenantId !== "undefined" && currentTenantId) {
@@ -10989,6 +11000,8 @@ window.saveRestoProfileSettings = async function() {
     };
     window._pendingRestoLogoColor = undefined;
     window._pendingRestoLogoMono = undefined;
+    window.pendingRestoLogoDataUrl = null;
+    window.__restoLogoRemoved = false;
 
     db.operationMode = opMode;
     db.autoClearTableOnPay = autoClear;
@@ -11012,6 +11025,7 @@ window.saveRestoProfileSettings = async function() {
 
       const tasks = [
         fbDb.ref(`tenants/${currentTenantId}/profile`).update(fullProfilePayload),
+        fbDb.ref(`tenants/${currentTenantId}/public_menu/profile`).update(fullProfilePayload),
         fbDb.ref(`tenants/${currentTenantId}/operationMode`).set(opMode),
         fbDb.ref(`tenants/${currentTenantId}/autoClearTableOnPay`).set(autoClear),
         fbDb.ref(`tenants/${currentTenantId}/table_orders/_branding`).set(brandingPayload)
@@ -11731,10 +11745,19 @@ async function triggerAndroidDeviceNotification(title, body, tagKey) {
 
   function getTenantLogo() {
     if (typeof db !== "undefined" && db && db.profile) {
-      const fromDb = typeof resolveTenantLogoUrl === "function" ? resolveTenantLogoUrl(db.profile) : (db.profile.logoUrl || "");
+      const hasLogoKey =
+        Object.prototype.hasOwnProperty.call(db.profile, "logoUrl") ||
+        Object.prototype.hasOwnProperty.call(db.profile, "logo");
+      const fromDb = typeof resolveTenantLogoUrl === "function"
+        ? resolveTenantLogoUrl(db.profile)
+        : (db.profile.logoUrl || db.profile.logo || "");
       if (fromDb) {
         try { localStorage.setItem("samakita_tenant_logo_cache", fromDb); } catch (e) {}
         return fromDb;
+      }
+      if (hasLogoKey) {
+        try { localStorage.removeItem("samakita_tenant_logo_cache"); } catch (e) {}
+        return "";
       }
     }
     try { return localStorage.getItem("samakita_tenant_logo_cache") || ""; } catch (e) { return ""; }
