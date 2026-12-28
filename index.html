@@ -1927,7 +1927,6 @@
         <div class="field" style="margin:0;">
           <label>Jalur Cetak</label>
           <select id="printChannelModal" onchange="onPrintChannelChange(this.value)">
-            <option value="rawbt">RawBT Android</option>
             <option value="bluetooth">Web Bluetooth</option>
             <option value="browser">Browser / USB Print</option>
           </select>
@@ -1961,7 +1960,6 @@
         <div class="field" style="margin:0;">
           <label>Jalur Cetak</label>
           <select id="printChannelReprint" onchange="onPrintChannelChange(this.value)">
-            <option value="rawbt">RawBT Android</option>
             <option value="bluetooth">Web Bluetooth</option>
             <option value="browser">Browser / USB</option>
           </select>
@@ -7348,55 +7346,70 @@ function removeQrisImage() {
 }
 
 // =========================================================
-// PEMBAYARAN KASIR & CETAK STRUK / BILL (NATIVE APK / RAWBT / BT / BROWSER)
+// PEMBAYARAN KASIR & CETAK STRUK / BILL (WEB BLUETOOTH / USB)
 // =========================================================
-function getNativeAndroidPrintBridge() {
-  if (typeof window === "undefined") return null;
-  return window.AndroidNativeBridge || window.WebAppNativeBridge || null;
+
+// Perintah ESC/POS buka laci kasir lewat port RJ11 printer thermal
+// Pin 2 (standar): 0x00 | Jika tidak merespons, ganti 0x00 menjadi 0x01 (Pin 5)
+const ESC_DRAWER_KICK_PIN2 = new Uint8Array([0x1B, 0x70, 0x00, 0x19, 0xFA]);
+
+function isCashPayment(payMethod) {
+  const m = String(payMethod || "").toLowerCase();
+  if (!m) return false;
+  if (m.includes("qris") || m.includes("transfer")) return false;
+  return m.includes("tunai") || m.includes("cash");
 }
 
-function printViaNativeAndroidBridge(payload) {
+async function triggerCashDrawerWebBT(payMethod) {
+  if (!isCashPayment(payMethod)) return false;
+  if (!btCharacteristic) return false;
   try {
-    const bridge = getNativeAndroidPrintBridge();
-    if (!bridge || !payload) return false;
-    const b64 = encodeBytesToBase64(payload);
-    if (typeof bridge.printEscPosBase64 === "function") {
-      bridge.printEscPosBase64(b64);
-      return true;
+    if (typeof btCharacteristic.writeValueWithoutResponse === "function") {
+      await btCharacteristic.writeValueWithoutResponse(ESC_DRAWER_KICK_PIN2);
+    } else {
+      await btCharacteristic.writeValue(ESC_DRAWER_KICK_PIN2);
     }
-    if (typeof bridge.printRawBase64 === "function") {
-      bridge.printRawBase64(b64);
-      return true;
-    }
-    if (typeof bridge.printBase64 === "function") {
-      bridge.printBase64(b64);
-      return true;
-    }
-    if (typeof bridge.printThermal === "function") {
-      bridge.printThermal(b64);
-      return true;
-    }
+    return true;
   } catch (e) {
-    console.warn("Native Android Bridge print fallback:", e);
+    console.warn("Gagal membuka cash drawer via Web Bluetooth:", e);
+    return false;
   }
-  return false;
 }
 
-function changePaperSize(size) { db.paperSize = size === "80" ? "80" : "58"; save(); syncPrintControlsUI(); }
+function changePaperSize(size) {
+  db.paperSize = size === "80" ? "80" : "58";
+  save();
+  syncPrintControlsUI();
+}
+
 function onPrintChannelChange(channel) {
-  db.printChannel = channel; save(); syncPrintControlsUI();
-  if (channel === "bluetooth" && !btCharacteristic) connectBluetoothPrinter();
-  if (channel === "native" && !getNativeAndroidPrintBridge()) {
-    alert("Bridge Android Native tidak terdeteksi. Gunakan mode RawBT atau Bluetooth Web di browser.");
+  const validChannel = channel === "bluetooth" ? "bluetooth" : "browser";
+  db.printChannel = validChannel;
+  save();
+  syncPrintControlsUI();
+  if (validChannel === "bluetooth" && !btCharacteristic) {
+    connectBluetoothPrinter();
   }
 }
+
 function syncPrintControlsUI() {
   const size = db.paperSize || "58";
-  const channel = db.printChannel || "rawbt";
-  ["paperSizeModal", "paperSizeReprint"].forEach(id => { const el = document.getElementById(id); if (el) el.value = size; });
-  ["printChannelModal", "printChannelReprint"].forEach(id => { const el = document.getElementById(id); if (el) el.value = channel; });
+  const channel = db.printChannel === "bluetooth" ? "bluetooth" : "browser";
+  if (db.printChannel !== channel) {
+    db.printChannel = channel;
+  }
+
+  ["paperSizeModal", "paperSizeReprint"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = size;
+  });
+  ["printChannelModal", "printChannelReprint"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = channel;
+  });
+
   const hint = document.getElementById("rawbtHintText");
-  if (hint) hint.classList.toggle("hidden", channel !== "rawbt");
+  if (hint) hint.classList.add("hidden");
 }
 
 let btCharacteristic = null;
@@ -7412,7 +7425,10 @@ async function connectBluetoothPrinter() {
     for (const svc of services) {
       const chars = await svc.getCharacteristics();
       for (const ch of chars) {
-        if (ch.properties.write || ch.properties.writeWithoutResponse) { btCharacteristic = ch; break; }
+        if (ch.properties.write || ch.properties.writeWithoutResponse) {
+          btCharacteristic = ch;
+          break;
+        }
       }
       if (btCharacteristic) break;
     }
@@ -8100,16 +8116,20 @@ async function printThermalReceipt(sale) {
       }
     }
   }
-  const channel = db.printChannel || "rawbt";
+  const channel = db.printChannel === "bluetooth" ? "bluetooth" : "browser";
   const size = db.paperSize || "58";
 
-  if (channel === "native") {
-    const payload = await buildEscPosBinaryPayload(sale);
-    if (printViaNativeAndroidBridge(payload)) return;
-  } else if (channel === "rawbt") {
-    try { await printViaRawBT(sale); return; } catch (e) {}
-  } else if (channel === "bluetooth") {
-    try { if (await printViaBluetoothEscPos(sale)) return; } catch (e) {}
+  if (channel === "bluetooth") {
+    try {
+      if (await printViaBluetoothEscPos(sale)) {
+        if (!sale?.isUnpaidBill && !String(sale?.id || "").startsWith("PREVIEW-")) {
+          await triggerCashDrawerWebBT(sale?.method || method);
+        }
+        return;
+      }
+    } catch (e) {
+      console.error("Error Print Bluetooth:", e);
+    }
   }
 
   const container = document.getElementById("receipt-print");
