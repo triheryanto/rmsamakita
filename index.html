@@ -7565,7 +7565,9 @@ async function completePayment(fromWebhook = false) {
 
   if (isFirebaseConnected && fbDb && currentTenantId) {
     await fbDb.ref(`tenants/${currentTenantId}/sales/${saleData.id}`).set(saleData);
-    await syncDigitalReceiptToCloud(saleData);
+    if (typeof syncDigitalReceiptToCloud === "function") {
+  await syncDigitalReceiptToCloud(saleData);
+}
 
     // Deteksi nomor meja asal pesanan secara akurat (hanya jika bukan mode Takeaway/Bungkus)
     let resolvedTableKey = "";
@@ -8042,6 +8044,14 @@ function openReprintModal(saleId) {
     : `Meja ${String(sale.table).padStart(2, "0")}`;
   document.getElementById("reprintSaleInfo").textContent = `${sale.id} · ${locText} · Total ${rp(sale.total)}`;
   document.getElementById("reprintModal").classList.remove("hidden");
+}
+async function syncDigitalReceiptToCloud(sale) {
+  if (!isFirebaseConnected || !fbDb || !currentTenantId || !sale?.id) return;
+  try {
+    await fbDb.ref(`tenants/${currentTenantId}/digital_receipts/${sale.id}`).set(sale);
+  } catch (e) {
+    console.warn("Sinkron struk digital dilewati:", e);
+  }
 }
 function closeReprintModal() { document.getElementById("reprintModal").classList.add("hidden"); pendingReprintSaleId = null; }
 async function confirmReprintNow() {
@@ -11021,7 +11031,9 @@ async function printViaAndroidApk(sale, options = {}) {
   if (typeof origPrintThermal === "function" && !origPrintThermal._apkWrapped) {
     const wrappedThermal = async function(sale) {
       if ((db.printChannel === "apk_bt" || (isAndroidNativeApk() && db.printChannel === "rawbt")) && isAndroidNativeApk()) {
-        await syncDigitalReceiptToCloud(sale);
+        if (typeof syncDigitalReceiptToCloud === "function") {
+  await syncDigitalReceiptToCloud(sale);
+}
         if (sale && !sale.isUnpaidBill && !String(sale.id || "").startsWith("PREVIEW-")) {
           const isCounterOrTakeaway = sale.table === "KASIR" || Number(sale.table) === 0;
           if ((isCounterOrTakeaway || db.operationMode === "prepaid") && typeof pushOrderToKitchenQueue === "function") {
