@@ -1934,9 +1934,10 @@
       </div>
       <small id="rawbtHintText" style="display:block;color:var(--muted);margin-bottom:10px;">Pastikan aplikasi RawBT aktif di latar belakang Android.</small>
 
-      <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;">
         <button class="outline" onclick="openReceiptPreview('cart')">👁️ Preview</button>
-        <button class="success" onclick="completePayment()">✅ Selesai &amp; Cetak</button>
+        <button class="primary" onclick="completePayment(false, false)">✅ Lunas</button>
+        <button class="success" onclick="completePayment(false, true)">🖨️ Lunas &amp; Cetak</button>
       </div>
     </div>
   </div>
@@ -5494,12 +5495,11 @@ function ensurePrepaidUiControls() {
     const modalBox = payModal.querySelector(".modal-card") || payModal.querySelector(".modal-box") || payModal.firstElementChild;
     if (modalBox) {
       const completeBtn = Array.from(modalBox.querySelectorAll("button")).find(b =>
-        (b.getAttribute("onclick") || "").includes("completePayment") ||
-        b.textContent.toLowerCase().includes("bayar & struk") ||
+        (b.getAttribute("onclick") || "").includes("completePayment(false, true)") ||
         b.textContent.toLowerCase().includes("lunas & cetak")
       );
       if (completeBtn) {
-        completeBtn.innerHTML = "✅ Lunas & Cetak";
+        completeBtn.innerHTML = "🖨️ Lunas & Cetak";
       }
 
       if (!document.getElementById("autoClearTableModalRow")) {
@@ -5675,7 +5675,7 @@ async function reprintActiveUnpaidBill(tableKey) {
   await printUnpaidBillReceipt(bill);
 }
 
-async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAutoMatch = false) {
+async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAutoMatch = false, shouldPrint = true) {
   const tKey = String(tableKey);
   const tNode = db.tableOrders?.[tKey];
   const bill = tNode?.active_bill;
@@ -5764,7 +5764,9 @@ async function settleActiveTableBill(tableKey, payMethodLabel = "QRIS", fromAuto
   );
   playChimeAndSpeak(`Pembayaran ${locLabel} ${queueNum ? "nomor antrean " + queueNum.replace("#", "") : ""} sebesar ${Math.round(saleData.total)} rupiah telah lunas.`);
 
-  await printThermalReceipt(saleData);
+  if (shouldPrint) {
+    await printThermalReceipt(saleData);
+  }
   renderAll();
 }
 
@@ -6354,8 +6356,9 @@ function renderActiveBillBoxHtml(tKey, bill) {
         </div>
         <div style="font-weight:800;color:#059669;font-size:13.5px;margin-bottom:6px;">Tagihan: ${rp(bill.total)}</div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">
-          <button type="button" style="flex:1;background:#059669;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;" onclick="settleActiveTableBill('${tKey}', 'QRIS', false)">✅ Lunasi</button>
-          <button type="button" style="background:#f59e0b;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;" onclick="reprintActiveUnpaidBill('${tKey}')">🖨️ Cetak Bill</button>
+          <button type="button" style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;" onclick="settleActiveTableBill('${tKey}', 'QRIS', false, false)">✅ Lunas</button>
+          <button type="button" style="flex:1.2;background:#059669;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;" onclick="settleActiveTableBill('${tKey}', 'QRIS', false, true)">🖨️ Lunas &amp; Cetak</button>
+          <button type="button" style="background:#f59e0b;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;" onclick="reprintActiveUnpaidBill('${tKey}')">🧾 Bill</button>
           <button type="button" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:6px;padding:5px 8px;font-size:11px;cursor:pointer;" onclick="cancelActiveTableBill('${tKey}')">✕</button>
         </div>
       </div>
@@ -7495,7 +7498,7 @@ function calcChange() {
   document.getElementById("change").textContent = rp(Math.max(0, paid - getCartTotal()));
 }
 
-async function completePayment(fromWebhook = false) {
+async function completePayment(fromWebhook = false, shouldPrint = true) {
   if (!db.cart.length) return;
   const total = getCartTotal();
   const paid = +document.getElementById("paid").value || 0;
@@ -7645,7 +7648,9 @@ async function completePayment(fromWebhook = false) {
     `${logLocationLabel} | ${method} | Total ${rp(total)}${wasTableAutoCleared ? " | Meja Auto Kosong" : ""}`
   );
   notifyCompletedTransaction(saleData, wasTableAutoCleared);
-  await printThermalReceipt(saleData);
+  if (shouldPrint) {
+    await printThermalReceipt(saleData);
+  }
 
   db.cart = [];
   if (document.getElementById("orderNote")) document.getElementById("orderNote").value = "";
