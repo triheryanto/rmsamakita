@@ -7909,7 +7909,10 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
   pushText(lineDash);
 
   pushText(formatEscPosLine("Subtotal", rp(sale.subtotal), cols));
-  pushText(formatEscPosLine(`Pajak (${taxRate}%)`, rp(sale.tax), cols));
+  // ✅ 1. Baris pajak HANYA dicetak jika persentase > 0% dan nilai pajak > 0
+  if (taxRate > 0 && Number(sale.tax) > 0) {
+    pushText(formatEscPosLine(`Pajak (${taxRate}%)`, rp(sale.tax), cols));
+  }
   pushBytes([0x1B, 0x45, 0x01]);
   pushText(formatEscPosLine("TOTAL TAGIHAN", rp(sale.total), cols));
   pushBytes([0x1B, 0x45, 0x00]);
@@ -7919,36 +7922,26 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
   }
   pushText(lineEq);
 
+  // ✅ 2. QR HANYA dicetak untuk transaksi belum lunas / terutang (isUnpaidBill)
   if (isUnpaidBill) {
+    const targetQrSize = size === "80" ? 320 : 280; // ✅ 3. Diperbesar agar mudah discan
     let qrImgSource = sale.qrisImageUrl || db.qrisImage || "";
     const dynQris = sale.dynamicQris || ((db.qrisPayload && db.qrisPayload.startsWith("000201"))
       ? buildDynamicQrisString(db.qrisPayload, sale.total) : "");
     if (dynQris) {
-      const genUrl = await generateCustomQrDataUrl(dynQris, 200);
+      // Gunakan resolusi lebih tinggi & lebih renggang
+      const genUrl = await generateLowDensityQrDataUrl(dynQris, targetQrSize);
       if (genUrl) qrImgSource = genUrl;
     }
 
     if (qrImgSource) {
-      const rasterBytes = await imageToEscPosRasterBytes(qrImgSource, size === "80" ? 240 : 200);
+      const rasterBytes = await imageToEscPosRasterBytes(qrImgSource, targetQrSize);
       if (rasterBytes) {
         pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
         pushText(`SCAN QRIS BAYAR (${rp(sale.total)})\n`);
         pushBytes([0x1B, 0x45, 0x00]);
         chunks.push(rasterBytes);
         pushText("\n" + lineDash);
-      }
-    }
-  } else if (sale && sale.id) {
-    const targetQrPx = size === "80" ? 256 : 216;
-    const receiptQrUrl = await generateLowDensityQrDataUrl(buildDigitalReceiptUrl(sale), targetQrPx);
-    if (receiptQrUrl) {
-      const rasterBytes = await imageToEscPosRasterBytes(receiptQrUrl, targetQrPx);
-      if (rasterBytes) {
-        pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]);
-        pushText("SCAN QR STRUK DIGITAL\n");
-        pushBytes([0x1B, 0x45, 0x00]);
-        chunks.push(rasterBytes);
-        pushText("Simpan / Download Struk di HP\n" + lineDash);
       }
     }
   }
@@ -7967,11 +7960,6 @@ async function buildEscPosBinaryPayload(sale, options = {}) {
   let offset = 0;
   for (const c of chunks) { payload.set(c, offset); offset += c.length; }
   return payload;
-}
-
-async function printViaRawBT(sale, options = {}) {
-  const payload = await buildEscPosBinaryPayload(sale, options);
-  window.location.href = "rawbt:base64," + encodeBytesToBase64(payload);
 }
 
 async function printViaBluetoothEscPos(sale, options = {}) {
@@ -8001,15 +7989,10 @@ function waitForContainerImages(containerEl) {
 }
 
 async function printUnpaidBillReceipt(bill) {
-  const channel = db.printChannel || "rawbt";
+  const channel = db.printChannel === "bluetooth" ? "bluetooth" : "browser";
   const size = db.paperSize || "58";
 
-  if (channel === "native") {
-    const payload = await buildEscPosBinaryPayload(bill, { isUnpaidBill: true });
-    if (printViaNativeAndroidBridge(payload)) return;
-  } else if (channel === "rawbt") {
-    try { await printViaRawBT(bill, { isUnpaidBill: true }); return; } catch (e) {}
-  } else if (channel === "bluetooth") {
+  if (channel === "bluetooth") {
     try { if (await printViaBluetoothEscPos(bill, { isUnpaidBill: true })) return; } catch (e) {}
   }
 
