@@ -7669,7 +7669,8 @@ async function buildReceiptHtmlMarkup(sale, options = {}) {
   const dynQris = sale.dynamicQris || ((isQris && db.qrisPayload && db.qrisPayload.startsWith("000201"))
     ? buildDynamicQrisString(db.qrisPayload, sale.total) : "");
   if (isQris && dynQris) {
-    const dynUrl = await generateCustomQrDataUrl(dynQris, 200);
+    // ✅ 3. Resolusi lebih tinggi & lebih renggang agar mudah di-scan
+    const dynUrl = await generateLowDensityQrDataUrl(dynQris, 280);
     if (dynUrl) qrisSrc = dynUrl;
   }
 
@@ -7705,7 +7706,7 @@ async function buildReceiptHtmlMarkup(sale, options = {}) {
     <div class="receipt-divider"></div>
     <table class="receipt-table">
       <tr><td>Subtotal</td><td class="num">${rp(sale.subtotal)}</td></tr>
-      <tr><td>Pajak (${taxRate}%)</td><td class="num">${rp(sale.tax)}</td></tr>
+      ${taxRate > 0 && Number(sale.tax) > 0 ? `<tr><td>Pajak (${taxRate}%)</td><td class="num">${rp(sale.tax)}</td></tr>` : ""}
       <tr class="receipt-total-row"><td>${isUnpaidBill ? "TOTAL TAGIHAN" : "TOTAL"}</td><td class="num">${rp(sale.total)}</td></tr>
       ${!isUnpaidBill ? `
         <tr><td>Dibayar</td><td class="num">${rp(sale.paid)}</td></tr>
@@ -7716,15 +7717,7 @@ async function buildReceiptHtmlMarkup(sale, options = {}) {
     ${isUnpaidBill && qrisSrc ? `
       <div class="receipt-qris">
         <div><b>Scan QRIS untuk Bayar (${rp(sale.total)}):</b></div>
-        <img src="${qrisSrc}" alt="QRIS">
-      </div>
-      <div class="receipt-divider"></div>
-    ` : ""}
-    ${!isUnpaidBill ? `
-      <div class="receipt-qris">
-        <div><b>Scan QR Struk Digital:</b></div>
-        <img src="${await generateLowDensityQrDataUrl(buildDigitalReceiptUrl(sale), 216)}" alt="QR Struk Digital" style="width:165px;height:165px;image-rendering:pixelated;">
-        <div style="font-size:10px;">Scan untuk simpan / download struk di HP</div>
+        <img src="${qrisSrc}" alt="QRIS" style="width:100%;max-width:210px;height:auto;margin:6px auto;padding:6px;background:#fff;display:block;image-rendering:pixelated;">
       </div>
       <div class="receipt-divider"></div>
     ` : ""}
@@ -7769,11 +7762,11 @@ async function openReceiptPreview(sourceContext) {
 
   const sheetEl = document.getElementById("receiptPreviewBody");
   sheetEl.className = `receipt-preview-sheet ${size === "80" ? "paper-80" : "paper-58"}`;
-  document.getElementById("previewPaperInfo").textContent = `Ukuran Kertas: ${size}mm · Jalur: ${(db.printChannel || "rawbt").toUpperCase()}`;
+  const activeChannel = db.printChannel === "bluetooth" ? "BLUETOOTH" : "BROWSER";
+  document.getElementById("previewPaperInfo").textContent = `Ukuran Kertas: ${size}mm · Jalur: ${activeChannel}`;
   sheetEl.innerHTML = await buildReceiptHtmlMarkup(targetSale);
   document.getElementById("receiptPreviewModal").classList.remove("hidden");
 }
-
 function closeReceiptPreview() { document.getElementById("receiptPreviewModal").classList.add("hidden"); }
 async function confirmActionFromPreview() {
   closeReceiptPreview();
@@ -7993,7 +7986,16 @@ async function printUnpaidBillReceipt(bill) {
   const size = db.paperSize || "58";
 
   if (channel === "bluetooth") {
-    try { if (await printViaBluetoothEscPos(bill, { isUnpaidBill: true })) return; } catch (e) {}
+    try {
+      const ok = await printViaBluetoothEscPos(bill, { isUnpaidBill: true });
+      if (!ok) {
+        alert("Printer Bluetooth belum terhubung. Silakan sambungkan printer terlebih dahulu.");
+      }
+    } catch (e) {
+      console.error("Error Print Bill Bluetooth:", e);
+      alert("Gagal cetak bill via Bluetooth: " + (e.message || e));
+    }
+    return; // ✅ Hentikan di sini, jangan lanjut ke pop-up PDF
   }
 
   const container = document.getElementById("receipt-print");
@@ -8104,15 +8106,19 @@ async function printThermalReceipt(sale) {
 
   if (channel === "bluetooth") {
     try {
-      if (await printViaBluetoothEscPos(sale)) {
+      const ok = await printViaBluetoothEscPos(sale);
+      if (ok) {
         if (!sale?.isUnpaidBill && !String(sale?.id || "").startsWith("PREVIEW-")) {
           await triggerCashDrawerWebBT(sale?.method || method);
         }
-        return;
+      } else {
+        alert("Printer Bluetooth belum terhubung. Silakan sambungkan printer terlebih dahulu.");
       }
     } catch (e) {
       console.error("Error Print Bluetooth:", e);
+      alert("Gagal cetak via Bluetooth: " + (e.message || e));
     }
+    return; // ✅ Hentikan di sini, jangan lanjut ke pop-up PDF
   }
 
   const container = document.getElementById("receipt-print");
