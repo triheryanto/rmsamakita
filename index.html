@@ -11116,11 +11116,11 @@ async function printViaAndroidApk(sale, options = {}) {
   const injectApkOption = () => {
     ["printChannelModal", "printChannelReprint"].forEach((selId) => {
       const sel = document.getElementById(selId);
-      if (sel && !sel.querySelector('option[value="apk_bt"]')) {
-        const opt = document.createElement("option");
-        opt.value = "apk_bt";
-        opt.textContent = "🖨️ Printer Bluetooth APK (Tanpa RawBT)";
-        sel.insertBefore(opt, sel.firstChild);
+      if (!sel) return;
+      const oldOpt = sel.querySelector('option[value="apk_bt"]');
+      if (oldOpt) oldOpt.remove();
+      if (sel.value === "apk_bt" && sel.options.length > 0) {
+        sel.selectedIndex = 0;
       }
     });
   };
@@ -11252,12 +11252,8 @@ function refreshApkIntegrationPanel() {
   }
 
   if (!isAndroidNativeApk()) {
-    panel.innerHTML = `
-      <h3 style="margin:0 0 6px;color:#0369a1;">📱 Modul Bawaan APK Android (Mejakita)</h3>
-      <p style="font-size:12.5px;color:#475569;margin:0;">
-        Fitur <b>Printer Bluetooth Langsung (Tanpa RawBT)</b> dan <b>Auto-Deteksi Pembayaran QRIS/Transfer (Tanpa MacroDroid)</b> akan aktif otomatis saat aplikasi dijalankan melalui APK Android.
-      </p>
-    `;
+    panel.innerHTML = "";
+    panel.style.display = "none";
     return;
   }
 
