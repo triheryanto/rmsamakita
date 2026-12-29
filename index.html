@@ -8106,12 +8106,21 @@ async function printThermalReceipt(sale) {
 
   if (channel === "bluetooth") {
     try {
+      // 1. Pastikan printer Bluetooth sudah terhubung sebelum memicu laci
+      if (!btCharacteristic) await connectBluetoothPrinter();
+      if (!btCharacteristic) {
+        alert("Printer Bluetooth belum terhubung. Silakan sambungkan printer terlebih dahulu.");
+        return;
+      }
+
+      // 2. Buka laci TERLEBIH DAHULU (hanya untuk transaksi lunas, bukan Preview/Bill, & non-QRIS/Transfer)
+      if (!sale?.isUnpaidBill && !String(sale?.id || "").startsWith("PREVIEW-")) {
+        await triggerCashDrawerWebBT(sale?.method || method);
+      }
+
+      // 3. Baru kirim dan cetak data struk ke printer Bluetooth
       const ok = await printViaBluetoothEscPos(sale);
-      if (ok) {
-        if (!sale?.isUnpaidBill && !String(sale?.id || "").startsWith("PREVIEW-")) {
-          await triggerCashDrawerWebBT(sale?.method || method);
-        }
-      } else {
+      if (!ok) {
         alert("Printer Bluetooth belum terhubung. Silakan sambungkan printer terlebih dahulu.");
       }
     } catch (e) {
