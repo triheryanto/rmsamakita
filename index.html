@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MejaKita — Multi-Tenant POS & QR Table Order</title>
+  <title>Sajio — Multi-Tenant POS & QR Table Order</title>
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1322,7 +1322,7 @@
   <div id="loginOverlay" class="login-overlay">
     <div class="login-box">
       <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:8px;">
-        <img src="./icon-192.png" alt="Logo MejaKita"
+        <img src="./icon-192.png" alt="Logo Sajio"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
              style="width:74px;height:74px;border-radius:18px;object-fit:cover;box-shadow:0 8px 20px rgba(15,23,42,0.18);margin-bottom:10px;background:#0f172a;" />
         <div style="display:none;width:74px;height:74px;border-radius:18px;background:#0f172a;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(15,23,42,0.18);margin-bottom:10px;">
@@ -1331,7 +1331,7 @@
             <path d="M21 33L28.5 40.5L44 24" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
-        <h1 style="margin:0;font-size:22px;text-align:center;">MejaKita</h1>
+        <h1 style="margin:0;font-size:22px;text-align:center;">Sajio</h1>
       </div>
       <p style="text-align:center;">Sistem Kasir Multi-Restoran, QR Meja Mandiri &amp; Billing SaaS</p>
       <div id="loginErrorBox" class="error-box hidden"></div>
@@ -1524,7 +1524,7 @@
       <img id="mobileRestoLogo" class="mobile-tenant-logo hidden" src="" alt="Logo" />
       <div id="mobileRestoLogoFallback" class="mobile-tenant-fallback">MK</div>
       <div class="mobile-topbar-info">
-        <strong id="mobileRestoTitle">MejaKita POS</strong>
+        <strong id="mobileRestoTitle">Sajio POS</strong>
         <small id="mobileUserLabel">User</small> <span id="mobileRoleBadge" class="badge-role role-cashier">KASIR</span>
       </div>
     </div>
@@ -1541,7 +1541,7 @@
           <img id="sidebarRestoLogo" class="tenant-logo-img hidden" src="" alt="Logo Restoran" />
           <div id="sidebarRestoLogoFallback" class="tenant-logo-fallback">MK</div>
           <div class="brand-box-text">
-            <h2 id="sidebarRestoName">MejaKita POS</h2>
+            <h2 id="sidebarRestoName">Sajio POS</h2>
             <small id="sidebarRestoSub">POS &amp; Billing System</small>
           </div>
         </div>
@@ -2164,7 +2164,7 @@ function getRestoInitials(name) {
 
 function renderTenantBranding(profileObj) {
   const prof = profileObj || (db && db.profile) || {};
-  const restoName = prof.name || "MejaKita POS";
+  const restoName = prof.name || "Sajio POS";
   const restoSub = (prof.address && prof.address !== "-") ? prof.address : "POS & Billing System";
   const logoUrl = prof.logo || prof.logoUrl || "";
   const initials = getRestoInitials(restoName);
@@ -12015,7 +12015,7 @@ async function triggerAndroidDeviceNotification(title, body, tagKey) {
       } else if (!hasBridge) {
         drawer.innerHTML = `
           <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-top:5px;font-size:11px;color:#475569;text-align:center;">
-            Pengaturan printer Bluetooth & auto-deteksi QRIS aktif di aplikasi Android Mejakita.
+            Pengaturan printer Bluetooth & auto-deteksi QRIS aktif di aplikasi Android Sajio.
           </div>
         `;
       } else {
