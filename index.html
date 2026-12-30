@@ -1315,6 +1315,55 @@
     }
   }
 </style>
+  <!-- OneSignal Web Push SDK -->
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "cfd7918c-98ec-4a87-9fd2-647899ceefd0",
+      serviceWorkerParam: { scope: "/" },
+      serviceWorkerPath: "OneSignalSDKWorker.js",
+      notifyButton: {
+        enable: false
+      }
+    });
+  });
+
+  // Fungsi untuk menandai perangkat kasir (panggil saat kasir berhasil login)
+  async function registerKasirPush(tenantId) {
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(async function(OneSignal) {
+      try {
+        await OneSignal.Notifications.requestPermission();
+        await OneSignal.User.addTags({
+          tenant_id: String(tenantId),
+          role: "kasir"
+        });
+        console.log("Push terdaftar untuk tenant:", tenantId);
+      } catch (e) {
+        console.warn("Gagal daftar push:", e);
+      }
+    });
+  }
+
+  // Fungsi untuk mengirim notifikasi lewat Cloudflare Worker
+  async function sendOrderPushNotification(tenantId, title, message) {
+    try {
+      await fetch("https://sajio-push.triprioheryanto.workers.dev", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tenant_id: String(tenantId),
+          title: title || "Pesanan Baru!",
+          message: message || "Ada pesanan baru masuk di Sajio."
+        })
+      });
+    } catch (err) {
+      console.error("Gagal kirim push via Worker:", err);
+    }
+  }
+</script>
 </head>
 <body>
 
