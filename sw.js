@@ -10,6 +10,20 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(fetch(event.request));
 });
 
+self.addEventListener("push", (event) => {
+  const data = event.data ? event.data.json() : {};
+  const title = data.title || "Sajio — Pesanan Baru";
+  const options = {
+    body: data.body || "Ada pesanan baru masuk.",
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
+    vibrate: [200, 100, 200],
+    tag: "sajio-order",
+    renotify: true
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(
