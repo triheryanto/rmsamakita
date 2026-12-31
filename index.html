@@ -2703,6 +2703,15 @@ async function sendCustomerPingBell() {
       time: new Date().toISOString()
     });
 
+    // Kirim Web Push lewat Cloudflare Worker -> OneSignal
+    if (typeof sendOrderPushNotification === "function") {
+      sendOrderPushNotification(
+        qrTenantParam,
+        `🔔 Bell Meja ${String(qrTableParam).padStart(2, "0")}`,
+        `${custName} memanggil kasir / cek pesanan meja.`
+      );
+    }
+
     let sec = 15;
     const timer = setInterval(() => {
       sec--;
@@ -2748,6 +2757,15 @@ async function sendCustomerChatMessage() {
       unreadByStaff: true,
       time: new Date().toISOString()
     });
+
+    // Kirim Web Push lewat Cloudflare Worker -> OneSignal
+    if (typeof sendOrderPushNotification === "function") {
+      sendOrderPushNotification(
+        qrTenantParam,
+        `💬 Chat Meja ${String(qrTableParam).padStart(2, "0")}`,
+        `${custName}: ${text}`
+      );
+    }
   } catch (err) {
     alert("Gagal mengirim pesan: " + err.message);
   }
@@ -2904,6 +2922,15 @@ async function submitCustomerTableOrder() {
     const baseTableRef = fbDb.ref(`tenants/${qrTenantParam}/table_orders/${qrTableParam}`);
     await baseTableRef.child("status").set("Terisi");
     await baseTableRef.child(`orders/${orderId}`).set(payload);
+
+    // Kirim Web Push lewat Cloudflare Worker -> OneSignal
+    if (typeof sendOrderPushNotification === "function") {
+      sendOrderPushNotification(
+        qrTenantParam,
+        `🛎️ Pesanan Baru Meja ${String(qrTableParam).padStart(2, "0")}`,
+        `${payload.customerName} (${custOrderType}) — Est. ${rp(total)}`
+      );
+    }
 
     custCart = [];
     document.getElementById("custOrderNote").value = "";
@@ -4057,6 +4084,9 @@ function enterTenantWorkspace(tenantId) {
     try { compactHeader(); } catch (e) {}
   }
   renderAll();
+  if (typeof registerKasirPush === "function") {
+    registerKasirPush(tenantId);
+  }
   if (typeof initKitchenBridgeAndControls === "function") {
     initKitchenBridgeAndControls(tenantId);
   }
